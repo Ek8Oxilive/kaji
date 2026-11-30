@@ -6,6 +6,47 @@ Guide pour installer Kaji sur une machine neuve et le brancher sur un cluster Pr
 
 > **Honnêteté sur ce guide.** Il a été écrit à partir du code et de l'installation du propriétaire, **mais jamais rejoué de zéro par quelqu'un d'autre** : c'est le but du ticket #428. **Si une étape ne marche pas comme écrit, ouvre un ticket** avec la commande et le message obtenu : c'est exactement ce qu'on cherche.
 
+## Option tout-en-un : tout créer depuis le nœud Proxmox
+Tu n'as pas encore de machine pour Kaji ? Un script, lancé **en root sur un nœud Proxmox**, crée un conteneur Debian 12, y installe Docker et Kaji, et affiche l'adresse et le jeton de première configuration. **Télécharge-le, relis-le, puis lance-le** :
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-create-ct.sh -o proxmox-create-ct.sh
+less proxmox-create-ct.sh                 # relis-le (q pour quitter)
+sh proxmox-create-ct.sh --dry-run         # affiche ce qu'il ferait, sans rien créer
+sh proxmox-create-ct.sh                   # demande confirmation, puis crée et installe
+```
+- Il prend le **prochain identifiant libre** et **refuse** un identifiant déjà pris (`--vmid N` pour choisir) : il ne touche à aucune VM ni aucun conteneur existant.
+- Réglages : `--name`, `--storage`, `--bridge` (défaut `vmbr0`), `--ip 192.168.1.50/24 --gw 192.168.1.1` (défaut : DHCP), `--cores 2`, `--memory 2048`, `--disk 16`, `--pool`, `--local` (accès depuis le conteneur seulement). `--help` donne la liste.
+- Le conteneur est **non privilégié**, avec les options `nesting` et `keyctl` dont Docker a besoin. Il n'a **pas de mot de passe** : on y entre depuis le nœud avec `pct enter <identifiant>`.
+- Si la création ou le démarrage échoue, il **supprime le conteneur qu'il vient de créer** (et lui seul). Si c'est l'installation de Kaji qui échoue, il **garde** le conteneur pour que tu lises les journaux, et affiche la commande pour le supprimer.
+- **Limite connue** : Docker dans un conteneur non privilégié peut échouer selon le noyau ou AppArmor. *Essayé en réel le 2026-11-20 sur Proxmox VE 9.1 (noyau 7.0) : ça a marché, Docker installé par le script, Kaji en HTTPS.* Pas essayé sur Proxmox VE 8. Dans ce cas, utilise une VM Debian (§ 1.1) et l'option express ci-dessous.
+- **Certificat HTTPS** : le conteneur n'a pas de mot de passe, donc pas de `scp` direct. Sur le nœud : `pct pull <identifiant> /root/kaji/caddy-root.crt caddy-root.crt`, puis copie ce fichier sur ton poste et installe-le (§ 5).
+- Ensuite : crée l'utilisateur et le jeton avec `tools/proxmox-setup.sh` (§ 2), puis ajoute le cluster dans Kaji (§ 4).
+
+## Option express : un script fait les étapes 3 à 5 pour toi
+Sur la machine de Kaji (Debian ou Ubuntu : Docker est installé au besoin ; ailleurs, Docker doit déjà être là). **Télécharge le script, relis-le, puis lance-le** (ne l'exécute pas à l'aveugle) :
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/install.sh -o install.sh
+less install.sh        # relis-le (q pour quitter)
+sh install.sh
+```
+Il te demande **une seule chose** : l'adresse par laquelle tu ouvriras Kaji (réponds `local` pour un accès depuis cette machine seulement). Puis il vérifie ou installe Docker, récupère Kaji dans `~/kaji`, crée `.env` avec des secrets au hasard (droits 600), active HTTPS si tu as donné une adresse, construit et démarre Kaji, attend qu'il réponde, copie le certificat de Caddy, et **affiche l'adresse et le jeton de première configuration**. Relancé plus tard, il **met Kaji à jour** sans toucher à `.env` ni aux données. Options : `sh install.sh --help`.
+
+Il reste ensuite à créer l'utilisateur et le jeton dans Proxmox (§ 2) et à brancher la connexion (§ 4).
+
+*Essayé en réel le 2026-11-20 : sur Arch Linux avec Docker 29 (installation locale, relance avec `.env` identique, HTTPS avec récupération du certificat) ET dans un conteneur Debian 12 d'un vrai nœud Proxmox VE 9, où le script a **installé Docker lui-même** depuis le dépôt officiel, construit et démarré Kaji en HTTPS (réponse 200 depuis le poste). **Pas essayé** : Ubuntu, une machine autre que ces deux-là, `--image` (aucune image n'est encore publiée).*
+
+## Démarrage rapide : les 7 étapes en une page
+Si tu n'as jamais installé ce genre d'outil, **suis ces 7 étapes dans l'ordre** ; chacune renvoie à la section qui la détaille. Tu n'as besoin de **rien d'autre** pour un premier essai.
+1. **Une machine pour Kaji** : une VM Debian 12 sur ton Proxmox (§ 1.1), ou n'importe quel Linux.
+2. **Docker** sur cette machine (§ 1.2) : trois commandes à copier.
+3. **Un utilisateur et un jeton dans Proxmox**, en lecture seule (§ 2) : trois commandes ; **note le secret du jeton**.
+4. **Récupérer Kaji et régler `.env`** (§ 3 et 3.1) : tu ne modifies que **trois lignes** (`KAJI_SECRET_KEY`, `KAJI_SETUP_TOKEN`, éventuellement `KAJI_PROTECTED_VMIDS`). **Ne touche pas aux autres** : elles sont facultatives.
+5. **Démarrer** (§ 3.2) : `docker compose up -d --build`, puis ouvrir la page et créer le compte administrateur (§ 3.3).
+6. **Brancher Proxmox** (§ 4) : page « Connexions » de Kaji.
+7. **HTTPS** (§ 5), seulement si tu veux ouvrir Kaji depuis un autre poste que la machine de Kaji.
+
+Pour un **premier essai sans HTTPS**, depuis ton poste : `ssh -L 8080:127.0.0.1:8080 <utilisateur>@<adresse de la machine de Kaji>` puis ouvre `http://127.0.0.1:8080` dans ton navigateur (§ 3.3).
+
 ## 0. Ce que tu vas obtenir
 Trois conteneurs Docker sur **une** machine : `backend` (FastAPI, base SQLite), `web` (nginx : interface et relais de `/api`) et, si tu le demandes, `tls` (Caddy : HTTPS). Kaji parle à l'API de ton Proxmox avec **un jeton** (pas de mot de passe stocké).
 
@@ -19,8 +60,53 @@ Quelques fonctions restent réservées à `root@pam` par Proxmox lui-même (moni
 | Un accès administrateur à Proxmox | Pour créer l'utilisateur et le jeton de l'étape 2 (shell d'un nœud en `root`, ou l'interface web). |
 | Un navigateur | Sur un autre poste que Kaji ou le même. |
 
+### 1.1 Créer la machine de Kaji (si tu n'en as pas déjà une)
+Le plus simple : **une VM Debian 12** sur ton Proxmox. Préfère une VM à un conteneur LXC : Docker dans un LXC demande des options spéciales (`nesting`, `keyctl`) et casse plus facilement.
+1. Télécharge l'ISO « netinst » de Debian 12 (`debian.org`) et envoie-la dans un stockage de Proxmox (Stockage → ISO Images → Upload).
+2. « Create VM » : 2 vCPU, **2 Go de RAM**, disque de **20 Go**, réseau `vmbr0` (le même que ton cluster).
+3. Démarre la VM, ouvre sa console et installe Debian : choisis « SSH server » et « standard system utilities », laisse le reste par défaut. Retiens le nom d'utilisateur et le mot de passe que tu crées.
+4. Au premier démarrage, connecte-toi et note l'adresse IP : `ip -4 addr` (cherche une ligne `inet 192.168.x.y`).
+5. À partir de là, **tu peux travailler depuis ton poste** : `ssh <utilisateur>@<adresse IP>`. Toutes les commandes de ce guide se tapent dans ce terminal, **sur la machine de Kaji**, sauf celles de l'étape 2 (shell du nœud Proxmox).
+
+Note : `sudo` n'est pas toujours installé sur Debian. S'il manque : `su -` (mot de passe `root`), puis `apt-get install -y sudo` et `usermod -aG sudo <utilisateur>`, déconnecte-toi et reconnecte-toi.
+
+### 1.2 Installer Docker et Docker Compose (Debian 12 / Ubuntu)
+Docker fait tourner Kaji dans des « conteneurs » : des boîtes isolées, sans rien installer d'autre sur la machine. **Docker Compose** lit le fichier `docker-compose.yml` du dépôt et lance les trois boîtes d'un coup. On installe la version officielle, depuis le dépôt de Docker (celle de Debian est trop ancienne).
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git python3
+sudo install -m 0755 -d /etc/apt/keyrings
+# Debian. Sous Ubuntu, remplace « debian » par « ubuntu » dans les DEUX lignes qui suivent.
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+Vérifie que ça marche :
+```bash
+sudo docker run --rm hello-world       # affiche « Hello from Docker! »
+docker compose version                 # affiche « Docker Compose version v2.… »
+```
+Pour ne pas taper `sudo` devant chaque commande `docker` : `sudo usermod -aG docker $USER`, puis **déconnecte-toi et reconnecte-toi** (ou `newgrp docker`). Attention : faire partie du groupe `docker` revient à être `root` sur la machine ; fais-le seulement sur la machine dédiée à Kaji. Sans cela, ajoute `sudo` devant chaque `docker …` du guide.
+
+Autre distribution : suis la page officielle `docs.docker.com/engine/install/` pour la tienne (Arch : `sudo pacman -S docker docker-compose`, puis `sudo systemctl enable --now docker`).
+
+### 1.3 Se repérer dans le terminal
+- **Où taper** : chaque bloc de commandes se copie-colle dans le terminal SSH, une ligne à la fois ou le bloc entier.
+- **Éditer le fichier `.env`** : `nano .env`. Déplace-toi avec les flèches, **Ctrl+O** puis **Entrée** pour enregistrer, **Ctrl+X** pour quitter. Une valeur par ligne, **sans guillemets**, sans espace autour du `=`.
+- **Où suis-je ?** `pwd` affiche le dossier courant ; `cd ~/kaji` revient dans celui de Kaji. Les commandes `docker compose …` se tapent **toujours dans ce dossier**.
+- **Un message d'erreur** : copie-le tel quel dans un ticket du dépôt (jamais un secret).
+
 ## 2. Préparer Proxmox : un utilisateur et un jeton au moindre privilège
 Kaji se connecte avec **un jeton API à privilèges séparés**. Principe : **on lui donne seulement ce dont on a besoin, jamais `Administrator`**.
+
+**Option express (recommandée)** : un script fait les trois commandes ci-dessous à ta place, sans erreur de recopie. Sur le shell d'un nœud Proxmox, en `root`, **télécharge-le, relis-le, puis lance-le** :
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-setup.sh -o proxmox-setup.sh
+less proxmox-setup.sh      # relis-le (q pour quitter)
+sh proxmox-setup.sh        # demande confirmation, puis affiche les valeurs à saisir dans Kaji
+```
+Il crée `kaji@pve`, le jeton `kaji` (privilèges séparés, expiration dans 365 jours par défaut : `--days N`), donne le rôle `PVEAuditor` (lecture seule) à l'utilisateur **et** au jeton, puis **affiche le secret une seule fois**, avec l'empreinte du certificat à comparer plus tard. Il ne donne jamais `Administrator`, refuse `root@pam`, **n'écrase jamais un jeton existant** et retire ce qu'il vient de créer si une étape échoue. `sh proxmox-setup.sh --dry-run` affiche les commandes sans rien faire. Si tu l'utilises, saute aux étapes 2.2 et 3 ; sinon, les commandes à la main :
 
 Sur le shell d'un nœud Proxmox, en `root` :
 ```bash
@@ -155,10 +241,95 @@ python3 -c "import secrets; print(secrets.token_urlsafe(24))"   # → KAJI_SETUP
 | `KAJI_AUDIT_FILE_MAX_MB` | `10` (défaut) | Taille à partir de laquelle le fichier d'audit tourne (1 à 1024). |
 | `KAJI_AUDIT_FILE_BACKUPS` | `10` (défaut) | Nombre d'anciens fichiers d'audit gardés (`0` = pas de rotation : le fichier grossit sans limite). |
 | `KAJI_AUDIT_SYSLOG` | vide (défaut) | Envoi de l'audit à un serveur syslog : `udp://hôte:port` ou `tcp://hôte:port` (en clair : réseau de confiance seulement). Une valeur mal formée empêche Kaji de démarrer. |
+| `KAJI_VERSION` | `latest` (défaut) | Version des **images publiées** (`install.sh --image`, § 3.2 bis) : `latest` ou une étiquette précise comme `v1.0.0-rc1` (recommandé). Sans effet si tu construis Kaji sur place. |
 | `KAJI_BIND` | `127.0.0.1` (défaut) | Interface d'écoute de nginx. `0.0.0.0` ouvre tout le réseau : seulement derrière le HTTPS de l'étape 5. |
 | `KAJI_PORT` | `8080` (défaut) | Port de nginx. |
 
 Les variables `KAJI_TLS_*` et `KAJI_HTTP_PORT` ne servent qu'à l'étape 5.
+
+### 3.1 bis Tout le `.env` d'un coup (un seul copier-coller)
+Si tu préfères ne pas éditer le tableau ligne par ligne : **dans le dossier `kaji`, colle ce bloc entier dans le terminal**. Il **crée `.env`** (en remplaçant celui de l'étape 3), **génère les deux secrets pour toi** et laisse en commentaire (`#`) toutes les options facultatives, avec leur valeur par défaut. Une option s'active en retirant le `#` au début de sa ligne (`nano .env`).
+```bash
+cat > .env <<EOF
+# ===== À RÉGLER (les seuls réglages utiles pour démarrer) =====
+KAJI_SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+KAJI_SETUP_TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(24))")
+KAJI_PROTECTED_VMIDS=
+KAJI_COOKIE_SECURE=true
+KAJI_BIND=127.0.0.1
+KAJI_PORT=8080
+KAJI_AUDIT_RETENTION_DAYS=365
+KAJI_TRUST_PROXY=false
+
+# ===== HTTPS (étape 5) : retire le # et mets TON adresse, SANS port =====
+# KAJI_TLS_SITE=192.168.1.10
+# KAJI_TLS_NAME=kaji.home
+# KAJI_TLS_PORT=443
+# KAJI_HTTP_PORT=80
+# KAJI_TLS_BIND=0.0.0.0
+
+# ===== Facultatif : version des images publiées (install.sh --image) =====
+# KAJI_VERSION=latest
+
+# ===== Facultatif : jetons Proxmox personnels, de service, planificateur =====
+# KAJI_ADMIN_USE_KAJI_TOKEN=true
+# KAJI_SCHEDULER=true
+# KAJI_TOKEN_KEY=
+# KAJI_TOKEN_KEY_FILE=
+# KAJI_TOKEN_KEY_PREVIOUS=
+# KAJI_REQUIRE_USER_TOKEN=false
+# KAJI_USER_TOKEN_MAX_DAYS=90
+# KAJI_TOKEN_CREATE_MAX_DAYS=365
+# KAJI_REQUIRE_SERVICE_TOKEN=false
+# KAJI_SERVICE_TOKEN_MAX_DAYS=365
+# KAJI_MAX_CONCURRENT_REQUESTS=100
+# KAJI_SECRET_KEY_PREVIOUS=
+
+# ===== Facultatif : export de l'audit =====
+# KAJI_AUDIT_FILE=/data/audit.jsonl
+# KAJI_AUDIT_FILE_MAX_MB=10
+# KAJI_AUDIT_FILE_BACKUPS=10
+# KAJI_AUDIT_SYSLOG=udp://syslog.example.com:514
+
+# ===== Facultatif : SSO OpenID Connect =====
+# KAJI_OIDC_ISSUER=https://idp.example.com/realms/entreprise
+# KAJI_OIDC_CLIENT_ID=kaji
+# KAJI_OIDC_CLIENT_SECRET=
+# KAJI_OIDC_REDIRECT_URI=https://kaji.example.com/api/auth/oidc/callback
+# KAJI_OIDC_SCOPES=openid profile
+# KAJI_OIDC_USERNAME_CLAIM=preferred_username
+# KAJI_OIDC_AUTO_CREATE=false
+# KAJI_OIDC_DEFAULT_ROLE=viewer
+# KAJI_OIDC_LABEL=SSO
+# KAJI_OIDC_ALLOW_ADMIN=true
+# KAJI_OIDC_GROUPS_CLAIM=groups
+# KAJI_OIDC_ADMIN_GROUP=
+# KAJI_OIDC_OPERATOR_GROUP=
+
+# ===== Facultatif : annuaire LDAP / Active Directory =====
+# KAJI_LDAP_URL=ldaps://annuaire.example.com:636
+# KAJI_LDAP_START_TLS=false
+# KAJI_LDAP_CA_FILE=
+# KAJI_LDAP_TLS_SERVER_NAME=
+# KAJI_LDAP_BASE_DN=dc=example,dc=com
+# KAJI_LDAP_BIND_DN=cn=kaji-lecture,dc=example,dc=com
+# KAJI_LDAP_BIND_PASSWORD=
+# KAJI_LDAP_USER_FILTER=(&(objectClass=person)(uid={username}))
+# KAJI_LDAP_USERNAME_ATTR=uid
+# KAJI_LDAP_AUTO_CREATE=false
+# KAJI_LDAP_DEFAULT_ROLE=viewer
+# KAJI_LDAP_LABEL=Annuaire
+# KAJI_LDAP_ALLOW_ADMIN=true
+# KAJI_LDAP_GROUPS_ATTR=memberOf
+# KAJI_LDAP_ADMIN_GROUP=
+# KAJI_LDAP_OPERATOR_GROUP=
+EOF
+chmod 600 .env
+grep -E '^KAJI_(SECRET_KEY|SETUP_TOKEN)=' .env     # affiche tes deux secrets : copie-les dans ton gestionnaire de mots de passe
+```
+- **À retenir** : `KAJI_SETUP_TOKEN` sert **une seule fois**, à créer le compte administrateur (§ 3.3) ; `KAJI_SECRET_KEY` doit être **sauvegardée à part** (§ 7).
+- Pour **protéger tes machines importantes** : `nano .env`, puis `KAJI_PROTECTED_VMIDS=100,101` (les numéros de tes VM).
+- Les lignes `#` n'ont aucun effet tant que tu n'as pas retiré le `#`. Ne mets **jamais** ce fichier dans Git ni dans un ticket.
 
 ### 3.2 Démarrer
 ```bash
@@ -168,11 +339,27 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/api/health     # 
 ```
 Le premier démarrage construit les images (quelques minutes). Si `backend` redémarre en boucle : `docker compose logs backend` (cause la plus fréquente : `KAJI_SECRET_KEY` vide ou d'exemple).
 
+**Ce que font ces commandes, et comment lire le résultat**
+- `docker compose up -d --build` : **construit** les images (`--build`, quelques minutes la première fois) et **lance** les conteneurs en arrière-plan (`-d`). Elle ne bloque pas le terminal.
+- `docker compose ps` : la liste des conteneurs. `backend` doit afficher `healthy` (ou `Up`) et `web` `Up` ; **`Restarting` veut dire un problème** : `docker compose logs backend` donne la raison dans ses dernières lignes (le plus souvent `KAJI_SECRET_KEY` vide).
+- `docker compose logs -f backend` : suit le journal en direct (Ctrl+C pour arrêter de suivre, ça n'arrête pas Kaji).
+- `docker compose stop` / `docker compose start` : arrête / relance Kaji **sans rien perdre**. `docker compose down` supprime les conteneurs **mais garde les données** (volume `kaji-data`) ; **`docker compose down -v` EFFACE la base** (comptes, connexions, audit) : ne le tape jamais sans sauvegarde (§ 7).
+- Si tu as activé le HTTPS (§ 5), **ajoute `-f docker-compose.yml -f docker-compose.tls.yml` à chaque commande `docker compose`** (sinon Caddy s'arrête).
+- Après un redémarrage de la machine, Kaji repart tout seul (Docker relance les conteneurs).
+
+### 3.2 bis Sans compiler : utiliser les images publiées
+Les versions étiquetées publient leurs images sur `ghcr.io` (`ghcr.io/ek8oxilive/kaji-backend` et `kaji-web`, amd64 et arm64). Au lieu de `docker compose up -d --build` (plusieurs minutes de compilation), tu peux faire :
+```bash
+docker compose -f docker-compose.yml -f docker-compose.image.yml pull
+docker compose -f docker-compose.yml -f docker-compose.image.yml up -d
+```
+Choisis la version avec `KAJI_VERSION=v1.0.0-rc1` dans `.env` (sinon `latest`). Avec le script d'installation express : `sh install.sh --image`. Si `pull` répond « not found » ou « denied », **aucune image n'est encore publiée pour cette version** : reviens à `--build`. Les images ne sont **pas signées** ; seules les sources le sont (`docs/signature.md`). Ajoute `-f docker-compose.tls.yml` à chaque commande si tu as activé le HTTPS.
+
 ### 3.3 Créer le compte administrateur
 Ouvre **http://127.0.0.1:8080** depuis la machine de Kaji (en HTTP, seul `localhost` est accepté tant que le HTTPS n'est pas en place ; depuis un autre poste, fais d'abord l'étape 5 ou un tunnel `ssh -L 8080:127.0.0.1:8080 <machine>`). L'écran de **première configuration** demande un nom, un mot de passe (**12 caractères au moins**) et le jeton `KAJI_SETUP_TOKEN`. Trop d'essais ratés (5 par 5 minutes) bloquent la page un moment.
 
 ## 4. Connecter Kaji à Proxmox
-Dans Kaji, page **« Connexions »** → ajouter :
+Dans Kaji, page **« Connexions »**, un **guide en 3 étapes** s'ouvre tout seul tant qu'aucun cluster n'est enregistré : il affiche les commandes du script de l'étape 2 avec un bouton « Copier » et un bouton qui pré-remplit `kaji@pve`, le jeton `kaji` et le port 8006. Ajouter :
 | Champ | Valeur |
 |---|---|
 | Nom | libre |
@@ -202,6 +389,14 @@ docker compose -f docker-compose.yml -f docker-compose.tls.yml cp tls:/data/cadd
 Réglages facultatifs de Caddy : `KAJI_TLS_PORT` (443 par défaut), `KAJI_HTTP_PORT` (80, simple redirection vers HTTPS) et `KAJI_TLS_BIND` (`0.0.0.0` par défaut : Caddy écoute sur toutes les interfaces ; mets l'adresse de ta carte réseau interne pour le limiter).
 
 Installe `caddy-root.crt` comme **autorité de confiance** dans ton navigateur ou ton système, puis ouvre **`https://<adresse>`** (port 443 ; le port 80 renvoie vers HTTPS). **Même commande (les deux fichiers `-f`) à chaque redémarrage ou mise à jour**, sinon Caddy s'arrête.
+
+**Installer `caddy-root.crt` sur ton poste** (la machine qui ouvre Kaji, pas la machine de Kaji). Récupère d'abord le fichier : `scp <utilisateur>@<adresse de Kaji>:~/kaji/caddy-root.crt .` (ou copie son contenu dans un fichier du même nom). C'est un certificat **public** (pas un secret) ; **n'installe jamais** un certificat d'autorité reçu d'une source que tu ne connais pas.
+- **Windows** : double-clique le fichier → « Installer le certificat… » → « Ordinateur local » → « Placer tous les certificats dans le magasin suivant » → **« Autorités de certification racines de confiance »** → Terminer. Ou, dans un PowerShell **administrateur** : `certutil -addstore -f Root caddy-root.crt`. Redémarre le navigateur.
+- **macOS** : `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain caddy-root.crt`, puis redémarre le navigateur.
+- **Linux** (Debian / Ubuntu) : `sudo cp caddy-root.crt /usr/local/share/ca-certificates/caddy-root.crt && sudo update-ca-certificates`. Chrome et Chromium lisent leur propre magasin : Paramètres → Confidentialité et sécurité → Sécurité → Gérer les certificats → **Autorités** → Importer.
+- **Firefox** (tous systèmes, il a son propre magasin) : Paramètres → Vie privée et sécurité → Certificats → « Afficher les certificats… » → **Autorités** → Importer → coche « Confirmer cette AC pour identifier des sites web ».
+
+Vérification : ouvre `https://<adresse>` ; le cadenas doit être fermé, sans avertissement. Si le navigateur affiche encore « connexion non sécurisée », le certificat n'est pas dans le bon magasin, ou tu ouvres Kaji par un nom ou une adresse qui n'est ni `KAJI_TLS_SITE` ni `KAJI_TLS_NAME`.
 
 Garde l'ancien accès local tant que le HTTPS n'est pas vérifié. Sauvegarde aussi le volume `caddy-data` (clé de l'autorité interne : la perdre te fait réinstaller le certificat dans tous les navigateurs). Avec Tailscale, `tailscale serve` remplace Caddy.
 
