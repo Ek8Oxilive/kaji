@@ -50,7 +50,7 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
         <nav className="side-stack flex flex-1 flex-col gap-1" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
         {!restricted && <div className="side-stack flex flex-col gap-2">{NAV_BOTTOM.map(item)}</div>}
       </ScrollFade>
-      <div className="side-actions flex shrink-0 flex-col gap-2">
+      <div className="side-actions flex shrink-0 flex-col gap-3">
         <Button variant="ghost" onClick={() => { setMenu(false); setAccount(true); }}>{tr("Compte")}</Button>
         <AppearanceMenu variant="sidebar" />
         <Button variant="ghost" onClick={() => { setMenu(false); onLogout(); }}>{tr("Déconnexion")}</Button>
