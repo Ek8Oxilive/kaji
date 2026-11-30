@@ -145,3 +145,33 @@ select option:disabled { color: var(--muted); }
   .field, select.field { min-height: 2.75rem; font-size: 1rem; }     /* 16 px : évite le zoom automatique des champs sur iOS */
 }
 body { overflow-x: clip; }                                         /* `clip` et non `hidden` : `hidden` casserait les éléments collants (barre du haut, barre de tâches) */
+
+/* Menu latéral, tiroir et menu « Apparence » (`ScrollFade`) : défilables à la molette, au doigt et au clavier, mais AUCUNE barre visible, même fine.
+   Un fondu, seulement du côté où il reste du contenu, le signale. Les autres zones de l'application gardent leur barre. */
+.nav-scroll {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1.75rem;                                   /* l'élément ramené à l'écran (clavier, page courante) sort du fondu */
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+}
+.nav-scroll::-webkit-scrollbar { display: none; }
+.nav-scroll[data-more-above] { --fade-top: 1.5rem; }
+.nav-scroll[data-more-below] { --fade-bottom: 1.5rem; }
+
+/* Hauteur réduite : on resserre le menu pour qu'il tienne sans défiler. */
+@media (max-height: 760px) {
+  .side-menu { gap: 0.75rem; padding-block: 0.75rem; }
+  .side-menu .side-stack, .side-menu .side-actions { gap: 0.125rem; }
+  .side-menu .side-item, .side-menu .side-actions button { padding-block: 0.375rem; }
+}
+@media (max-height: 620px) {
+  .side-menu { gap: 0.5rem; padding-block: 0.5rem; }
+  .side-menu .side-item, .side-menu .side-actions button { padding-block: 0.25rem; }
+}
+@media (max-height: 760px) and (pointer: coarse) {
+  .side-menu .side-item, .side-menu .side-actions button { padding-block: 0.5rem; }     /* au doigt : cibles plus hautes, la liste défile */
+}
