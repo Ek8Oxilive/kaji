@@ -54,7 +54,7 @@ async def _write(gtype, body, build, risk_fn, protected_fn, conn_id, node, vmid,
 
     if not (body.model_fields_set - {"confirm"}):
         refuse("Aucune modification demandée", 400)
-    cfg = await px("get", f"{path}/config", current=1)
+    cfg = await px("get", f"{path}/config")             # avec les changements en attente (base de la réécriture)
     if not isinstance(cfg, dict):
         refuse("Configuration de la machine illisible", 502)
     try:

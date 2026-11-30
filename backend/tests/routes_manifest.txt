@@ -185,6 +185,7 @@ GET /api/kaji-users
 GET /api/kaji-users/{user_id}/scope
 GET /api/me/proxmox-tokens
 PATCH /api/connections/{conn_id}
+PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/disks/{key}/options
 PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/options
 PATCH /api/connections/{conn_id}/guests/{node}/qemu/{vmid}/cloudinit
 PATCH /api/connections/{conn_id}/guests/{node}/qemu/{vmid}/cpu-options

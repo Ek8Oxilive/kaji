@@ -2860,5 +2860,20 @@
  "Orange": "Orange",
  "Rose": "Pink",
  "Rouge": "Red",
- "Turquoise": "Teal"
+ "Turquoise": "Teal",
+ "ACL POSIX": "POSIX ACLs",
+ "Conteneur : numéros séparés par « ; » (pas de plage) ; vide = aucun": "Container: numbers separated by “;” (no ranges); empty = none",
+ "Drapeaux du processeur": "CPU flags",
+ "Quotas utilisateurs": "User quotas",
+ "Options du volume {key}": "Options of volume {key}",
+ "Rafales (pics au-dessus de la limite)": "Bursts (peaks above the limit)",
+ "Une rafale demande la limite correspondante et ne peut pas être plus basse ; sa durée demande la rafale.": "A burst needs the matching limit and cannot be lower than it; its duration needs the burst.",
+ "Rafale en lecture (Mo/s)": "Read burst (MB/s)",
+ "Durée de la rafale en lecture (Mo/s), en secondes": "Read burst duration (MB/s), in seconds",
+ "Rafale en lecture (IOPS)": "Read burst (IOPS)",
+ "Durée de la rafale en lecture (IOPS), en secondes": "Read burst duration (IOPS), in seconds",
+ "Rafale en écriture (Mo/s)": "Write burst (MB/s)",
+ "Durée de la rafale en écriture (Mo/s), en secondes": "Write burst duration (MB/s), in seconds",
+ "Rafale en écriture (IOPS)": "Write burst (IOPS)",
+ "Durée de la rafale en écriture (IOPS), en secondes": "Write burst duration (IOPS), in seconds"
 }

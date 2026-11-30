@@ -75,7 +75,8 @@ class Ctx:
             raise
 
     async def config(self):
-        return await self.px("get", f"{self.path}/config", current=1)
+        # Avec les changements en attente : un emplacement pris « en attente » n'est pas libre (sinon le disque en attente est remplacé).
+        return await self.px("get", f"{self.path}/config")
 
 
 def _ctx(action, conn_id, node, gtype, vmid, db, factory, user):

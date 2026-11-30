@@ -9,6 +9,7 @@ from .. import audit
 from ..db import get_db
 from ..deps import get_client_factory
 from ..hardware import BOOT_KEY, BRIDGE, DISK_KEY, ISO, MP_KEY, NET_KEY, normalize, parse_disk, rebuild_net
+from ..hwopts import with_cpu_type
 from ..models import AdminUser
 from .actions import NODE
 from .auth import current_user
@@ -111,7 +112,9 @@ async def update_config(body: ConfigUpdate, conn_id: int, node: str = Path(patte
         refuse("Le swap ne concerne que les LXC")
 
     params: dict[str, str | int] = {k: v for k, v in body.model_dump(include={"memory", "balloon", "cores", "sockets", "cpu", "swap"}).items() if v is not None}
-    cfg = await px("get", f"{path}/config", current=1)
+    cfg = await px("get", f"{path}/config")          # avec les changements en attente : une carte réécrite depuis la configuration en cours les effacerait
+    if body.cpu is not None:
+        params["cpu"] = with_cpu_type(cfg.get("cpu"), body.cpu)             # sinon les drapeaux déjà réglés seraient effacés
 
     for key, edit in body.nets.items():
         if not NET_KEY.fullmatch(key) or key not in cfg:
