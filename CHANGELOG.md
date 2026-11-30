@@ -6,6 +6,9 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Validé en réel (2026-11-30, VM jetable 117)
+- Options de disque `aio`, `ro`, `replicate`, `detect_zeroes` ; `cpuunits` sur VM en marche ; migration groupée à chaud ; arrêt groupé sans `force-stop` (la VM sans système reste en marche, tâche OK) ; retrait de `upgrade` du cloud-init.
+
 ### Corrigé
 - **Machine en marche : une écriture ne détruit plus les changements en attente** (#557). Kaji construisait ses écritures sur la configuration en cours : ajouter un second disque ou une seconde carte remplaçait le premier (disque orphelin), et une seconde modification d'options effaçait la première. Constaté en réel sur une VM jetable.
 - Changer le type de CPU garde les drapeaux ; les plages de VLAN (`20-30`) sont refusées proprement sur un conteneur.

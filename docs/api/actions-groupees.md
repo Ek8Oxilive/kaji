@@ -22,3 +22,7 @@ Corps : `confirm`, `type_name` (nom du nœud retapé). Seulement pour un nœud c
 
 ## Pas testé en réel
 Voir le compte rendu de la PR : les noms de paramètres Proxmox sont ceux du schéma de `PVE::API2::Nodes` ; ce qui a réellement été vu sur le cluster y est listé.
+
+## Validé en réel (2026-11-30, VM jetable 117 sans système, supprimée ensuite)
+- `migrateall` d'une VM **en marche** (`accept_running`, `with_local_disks`) `enzo` → `enzo2` : tâche OK en 30 s, VM toujours en marche.
+- `stopall` **sans** `force_stop` (`timeout` 10) : la tâche finit « OK » mais **la VM reste en marche** (aucun système ne répond à l'ACPI) : « tâche OK » ne veut pas dire « arrêtée », il faut relire l'état.

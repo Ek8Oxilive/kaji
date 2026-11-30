@@ -37,3 +37,6 @@ Noms, énumérations et bornes lus dans le schéma officiel de Proxmox 9 (`apido
 - **CPU**, par l'interface : `cpuunits=2000` et `cpulimit=0.5` écrits ; le flux « case Risque : J'accepte » est vu à l'écran.
 - **Trouvé en réel : `affinity` ET `hugepages` sont réservés à `root@pam`** : Proxmox répond 500 « only root can set 'affinity' config » (et `'hugepages'`) au jeton de Kaji. Kaji répond donc **403** avec le message fixe « Proxmox réserve cette option à root@pam (affinity, hugepages) : elle est refusée au token de Kaji » (jamais le message brut) et **ne propose plus ces deux champs** dans la fenêtre du processeur ; l'API les valide toujours (cœurs du nœud, format) mais Proxmox tranche.
 - **Jamais essayé en réel** : une VM en marche (changement « en attente »), un conteneur (carte `lxc`), `aio`, `ro`, `replicate`, `detect_zeroes`, `queues` sur un modèle non virtio (refusé par Kaji avant tout envoi), une machine protégée (tests seulement). Tests : `backend/tests/test_hw_options.py` (faux Proxmox strict qui applique la configuration, vérifie le `digest` et refuse toute option hors schéma).
+
+## Validé en réel (2026-11-30, VM jetable 117, supprimée ensuite)
+- Disque `scsi0` : `aio=threads` / `io_uring`, `replicate`, `detect_zeroes` et `ro` écrits puis remis, relus par Proxmox ; `cpuunits` écrit sur la VM **en marche** (accepté, relu).
