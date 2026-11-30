@@ -80,10 +80,11 @@
   --blur: 18px;
   --radius: 1.25rem;
   --shadow: 0 8px 32px rgb(5 0 30 / 0.45);
+  /* Fond construit sur la couleur d'accentuation choisie (suit le changement d'accent) ; halos limités à 40 % pour garder le contraste du texte. */
   --page-bg:
-    radial-gradient(60rem 40rem at 10% -10%, rgb(124 58 237 / 0.55), transparent 60%),
-    radial-gradient(50rem 40rem at 100% 10%, rgb(14 165 233 / 0.45), transparent 60%),
-    radial-gradient(50rem 40rem at 50% 110%, rgb(236 72 153 / 0.35), transparent 60%),
+    radial-gradient(60rem 40rem at 10% -10%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 60%),
+    radial-gradient(50rem 40rem at 100% 10%, color-mix(in srgb, color-mix(in srgb, var(--accent) 70%, white) 28%, transparent), transparent 60%),
+    radial-gradient(50rem 40rem at 50% 110%, color-mix(in srgb, color-mix(in srgb, var(--accent) 65%, black) 38%, transparent), transparent 60%),
     var(--canvas);
 }
 
@@ -145,3 +146,7 @@ select option:disabled { color: var(--muted); }
   .field, select.field { min-height: 2.75rem; font-size: 1rem; }     /* 16 px : évite le zoom automatique des champs sur iOS */
 }
 body { overflow-x: clip; }                                         /* `clip` et non `hidden` : `hidden` casserait les éléments collants (barre du haut, barre de tâches) */
+
+/* Liste défilante sans barre visible. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

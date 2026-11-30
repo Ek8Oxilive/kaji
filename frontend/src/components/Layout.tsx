@@ -44,8 +44,8 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
   );
   const nav = (
     <>
-      <nav className="flex flex-1 flex-col gap-1" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
-      <div className="flex flex-col gap-2">
+      <nav className="no-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
+      <div className="flex shrink-0 flex-col gap-3 pt-3">
         {!restricted && NAV_BOTTOM.map(item)}
         <Button variant="ghost" onClick={() => { setMenu(false); setAccount(true); }}>{tr("Compte")}</Button>
         <AppearanceMenu variant="sidebar" />
@@ -66,7 +66,7 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
       {menu && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={() => setMenu(false)}>
           <aside id="menu-tiroir" role="dialog" aria-modal="true" aria-label={tr("Navigation principale")} onClick={(e) => e.stopPropagation()}
-            className="panel rise flex h-full w-[min(18rem,85vw)] flex-col gap-4 overflow-y-auto !rounded-none !rounded-r-2xl p-4">
+            className="panel rise flex h-full w-[min(18rem,85vw)] flex-col gap-4 overflow-hidden !rounded-none !rounded-r-2xl p-4">
             <div className="flex items-center justify-between"><Logo />
               <button onClick={() => setMenu(false)} aria-label={tr("Fermer le menu")} autoFocus className="grid size-10 place-items-center rounded-xl text-muted hover:bg-surface2 hover:text-fg">✕</button></div>
             {nav}
@@ -74,7 +74,7 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
         </div>
       )}
       {/* Écran large : barre latérale fixe. */}
-      <aside className="panel m-3 hidden shrink-0 md:sticky md:top-3 md:flex md:h-[calc(100dvh-1.5rem)] md:w-48 md:flex-col md:gap-6 md:self-start md:overflow-y-auto md:p-4 lg:w-60 lg:p-5">
+      <aside className="panel m-3 hidden shrink-0 md:sticky md:top-3 md:flex md:h-[calc(100dvh-1.5rem)] md:w-48 md:flex-col md:gap-6 md:self-start md:overflow-hidden md:p-4 lg:w-60 lg:p-5">
         <Logo />
         {nav}
       </aside>
