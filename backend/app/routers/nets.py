@@ -55,7 +55,7 @@ async def add_net(body: NetAdd, conn_id: int, node: str = Path(pattern=NODE), gt
     if not lxc and (body.ip or body.gateway):
         audit_err("IP et passerelle ne concernent que les LXC")
         raise HTTPException(422, "IP et passerelle ne concernent que les LXC")
-    cfg = await px("get", path, current=1)
+    cfg = await px("get", path)                  # avec les changements en attente : un emplacement pris « en attente » n'est pas libre
     try:
         index = next_net_index(cfg)
         value = build_new_net(lxc, index, bridge=body.bridge, model=body.model, tag=body.tag,
@@ -90,7 +90,7 @@ async def remove_net(conn_id: int, key: str = Path(pattern=r"^net\d+$"), node: s
     if not confirm:
         audit_err("confirmation manquante")
         raise HTTPException(400, "Retirer une carte réseau perd son adresse MAC : renvoie la requête avec ?confirm=true")
-    cfg = await px("get", path, current=1)
+    cfg = await px("get", path)
     if key not in cfg or not NET_KEY.fullmatch(key):
         audit_err("carte inconnue")
         raise HTTPException(404, f"Carte réseau inconnue : {key}")

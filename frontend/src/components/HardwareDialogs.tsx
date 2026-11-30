@@ -6,6 +6,7 @@ import { bytes, mem } from "../lib/format";
 import { Modal } from "./Modal";
 import { Field } from "./ui";
 
+import { parseCpu } from "../lib/cpu";
 import { tr } from "../lib/i18n";
 export type Save = (body: HwUpdate) => Promise<void>;
 type Common = { onClose: () => void; save: Save; cfg: HwConfig };
@@ -45,12 +46,13 @@ export function CpuDialog({ cfg, save, onClose }: Common) {
   const qemu = cfg.type === "qemu";
   const [cores, setCores] = useState(String(cfg.settings.cores ?? 1));
   const [sockets, setSockets] = useState(String(cfg.settings.sockets ?? 1));
-  const [type, setType] = useState(String(cfg.settings.cpu ?? ""));
+  const current = parseCpu(cfg.settings.cpu).type;                      // les drapeaux se règlent dans « Options… » : le serveur les garde
+  const [type, setType] = useState(current);
   const { busy, error, run } = useSubmit(onClose);
   const body: HwUpdate = {};
   if (num(cores) !== Number(cfg.settings.cores ?? 1)) body.cores = num(cores);
   if (qemu && num(sockets) !== Number(cfg.settings.sockets ?? 1)) body.sockets = num(sockets);
-  if (qemu && type && type !== String(cfg.settings.cpu ?? "")) body.cpu = type;
+  if (qemu && type && type !== current) body.cpu = type;
   const ok = Object.keys(body).length > 0 && Number.isInteger(num(cores)) && num(cores) >= 1 && (!qemu || (Number.isInteger(num(sockets)) && num(sockets) >= 1)) && /^[A-Za-z0-9_-]*$/.test(type);
   return (
     <Modal title={tr("Processeurs")} onClose={onClose} busy={busy} error={error} canSubmit={ok} submitLabel={tr("Enregistrer")} onSubmit={() => run(() => save(body))}>

@@ -36,7 +36,7 @@ def _handler(request: httpx.Request) -> httpx.Response:
     q = dict(request.url.params)
     if request.method == "GET":
         if p == "/nodes/enzo/qemu/115/config":
-            assert q == {"current": "1"}
+            assert q == {}                                # base d'une écriture : avec les changements en attente
             return httpx.Response(200, json={"data": ST["cfg"]})
         if p == "/nodes/enzo/storage":
             assert q == {"content": "snippets"}

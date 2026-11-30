@@ -1,4 +1,4 @@
-"""Options fines d'un disque, d'une carte réseau et du CPU (onglet Matériel). Validation et risques : `app/hwopts.py` (lot #377).
+"""Options fines d'un disque (VM ou conteneur), d'une carte réseau et du CPU (onglet Matériel). Validation et risques : `app/hwopts.py` (lot #377).
 
 Réécrit UNE chaîne de périphérique (volume, taille, MAC et options non gérées conservés) ou les clés CPU, par `PUT …/config` avec le `digest` de la
 configuration lue (refus si elle a changé), puis relit la configuration : si Proxmox n'a pas enregistré, 502. Une machine de `KAJI_PROTECTED_VMIDS`
@@ -13,7 +13,8 @@ from .. import audit
 from ..config import get_settings
 from ..db import get_db
 from ..deps import get_client_factory
-from ..hwopts import DISK_KEY, NET_KEY, CpuOptions, DiskOptions, NetOptions, build_cpu, build_disk, build_net, disk_changes, split_opts
+from ..hwopts import (DISK_KEY, LXC_DISK_KEY, NET_KEY, CpuOptions, DiskOptions, LxcDiskOptions, NetOptions, build_cpu, build_disk, build_lxc_disk,
+                      build_net, disk_changes, parse_cpu, split_opts)
 from ..models import AdminUser
 from ..optionspec import DIGEST
 from .actions import NODE
@@ -49,8 +50,9 @@ class _Ctx:
             self.log("error", str(e.detail))
             raise e
 
-    async def config(self, current: bool = True) -> dict:
-        cfg = await self.px("get", f"{self.path}/config", **({"current": 1} if current else {}))
+    async def config(self) -> dict:
+        """Configuration AVEC les changements en attente : c'est la base de toute réécriture (sinon ils seraient effacés, constaté en réel)."""
+        cfg = await self.px("get", f"{self.path}/config")
         if not isinstance(cfg, dict):
             self.refuse("Configuration de la machine illisible", 502)
         return cfg
@@ -68,7 +70,7 @@ class _Ctx:
         if delete:
             params["delete"] = ",".join(delete)
         await self.px("put", f"{self.path}/config", **params)
-        after = await self.config(current=False)                         # relecture : la valeur « en attente » si la machine tourne
+        after = await self.config()                                      # relecture : la valeur « en attente » si la machine tourne
         if not check(after):
             self.refuse("Proxmox n'a pas enregistré la modification", 502)
         self.log("started", detail)
@@ -112,6 +114,34 @@ async def disk_options(body: DiskOptions, conn_id: int, node: str = Path(pattern
     return {"disk": key, "options": dict(split_opts(new)[1])}
 
 
+@router.patch(B + "/lxc/{vmid}/disks/{key}/options")
+async def lxc_disk_options(body: LxcDiskOptions, conn_id: int, node: str = Path(pattern=NODE), vmid: int = Path(ge=100, le=999999999),
+                           key: str = Path(pattern=LXC_DISK_KEY.pattern), db: Session = Depends(get_db),
+                           factory: Factory = Depends(get_client_factory), user: AdminUser = Depends(current_user)):
+    """Options de montage, ACL, quota, réplication, lecture seule et sauvegarde d'un volume de conteneur."""
+    c = _Ctx(db, factory, user, conn_id, node, "lxc", vmid, key)
+    cfg = await c.config()
+    if key not in cfg:
+        c.refuse("Volume inconnu", 404)
+    try:
+        new, sets, risks = build_lxc_disk(str(cfg[key]), key, body, str(cfg.get("unprivileged")) == "1")
+    except ValueError as e:
+        c.refuse(str(e), 422)
+    options = dict(split_opts(new)[1])
+    if body.dry_run:
+        return {"dry_run": True, "options": options, "risks": risks, "protected": vmid in get_settings().protected_vmids}
+    c.guard(body.confirm, risks)
+    gone = list(dict.fromkeys([*body.clear, *(["mountoptions"] if body.mountoptions == [] else [])]))
+
+    def check(after):
+        got = dict(split_opts(str(after.get(key, "")))[1])
+        wanted = lambda k, v: sorted(got.get(k, "").split(";")) == v.split(";") if k == "mountoptions" else got.get(k) == v
+        return all(wanted(k, v) for k, v in sets.items()) and not any(k in got for k in gone)
+
+    await c.write({key: new}, [], cfg, check, _summary(sets, gone))
+    return {"disk": key, "options": options}
+
+
 @router.patch(B + "/{gtype}/{vmid}/nets/{key}/options")
 async def net_options(body: NetOptions, conn_id: int, node: str = Path(pattern=NODE), gtype: Literal["qemu", "lxc"] = Path(),
                       vmid: int = Path(ge=100, le=999999999), key: str = Path(pattern=NET_KEY.pattern), db: Session = Depends(get_db),
@@ -152,7 +182,7 @@ async def cpu_options(body: CpuOptions, conn_id: int, node: str = Path(pattern=N
     except HTTPException:
         cpus = None                                                       # illisible : Proxmox validera lui-même
     try:
-        sets, clear, risks = build_cpu(body, cpus)
+        sets, clear, risks = build_cpu(body, cpus, cfg.get("cpu"))
     except ValueError as e:
         c.refuse(str(e), 422)
     if body.dry_run:
@@ -160,7 +190,13 @@ async def cpu_options(body: CpuOptions, conn_id: int, node: str = Path(pattern=N
     c.guard(body.confirm, risks)
 
     def check(after):
-        return all(_same(after.get(k), v) for k, v in sets.items()) and not any(k in after for k in clear)
+        def same(k, v):
+            if k != "cpu":
+                return _same(after.get(k), v)
+            got, want = parse_cpu(after.get(k)), parse_cpu(str(v))
+            return (got[0], got[1], dict(got[2])) == (want[0], want[1], dict(want[2]))     # l'ordre des drapeaux ne compte pas
+
+        return all(same(k, v) for k, v in sets.items()) and not any(k in after for k in clear)
 
     await c.write(dict(sets), clear, cfg, check, _summary(sets, clear))
     return {"changed": sorted(sets), "removed": clear}
