@@ -582,5 +582,15 @@
  "Ce compte n'a pas la double authentification": "This account has no two-factor authentication",
  "Expiration obligatoire : indique une date d'expiration": "Expiration required: give an expiration date",
  "L'expiration doit être dans le futur": "The expiration must be in the future",
- "Expiration trop lointaine : au-delà de la durée maximale autorisée (KAJI_TOKEN_CREATE_MAX_DAYS)": "Expiration too far away: beyond the maximum allowed duration (KAJI_TOKEN_CREATE_MAX_DAYS)"
+ "Expiration trop lointaine : au-delà de la durée maximale autorisée (KAJI_TOKEN_CREATE_MAX_DAYS)": "Expiration too far away: beyond the maximum allowed duration (KAJI_TOKEN_CREATE_MAX_DAYS)",
+ "Volume inconnu": "Unknown volume",
+ "Volume inconnu ou format de configuration non géré": "Unknown volume or unsupported configuration format",
+ "Point de montage d'un dossier ou d'un disque de l'hôte : réservé à root@pam": "Mount point of a host directory or disk: reserved for root@pam",
+ "backup : le disque racine est toujours sauvegardé, l'option ne concerne que les points de montage": "backup: the root disk is always backed up, the option only applies to mount points",
+ "quota : pas disponible sur un conteneur non privilégié": "quota: not available on an unprivileged container",
+ "ro=1 : le conteneur ne pourra plus écrire sur ce volume (avec le disque racine, il peut ne plus fonctionner)": "ro=1: the container will no longer write to this volume (on the root disk it may stop working)",
+ "flags : la machine peut ne plus démarrer ou ne plus migrer si le processeur d'un nœud ne les propose pas": "flags: the machine may no longer start or migrate if a node's processor does not offer them",
+ "trunks d'un conteneur : des numéros de VLAN seulement, pas de plage": "Container trunks: VLAN numbers only, no ranges",
+ "Limite existante illisible : modifie ce disque dans Proxmox": "Existing limit unreadable: edit this disk in Proxmox",
+ "Option de montage en double": "Duplicate mount option"
 }
