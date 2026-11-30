@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AccountDialog } from "./AccountDialog";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { Logo } from "./Logo";
+import { ScrollFade } from "./ScrollFade";
 import { TaskBar } from "./TaskBar";
 import { Button } from "./ui";
 
@@ -38,15 +39,18 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
   }, [menu]);
   const item = (n: NavItem) => (
     <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? "page" : undefined}
-      className={`rounded-xl px-3 py-2.5 text-left text-sm transition md:py-2 ${page === n.id ? "bg-accent text-accentfg font-medium" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+      className={`side-item rounded-xl px-3 py-2.5 text-left text-sm transition md:py-2 ${page === n.id ? "bg-accent text-accentfg font-medium" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
       {n.label}
     </button>
   );
   const nav = (
     <>
-      <nav className="flex flex-1 flex-col gap-1" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
-      <div className="flex flex-col gap-2">
-        {!restricted && NAV_BOTTOM.map(item)}
+      {/* Seules les pages défilent (barre masquée) ; « Compte », « Apparence » et « Déconnexion » restent toujours visibles en bas. */}
+      <ScrollFade current={page} className="-m-1 flex flex-1 flex-col gap-2 p-1">
+        <nav className="side-stack flex flex-1 flex-col gap-1" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
+        {!restricted && <div className="side-stack flex flex-col gap-2">{NAV_BOTTOM.map(item)}</div>}
+      </ScrollFade>
+      <div className="side-actions flex shrink-0 flex-col gap-2">
         <Button variant="ghost" onClick={() => { setMenu(false); setAccount(true); }}>{tr("Compte")}</Button>
         <AppearanceMenu variant="sidebar" />
         <Button variant="ghost" onClick={() => { setMenu(false); onLogout(); }}>{tr("Déconnexion")}</Button>
@@ -66,7 +70,7 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
       {menu && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={() => setMenu(false)}>
           <aside id="menu-tiroir" role="dialog" aria-modal="true" aria-label={tr("Navigation principale")} onClick={(e) => e.stopPropagation()}
-            className="panel rise flex h-full w-[min(18rem,85vw)] flex-col gap-4 overflow-y-auto !rounded-none !rounded-r-2xl p-4">
+            className="side-menu panel rise flex h-full w-[min(18rem,85vw)] flex-col gap-4 overflow-hidden !rounded-none !rounded-r-2xl p-4">
             <div className="flex items-center justify-between"><Logo />
               <button onClick={() => setMenu(false)} aria-label={tr("Fermer le menu")} autoFocus className="grid size-10 place-items-center rounded-xl text-muted hover:bg-surface2 hover:text-fg">✕</button></div>
             {nav}
@@ -74,7 +78,7 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
         </div>
       )}
       {/* Écran large : barre latérale fixe. */}
-      <aside className="panel m-3 hidden shrink-0 md:sticky md:top-3 md:flex md:h-[calc(100dvh-1.5rem)] md:w-48 md:flex-col md:gap-6 md:self-start md:overflow-y-auto md:p-4 lg:w-60 lg:p-5">
+      <aside className="side-menu panel m-3 hidden shrink-0 md:sticky md:top-3 md:flex md:h-[calc(100dvh-1.5rem)] md:w-48 md:flex-col md:gap-6 md:self-start md:overflow-hidden md:p-4 lg:w-60 lg:p-5">
         <Logo />
         {nav}
       </aside>
