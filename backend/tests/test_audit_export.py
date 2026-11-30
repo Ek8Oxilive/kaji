@@ -1,5 +1,6 @@
 """Export de l'audit : fichier JSON et syslog (lot #445, jalon J2)."""
 import json
+import os
 import socket
 import threading
 import time
@@ -271,3 +272,80 @@ def test_a_failing_export_is_logged_once_per_minute_not_for_every_event(export, 
         for _ in range(5):
             record(action="boom")
     assert len([r for r in caplog.records if r.name == "kaji.auditexport"]) == 1
+
+
+# ---------- trouvés avec le vrai Docker (2026-11-30, tools/essai_docker.sh audit) ----------
+
+def test_every_file_stays_private_after_rotation(export, tmp_path):
+    f = tmp_path / "audit.jsonl"
+    old = tmp_path / "audit.jsonl.2"
+    old.write_text("{}\n")
+    old.chmod(0o644)                                                 # laissé lisible par une version précédente
+    export(KAJI_AUDIT_FILE=f, KAJI_AUDIT_FILE_MAX_MB=1, KAJI_AUDIT_FILE_BACKUPS=3)
+    previous = os.umask(0o022)
+    try:
+        record()
+        assert oct(old.stat().st_mode & 0o777) == "0o600"
+        for _ in range(4000):
+            record(detail="x" * 480)
+    finally:
+        os.umask(previous)
+    auditexport.flush()
+    files = sorted(tmp_path.glob("audit.jsonl*"))
+    assert len(files) >= 3
+    assert {oct(p.stat().st_mode & 0o777) for p in files} == {"0o600"}, {p.name: oct(p.stat().st_mode & 0o777) for p in files}
+
+
+def test_a_full_disk_is_one_log_line_a_minute_without_the_event(export, tmp_path, monkeypatch, caplog, capsys):
+    import errno
+    export(KAJI_AUDIT_FILE=tmp_path / "audit.jsonl")
+    record()                                                        # ouvre la destination
+    monkeypatch.setattr(auditexport, "_last_file_error", float("-inf"))
+
+    class Full:
+        def write(self, *_):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        def __getattr__(self, name):
+            return lambda *a: 0
+
+    handler = auditexport._sinks.handlers[0]
+    handler.stream.close()
+    handler.stream = Full()
+    with caplog.at_level("ERROR", logger="kaji.auditexport"):
+        for _ in range(5):
+            record(action="evenement-non-recopie")
+    handler.stream = None
+    messages = [r.getMessage() for r in caplog.records if r.name == "kaji.auditexport"]
+    assert len(messages) == 1 and "No space left on device" in messages[0] and "evenement-non-recopie" not in messages[0]
+    assert "evenement-non-recopie" not in capsys.readouterr().err
+    with Session(get_engine()) as db:
+        assert db.query(AuditLog).filter_by(action="evenement-non-recopie").count() == 5
+
+
+def test_a_tcp_syslog_that_closes_is_noticed_and_the_next_event_arrives_on_a_new_connection(export, monkeypatch, caplog):
+    """Sans contrôle, le premier envoi après la fermeture « réussit » : l'événement disparaît sans erreur."""
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(5)
+    server.settimeout(5)
+    port = server.getsockname()[1]
+    export(KAJI_AUDIT_SYSLOG=f"tcp://127.0.0.1:{port}")
+    monkeypatch.setattr(auditexport, "_last_error", float("-inf"))
+    record(action="premier")
+    first, _ = server.accept()
+    first.settimeout(5)
+    assert b"premier" in first.recv(4096)
+    first.close()                                                     # le collecteur redémarre
+    time.sleep(0.2)
+    record(action="apres-redemarrage")
+    second, _ = server.accept()
+    second.settimeout(5)
+    assert b"apres-redemarrage" in second.recv(4096)
+    second.close()
+    server.close()                                                    # le collecteur est parti pour de bon
+    time.sleep(0.2)
+    with caplog.at_level("ERROR", logger="kaji.auditexport"):
+        record(action="perdu-mais-signale")
+        auditexport.flush()
+    assert any("syslog injoignable" in r.getMessage() for r in caplog.records)

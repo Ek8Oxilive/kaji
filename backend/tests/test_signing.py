@@ -39,7 +39,7 @@ def test_an_authentic_release_passes_and_cosign_is_asked_for_the_workflow_identi
     assert r.returncode == 0 and "AUTHENTIQUE" in r.stdout and "Ek8Oxilive/kaji" in r.stdout
     call = release.log.read_text()
     assert f"--bundle {release.dir}/kaji-v1.0.0.tar.gz.sigstore.json" in call
-    assert r"^https://github.com/Ek8Oxilive/kaji/\.github/workflows/release-sign\.yml@" in call
+    assert r"^https://github.com/Ek8Oxilive/kaji/\.github/workflows/release-sign\.yml@refs/tags/v1\.0\.0$" in call            # l'étiquette EXACTE du nom
     assert "--certificate-oidc-issuer https://token.actions.githubusercontent.com" in call and call.strip().endswith("kaji-v1.0.0.tar.gz")
 
 
@@ -72,6 +72,24 @@ def test_missing_files_missing_tool_and_bad_arguments_exit_with_usage_code(relea
     no_cosign = subprocess.run([str(SCRIPT), str(release.archive)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
     assert no_cosign.returncode == 2 and "cosign" in no_cosign.stderr
     assert SCRIPT.stat().st_mode & 0o111
+
+
+@pytest.mark.parametrize("name", ["kaji-main.tar.gz", "autre.tar.gz", "kaji-vX.tar.gz", "kaji-v1.0.0(.tar.gz"])
+def test_an_archive_that_is_not_named_like_a_version_is_refused_without_the_trial_flag(release, name):
+    for suffix in ("", ".sigstore.json"):
+        (release.dir / (name + suffix)).write_bytes((release.dir / ("kaji-v1.0.0.tar.gz" + suffix)).read_bytes())
+    digest = (release.dir / "kaji-v1.0.0.tar.gz.sha256").read_text().split()[0]
+    (release.dir / (name + ".sha256")).write_text(f"{digest}  {name}\n")
+    r = release.run(str(release.dir / name))
+    assert r.returncode == 1 and "nom d'une version" in r.stderr and "AUTHENTIQUE" not in r.stdout
+    assert not release.log.exists()
+
+
+def test_the_trial_flag_accepts_a_branch_signature_and_never_calls_it_a_version(release):
+    r = release.run(str(release.archive), KAJI_VERIFIER_ESSAI="1")
+    assert r.returncode == 0 and "PAS une version" in r.stdout and "AUTHENTIQUE" not in r.stdout
+    assert r"release-sign\.yml@refs/heads/ " in release.log.read_text()
+    assert release.run(str(release.archive), KAJI_VERIFIER_ESSAI="1", COSIGN_FAIL="1").returncode == 1
 
 
 def _job():

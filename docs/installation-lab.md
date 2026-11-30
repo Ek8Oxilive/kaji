@@ -382,13 +382,14 @@ Option fournie : Caddy devant Kaji, avec sa propre autorité de certification in
 #   KAJI_TLS_SITE=192.168.1.10      ← l'adresse par laquelle tu ouvres Kaji, SANS port
 #   KAJI_TLS_NAME=kaji.home         ← facultatif : un nom DNS local en plus ; doit différer de KAJI_TLS_SITE
 #   KAJI_BIND=127.0.0.1
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml   ← toutes les commandes utilisent alors les deux fichiers
 docker compose down                  # le réseau Docker change de sous-réseau : il doit être recréé
 docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.tls.yml cp tls:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
 ```
 Réglages facultatifs de Caddy : `KAJI_TLS_PORT` (443 par défaut), `KAJI_HTTP_PORT` (80, simple redirection vers HTTPS) et `KAJI_TLS_BIND` (`0.0.0.0` par défaut : Caddy écoute sur toutes les interfaces ; mets l'adresse de ta carte réseau interne pour le limiter).
 
-Installe `caddy-root.crt` comme **autorité de confiance** dans ton navigateur ou ton système, puis ouvre **`https://<adresse>`** (port 443 ; le port 80 renvoie vers HTTPS). **Même commande (les deux fichiers `-f`) à chaque redémarrage ou mise à jour**, sinon Caddy s'arrête.
+Installe `caddy-root.crt` comme **autorité de confiance** dans ton navigateur ou ton système, puis ouvre **`https://<adresse>`** (port 443 ; le port 80 renvoie vers HTTPS). **Toujours les deux fichiers à chaque redémarrage ou mise à jour** (la ligne `COMPOSE_FILE` de `.env` s'en charge) : avec le seul fichier principal, la mise à jour échoue et **laisse Kaji arrêté** (502).
 
 **Installer `caddy-root.crt` sur ton poste** (la machine qui ouvre Kaji, pas la machine de Kaji). Récupère d'abord le fichier : `scp <utilisateur>@<adresse de Kaji>:~/kaji/caddy-root.crt .` (ou copie son contenu dans un fichier du même nom). C'est un certificat **public** (pas un secret) ; **n'installe jamais** un certificat d'autorité reçu d'une source que tu ne connais pas.
 - **Windows** : double-clique le fichier → « Installer le certificat… » → « Ordinateur local » → « Placer tous les certificats dans le magasin suivant » → **« Autorités de certification racines de confiance »** → Terminer. Ou, dans un PowerShell **administrateur** : `certutil -addstore -f Root caddy-root.crt`. Redémarre le navigateur.
@@ -421,12 +422,12 @@ tools/restore.sh /chemin/sûr/sauvegardes/kaji-AAAAMMJJ-HHMMSS.db      # demande
 ```
 Le script contrôle ensuite la base (`verify`) ; termine par un essai à la main : connexion à Kaji, page « Connexions » → « Tester », webhooks d'alerte présents. Détails, contrôle d'une sauvegarde et méthode de secours (copie du volume) : `docs/deploiement.md`.
 
-> **Pas encore éprouvé avec Docker de bout en bout.** La logique (sauvegarde cohérente, refus avec la mauvaise clé, aller-retour complet, enchaînement des scripts) est testée automatiquement sur de vraies bases SQLite et avec un faux `docker` ; **le volume Docker réel n'a jamais servi à une restauration** : c'est la fin du ticket #429, à faire sur une machine avec Docker. Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
+> **Pas encore éprouvé par un tiers** (ticket #429). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
 
 ## 8. Mettre à jour
 ```bash
 git pull                     # ou : git fetch --tags && git checkout <nouvelle étiquette>
-docker compose up -d --build  # ajoute -f docker-compose.tls.yml si tu as activé le HTTPS (étape 5)
+docker compose up -d --build  # HTTPS sans COMPOSE_FILE dans .env : -f docker-compose.yml -f docker-compose.tls.yml
 docker compose exec backend python -m app.migrations status
 ```
 Les migrations de schéma s'exécutent au démarrage, **après une copie de la base** dans le volume (`kaji.db.bak-vN-AAAAMMJJ-HHMMSS`, les 5 dernières sont gardées). Si Kaji refuse de démarrer sur une base « plus récente que le code », c'est que tu as redescendu de version : restaure une sauvegarde d'avant la mise à niveau. **Fais une sauvegarde (étape 7) avant de mettre à jour.**

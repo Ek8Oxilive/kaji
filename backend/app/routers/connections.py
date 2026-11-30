@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Callable
 
@@ -10,12 +11,14 @@ from sqlalchemy.orm import Session
 
 from .. import audit, roles, scope
 from ..config import get_settings
-from ..crypto import decrypt, encrypt
+from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser, Connection, ServiceToken, UserToken
 from ..proxmox import ProxmoxClient
 from .auth import current_user
+
+log = logging.getLogger("kaji.connections")
 
 router = APIRouter(prefix="/api/connections", tags=["connections"], dependencies=[Depends(current_user)])
 
@@ -98,9 +101,17 @@ async def probe(factory: Factory, **params) -> dict:
         await client.aclose()
 
 
+UNREADABLE_DETAIL = "Le jeton de cette connexion est illisible avec la clé actuelle (KAJI_SECRET_KEY a changé ?) : ressaisis son secret dans la page « Connexions » (docs/runbook.md)."
+
+
 def _params(c: Connection) -> dict:
-    return dict(host=c.host, port=c.port, user=c.user, token_id=c.token_id,
-                token_secret=decrypt(get_settings().kaji_secret_key, c.token_secret_enc),
+    try:
+        secret = decrypt(get_settings().kaji_secret_key, c.token_secret_enc)
+    except SecretUnreadable:
+        # `HTTPException` et pas `ValueError` : la page l'affiche, et le planificateur la note sur SA planification au lieu d'interrompre les suivantes.
+        log.warning("connexion %s : jeton illisible avec la clé actuelle", c.id)
+        raise HTTPException(status.HTTP_409_CONFLICT, UNREADABLE_DETAIL)
+    return dict(host=c.host, port=c.port, user=c.user, token_id=c.token_id, token_secret=secret,
                 verify_ssl=c.verify_ssl, pinned_cert=c.tls_cert_pem or None)
 
 

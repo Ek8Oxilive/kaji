@@ -50,6 +50,8 @@ def payload(path: str) -> object:
                 {"node": "n2", "status": "online", "cpu": 0.02, "maxcpu": 4, "mem": 1 << 29, "maxmem": 1 << 33, "disk": 1 << 30, "maxdisk": 1 << 36, "uptime": 88888}]
     if path.endswith("/storage"):
         return [{"storage": "local", "type": "dir", "content": "iso,backup", "active": 1, "total": 1 << 36, "used": 1 << 30, "avail": 1 << 35, "shared": 0, "enabled": 1}]
+    if path.endswith("/access/permissions"):        # droits LIMITÉS : ceux qu'un jeton de service accepté a (tools/essai_rotations.py)
+        return {"/": {"Sys.Audit": 1, "VM.Audit": 1}}
     if path.endswith("/version"):
         return {"version": "9.1", "release": "9.1", "repoid": "faux"}
     return []

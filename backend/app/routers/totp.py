@@ -77,6 +77,7 @@ def login_totp(body: LoginTotp, request: Request, response: Response, db: Sessio
     if kind == "recovery":
         _log(db, user.username, "totp-recovery-used", "started", f"{totpstore.remaining_recovery(db, user.id)} code(s) de secours restant(s)")
     _start_session(db, response, user.id)
+    _log(db, user.username, "login-totp", "started", "mot de passe et second facteur")
     return {"username": user.username}
 
 

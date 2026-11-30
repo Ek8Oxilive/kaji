@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
+from .crypto import SecretUnreadable
 from .db import init_db
 from .limits import ConcurrencyLimit
 from .routers import load_routers
@@ -75,6 +76,15 @@ async def validation_error(_: Request, exc: RequestValidationError):
 async def number_out_of_range(_: Request, exc: OverflowError):
     """Un entier trop grand pour SQLite (ex. `/api/connections/99999999999999999999`) donnait un 500 brut (sonde de sécurité, J3) : c'est une valeur invalide, pas une panne."""
     return JSONResponse(status_code=422, content={"detail": "Valeur numérique hors limites"})
+
+
+SECRET_UNREADABLE_DETAIL = "Un secret enregistré est illisible avec la clé actuelle (KAJI_SECRET_KEY a changé ?). Double authentification : utilise un code de secours, ou demande à un administrateur de la retirer (docs/runbook.md)."
+
+
+@app.exception_handler(SecretUnreadable)
+async def secret_unreadable(_: Request, exc: SecretUnreadable):
+    """Clé changée ou perdue : un secret enregistré (ex. le TOTP d'un compte) ne se déchiffre plus. C'était un 500 brut (essai Docker du 2026-11-30) ; le message dit quoi faire, jamais une valeur."""
+    return JSONResponse(status_code=409, content={"detail": SECRET_UNREADABLE_DETAIL})
 
 
 @app.get("/api/health")

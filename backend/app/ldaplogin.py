@@ -67,7 +67,8 @@ def _connection(s, user: str, password: str):
     from ldap3 import SIMPLE, Connection
     conn = Connection(_server(s), user=user, password=password, authentication=SIMPLE, receive_timeout=s.kaji_ldap_timeout, raise_exceptions=False)
     if s.kaji_ldap_start_tls and not s.kaji_ldap_url.startswith("ldaps://"):
-        if not conn.open() or not conn.start_tls():
+        conn.open()                          # renvoie `None` (et lève si le socket échoue) : ne PAS en tester le résultat
+        if not conn.start_tls():
             raise LdapError("chiffrement impossible avec l'annuaire")
     if not conn.bind():
         raise LdapError("liaison refusée")

@@ -17,6 +17,10 @@ def _fernet(secret_key: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(key))
 
 
+class SecretUnreadable(ValueError):
+    """Secret enregistré illisible avec la clé actuelle (KAJI_SECRET_KEY changée ou perdue, donnée abîmée). Le message ne contient jamais ni clé ni valeur."""
+
+
 def encrypt(secret_key: str, plaintext: str) -> str:
     return _fernet(secret_key).encrypt(plaintext.encode()).decode()
 
@@ -25,4 +29,4 @@ def decrypt(secret_key: str, ciphertext: str) -> str:
     try:
         return _fernet(secret_key).decrypt(ciphertext.encode()).decode()
     except InvalidToken as e:
-        raise ValueError("Déchiffrement impossible : clé invalide ou donnée corrompue") from e
+        raise SecretUnreadable("Déchiffrement impossible : clé invalide ou donnée corrompue") from e

@@ -27,7 +27,7 @@ fi
 docker compose stop backend
 if ! docker compose run --rm -T --no-deps backend python -m app.admin_cli restore - --yes < "$FILE"; then
   echo "Restauration REFUSÉE ou échouée : la base n'a pas été modifiée. Redémarrage de Kaji avec l'ancienne base." >&2
-  docker compose up -d backend
+  docker compose up -d --wait backend       # sans --wait, la page répondait 502 juste après le refus (essai Docker du 2026-11-30)
   exit 1
 fi
 docker compose up -d --wait backend
