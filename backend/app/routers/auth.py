@@ -139,6 +139,9 @@ def login(body: Credentials, request: Request, response: Response, db: Session =
     user = db.scalar(select(AdminUser).where(AdminUser.username == body.username))
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         throttle.fail(ip)
+        # Audité (et donc exporté vers le SIEM). Un nom qui n'est pas celui d'un compte n'est JAMAIS recopié : c'est souvent un mot de passe saisi dans le mauvais champ.
+        # Pas de flot : au-delà de 5 échecs par 5 minutes l'adresse est bloquée avant d'arriver ici.
+        audit.record(db, username=user.username if user else "(inconnu)", connection_id=None, action="login", target="kaji", status="error", detail="identifiants invalides")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiants invalides")
     from .. import totpstore
     if totpstore.is_enabled(db, user.id):                    # double authentification (lot #444) : mot de passe correct, mais PAS de session avant le code
@@ -146,6 +149,7 @@ def login(body: Credentials, request: Request, response: Response, db: Session =
         return begin_totp_login(user)
     throttle.reset(ip)
     _start_session(db, response, user.id)
+    audit.record(db, username=user.username, connection_id=None, action="login", target="kaji", status="started", detail="mot de passe")
     return {"username": user.username}
 
 

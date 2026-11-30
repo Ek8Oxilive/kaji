@@ -30,9 +30,9 @@ def test_every_file_and_script_cited_by_the_runbook_exists():
 
 
 def test_the_runbook_is_honest_about_what_was_not_proven():
-    assert "jamais rejoué" in RUNBOOK and "#461" in RUNBOOK and "#462" in RUNBOOK
+    assert "jamais été rejoué" in RUNBOOK and "#461" in RUNBOOK and "#462" in RUNBOOK
     assert "Rien n'avertit tout seul" in RUNBOOK and "n'expose **pas** de métriques" in RUNBOOK
-    assert "jamais avec le vrai Docker" in RUNBOOK
+    assert "pas par un tiers" in RUNBOOK and "tools/essai_docker.sh rotations" in RUNBOOK and "Jamais rejoués" in RUNBOOK
 
 
 def test_the_secret_key_rotation_steps_keep_both_keys_and_warn_about_sessions():

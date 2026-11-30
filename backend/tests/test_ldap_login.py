@@ -378,7 +378,7 @@ def test_starttls_is_negotiated_before_the_bind_and_a_failure_is_a_refusal(monke
 
         def open(self):
             calls.append("open")
-            return True
+            return None                                                                             # comme le vrai ldap3 : `open()` ne renvoie rien (le stub renvoyait True et cachait un bug réel)
 
         def start_tls(self):
             calls.append("starttls")

@@ -18,12 +18,12 @@ La signature est **sans clé** (Sigstore) : il n'y a aucune clé privée à gard
 # fichiers téléchargés dans le même dossier ; cosign installé (https://docs.sigstore.dev/cosign/)
 tools/verify_release.sh kaji-v1.0.0.tar.gz            # ou : … Ek8Oxilive/kaji, le dépôt attendu
 ```
-Le script contrôle (1) la somme SHA-256, (2) la signature **et** que l'identité signataire est `https://github.com/<dépôt>/.github/workflows/release-sign.yml@…` émise par `https://token.actions.githubusercontent.com` : une signature valide d'un autre dépôt, ou d'une autre personne, est **refusée**. Sortie 0 = authentique, 1 = refusée.
+Le script contrôle (1) la somme SHA-256, (2) la signature **et** que l'identité signataire est `https://github.com/<dépôt>/.github/workflows/release-sign.yml@refs/tags/<version>` (la version **du nom de l'archive**) émise par `https://token.actions.githubusercontent.com` : une signature valide d'un autre dépôt, d'une autre personne, d'une autre étiquette ou **d'une branche** est **refusée**. Sortie 0 = authentique, 1 = refusée. Pour contrôler les artefacts d'un **lancement manuel** (qui ne sont pas une version) : `KAJI_VERIFIER_ESSAI=1 tools/verify_release.sh kaji-main.tar.gz`.
 
 À la main, sans le script :
 ```bash
 cosign verify-blob --bundle kaji-v1.0.0.tar.gz.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/Ek8Oxilive/kaji/\.github/workflows/release-sign\.yml@' \
+  --certificate-identity-regexp '^https://github.com/Ek8Oxilive/kaji/\.github/workflows/release-sign\.yml@refs/tags/v1\.0\.0$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com kaji-v1.0.0.tar.gz
 ```
 
@@ -41,4 +41,5 @@ Onglet Actions → « Signature des versions » → **Run workflow** : même cha
 
 ## Validé en réel, et ce qui ne l'a pas été
 - **Essayé en local** : `tools/verify_release.sh` avec un faux `cosign` (somme, arguments, refus), les contrôles statiques du workflow.
-- **Pas essayé en local** : `cosign` lui-même, la signature, le journal Sigstore : seul un déclenchement manuel du workflow sur GitHub le prouve (résultat noté dans `docs/REPRISE.md` et le ticket #458).
+- **Essayé avec le vrai `cosign` 2.4.1** (2026-11-30, conteneur local, artefacts du lancement manuel 46382158555 sur `main`) : signature vérifiée ; refus d'un autre dépôt attendu, d'une archive modifiée (somme recalculée ou non). Par un agent, **pas par un tiers**.
+- **Jamais vu** : une signature d'étiquette (aucune étiquette n'a été posée depuis la mise en place de la signature) ; la signature et le journal Sigstore ne s'essaient que sur GitHub.

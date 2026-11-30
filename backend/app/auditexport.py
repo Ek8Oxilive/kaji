@@ -8,11 +8,13 @@ Principes :
   perdre l'audit en silence serait pire que ne pas démarrer.
 - Le syslog part par une file et un fil d'exécution à part : un serveur lent ou injoignable ne bloque jamais une requête.
 """
+import glob
 import json
 import logging
 import logging.handlers
 import os
 import re
+import sys
 import threading
 import time
 from datetime import timezone
@@ -93,6 +95,26 @@ class _JsonLineFormatter(logging.Formatter):
         return record.getMessage()
 
 
+class _PrivateRotatingFile(logging.handlers.RotatingFileHandler):
+    """Le fichier d'audit, TOUJOURS en 600 (l'audit nomme des personnes et des machines). Un `chmod` fait une seule fois au démarrage ne suffit pas : chaque rotation crée un
+    fichier neuf avec les droits par défaut (644, constaté avec Docker). Une écriture impossible (disque plein) se dit en une ligne par minute, sans recopier l'événement."""
+
+    def _open(self):
+        stream = super()._open()
+        try:
+            os.fchmod(stream.fileno(), 0o600)
+        except OSError:
+            pass
+        return stream
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        global _last_file_error
+        if time.monotonic() - _last_file_error > 60:          # le comportement standard imprime une trace ET l'événement à CHAQUE échec : les journaux seraient inondés
+            _last_file_error = time.monotonic()
+            exc = sys.exc_info()[1]
+            log.error("export de l'audit : écriture impossible dans le fichier (%s) ; l'audit reste dans la base", getattr(exc, "strerror", None) or type(exc).__name__)
+
+
 class _SyslogHandler(logging.Handler):
     """Envoie chaque événement en syslog RFC 5424 (`<134>1 date hôte kaji - AUDIT - {json}`, facility local0, gravité info), en UDP ou en TCP (un message par ligne).
 
@@ -100,6 +122,7 @@ class _SyslogHandler(logging.Handler):
     de la bibliothèque standard, lui, échouerait). Tourne dans le fil du `QueueListener` : une connexion lente ne bloque jamais une requête.
     """
     TIMEOUT = 3.0
+    UNACKED_TIMEOUT = 10.0
 
     def __init__(self, proto: str, host: str, port: int):
         super().__init__()
@@ -114,8 +137,26 @@ class _SyslogHandler(logging.Handler):
         sock = socket.socket(socket.AF_INET6 if ":" in self.host else socket.AF_INET, kind)
         sock.settimeout(self.TIMEOUT)
         if self.proto == "tcp":
+            if hasattr(socket, "TCP_USER_TIMEOUT"):               # serveur disparu SANS fermer (câble, machine éteinte) : sans cela, le noyau accepte les envois pendant des minutes
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, int(self.UNACKED_TIMEOUT * 1000))
             sock.connect((self.host, self.port))
         return sock
+
+    def _closed_by_peer(self) -> bool:
+        """Le serveur a-t-il fermé la connexion ? Un serveur syslog n'envoie rien : une lecture possible veut dire fin ou erreur. Sans ce contrôle, le premier envoi après
+        l'arrêt du collecteur « réussit » et, si sa machine a disparu, tous les suivants aussi : événements perdus sans un mot (constaté avec Docker, 2026-11-30)."""
+        import select
+        import socket
+        try:
+            poller = select.poll()
+            poller.register(self.sock, select.POLLIN)
+            if not poller.poll(0):
+                return False
+            return self.sock.recv(1024, socket.MSG_DONTWAIT) == b""
+        except BlockingIOError:
+            return False
+        except OSError:
+            return True
 
     def emit(self, record: logging.LogRecord) -> None:
         from datetime import datetime
@@ -123,6 +164,8 @@ class _SyslogHandler(logging.Handler):
         message = f"<134>1 {stamp} {self.hostname} kaji - AUDIT - {record.getMessage()}"
         data = (message + ("\n" if self.proto == "tcp" else "")).encode("utf-8")
         try:
+            if self.sock is not None and self.proto == "tcp" and self._closed_by_peer():
+                self._drop()                                       # on se reconnecte : si le serveur est toujours absent, l'erreur est journalisée
             if self.sock is None:
                 self.sock = self._connect()
             if self.proto == "tcp":
@@ -175,15 +218,17 @@ class _Sinks:
         self.handlers: list[logging.Handler] = []
         if s.kaji_audit_file:
             self.file_logger = logging.Logger(f"kaji.audit.file.{id(self)}")
-            handler = logging.handlers.RotatingFileHandler(s.kaji_audit_file, maxBytes=s.kaji_audit_file_max_mb * 1024 * 1024,
-                                                           backupCount=s.kaji_audit_file_backups, encoding="utf-8")
+            for old in Path(s.kaji_audit_file).parent.glob(glob.escape(Path(s.kaji_audit_file).name) + ".*"):
+                if old.suffix[1:].isdigit():                         # anciens fichiers laissés en 644 par une version précédente
+                    try:
+                        old.chmod(0o600)
+                    except OSError:
+                        pass
+            handler = _PrivateRotatingFile(s.kaji_audit_file, maxBytes=s.kaji_audit_file_max_mb * 1024 * 1024,
+                                           backupCount=s.kaji_audit_file_backups, encoding="utf-8")
             handler.setFormatter(_JsonLineFormatter())
             self.file_logger.addHandler(handler)
             self.handlers.append(handler)
-            try:
-                os.chmod(s.kaji_audit_file, 0o600)               # l'audit nomme des personnes et des machines : lisible par son seul propriétaire
-            except OSError:
-                pass
         if s.kaji_audit_syslog:
             m = SYSLOG_URL.fullmatch(s.kaji_audit_syslog)
             import queue
@@ -213,6 +258,7 @@ def _key(s) -> tuple:
 _lock = threading.Lock()
 _sinks: _Sinks | None = None
 _last_error = float("-inf")
+_last_file_error = float("-inf")
 
 
 def _current() -> _Sinks | None:

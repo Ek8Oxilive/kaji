@@ -50,7 +50,8 @@ def lab(tmp_path):
     live = make_db(tmp_path / "live" / "kaji.db")
     log = tmp_path / "docker.log"
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "SHIM_LOG": str(log), "SHIM_BACKEND": str(BACKEND), "SHIM_PYTHON": sys.executable,
-           "DATABASE_URL": f"sqlite:///{live}", "KAJI_SECRET_KEY": KEY, "KAJI_SCHEDULER": "false", "PYTHONDONTWRITEBYTECODE": "1"}
+           "DATABASE_URL": f"sqlite:///{live}", "KAJI_SECRET_KEY": KEY, "KAJI_SCHEDULER": "false", "PYTHONDONTWRITEBYTECODE": "1",
+           "KAJI_TOKEN_KEY": "", "KAJI_TOKEN_KEY_FILE": "", "KAJI_TOKEN_KEY_PREVIOUS": ""}      # un `.env` à la racine du dépôt ne doit rien changer aux tests
     env.pop("COMPOSE_FILE", None)
 
     def run(script: str, *args: str, stdin: str = "", cwd: Path | None = None, **extra_env):
@@ -136,7 +137,7 @@ def test_restore_script_refuses_a_backup_the_current_key_cannot_read_and_restart
     assert r.returncode == 1 and "REFUSÉE" in r.stderr and "illisible" in r.stdout
     assert lab.live.read_bytes() == before                                     # la base en place n'a pas bougé
     calls = lab.calls()
-    assert any("compose stop backend" in c for c in calls) and calls[-1].startswith("docker compose up -d backend")      # Kaji est relancé avec l'ancienne base
+    assert any("compose stop backend" in c for c in calls) and calls[-1].startswith("docker compose up -d --wait backend")      # Kaji est relancé avec l'ancienne base et le script attend qu'il réponde
     assert OTHER_KEY not in r.stdout + r.stderr and KEY not in r.stdout + r.stderr
 
 

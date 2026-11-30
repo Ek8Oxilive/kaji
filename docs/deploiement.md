@@ -37,10 +37,11 @@ Un conteneur Caddy termine le TLS avec **son autorité interne** (`tls internal`
 ```bash
 # .env : KAJI_COOKIE_SECURE=true, KAJI_TLS_NAME=kaji.home (un nom DNS local, facultatif : le certificat couvre l'adresse ET ce nom), KAJI_TLS_SITE=192.168.1.10 (l'adresse par laquelle tu ouvres Kaji, SANS port : HTTPS sur 443, le port 80 renvoie vers HTTPS), KAJI_BIND=127.0.0.1
 docker compose down                     # le réseau change de sous-réseau : il doit être recréé
+# AJOUTE AUSSI à .env : COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml   (toutes les commandes `docker compose` utilisent alors les deux fichiers)
 docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
-docker compose cp tls:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt   # à installer comme autorité de confiance dans ton navigateur ou ton système
+docker compose -f docker-compose.yml -f docker-compose.tls.yml cp tls:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt   # à installer comme autorité de confiance dans ton navigateur ou ton système
 ```
-Ouvre ensuite `https://<adresse>` (port 443, `KAJI_TLS_PORT`). **Non testé en réel par les agents** (pas de Docker sur leur poste) : essaie d'abord sur une machine qui ne compte pas, et garde l'ancien accès HTTP (`KAJI_BIND`) tant que le HTTPS n'est pas vérifié. Ouvre-le par l'adresse ou le nom configurés (`KAJI_TLS_SITE`, `KAJI_TLS_NAME`) : pour tout autre nom Caddy répond **200 sans contenu**, sans erreur (essai Docker du 2026-11-16, `tools/essai_docker.sh chiffre-https`). Pense à sauvegarder le volume `caddy-data` (clé de l'autorité interne). Avec Tailscale, `tailscale serve` fait la même chose sans Caddy.
+Ouvre ensuite `https://<adresse>` (port 443, `KAJI_TLS_PORT`). Essayé avec Docker (`tools/essai_docker.sh chiffre-https`, et sur l'installation du propriétaire) ; garde l'ancien accès HTTP (`KAJI_BIND`) tant que le HTTPS n'est pas vérifié chez toi. Ouvre-le par l'adresse ou le nom configurés (`KAJI_TLS_SITE`, `KAJI_TLS_NAME`) : pour tout autre nom Caddy répond **200 sans contenu**, sans erreur (essai Docker du 2026-11-16, `tools/essai_docker.sh chiffre-https`). Pense à sauvegarder le volume `caddy-data` (clé de l'autorité interne). Avec Tailscale, `tailscale serve` fait la même chose sans Caddy.
 
 ## Épinglage du certificat de Proxmox (page « Connexions »)
 Le certificat par défaut de Proxmox n'est signé par aucune autorité publique, donc « Vérifier le certificat SSL » ne marche pas sans l'avoir remplacé. **Épingler** règle cela : bouton « Épingler le certificat… » sur la connexion, compare l'empreinte SHA-256 affichée à celle de ton nœud (`openssl x509 -fingerprint -sha256 -noout -in /etc/pve/local/pve-ssl.pem` sur le nœud, ou la colonne « Empreinte du certificat » de la page Cluster), coche la case et confirme. Kaji n'acceptera plus **que ce certificat**, y compris pour les consoles ; s'il change (renouvellement, ou usurpation), les appels échouent avec un message clair jusqu'à ce que tu épingles le nouveau. Changer l'hôte ou le port de la connexion retire l'épingle. Détails : `docs/api/connexions-tls.md`.
@@ -54,13 +55,14 @@ Pas de contournement par un en-tête falsifié, mais un attaquant pourrait bloqu
 
 ## Mise à jour
 ```bash
-git pull && docker compose up -d --build
+git pull && docker compose up -d --build        # HTTPS actif sans COMPOSE_FILE dans .env : docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
 ```
+> **Avec le HTTPS, jamais `up` avec le seul fichier principal** : Compose tente de recréer le réseau, échoue à cause de Caddy et **laisse `backend` et `web` arrêtés** (502, constaté avec Docker 29 le 2026-11-30). La ligne `COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml` dans `.env` évite le piège ; pour réparer : la même commande avec les deux fichiers.
 Les **migrations de schéma** s'exécutent au démarrage. Avant toute migration, la base est copiée dans le volume
 (`kaji.db.bak-vN-AAAAMMJJ-HHMMSS`, les 5 dernières sont gardées). Si Kaji refuse de démarrer sur une base « plus récente que le
 code », c'est que tu as redescendu de version : restaure une sauvegarde d'avant la mise à niveau.
 État : `docker compose exec backend python -m app.migrations status`.
-**Testé à chaque modification** : des bases d'exemple produites par le vrai code de chaque version étiquetée (et de deux anciens états du schéma) sont migrées vers le code courant par la CI, sans perte de valeur, avec relecture des jetons, webhooks, comptes et rôles (`backend/tests/test_upgrade_from_versions.py`, `backend/tests/fixtures/db/`). **Retour arrière** : restaure la sauvegarde faite avant la mise à jour (`tools/restore.sh`, section suivante) puis remets le code de l'ancienne étiquette ; **essayé avec de vraies bases, pas encore avec le vrai Docker** (ticket #456).
+**Testé à chaque modification** : des bases d'exemple produites par le vrai code de chaque version étiquetée (et de deux anciens états du schéma) sont migrées vers le code courant par la CI, sans perte de valeur, avec relecture des jetons, webhooks, comptes et rôles (`backend/tests/test_upgrade_from_versions.py`, `backend/tests/fixtures/db/`). **Retour arrière** : restaure la sauvegarde faite avant la mise à jour (`tools/restore.sh`, section suivante) puis remets le code de l'ancienne étiquette ; essayé avec le vrai Docker depuis `v1.0.0-rc1` (`tools/essai_docker.sh mise-a-jour`, joué par la CI) ; pas par un tiers (ticket #456).
 
 > **Exploitation courante (supervision, rotation des secrets, incidents) : `docs/runbook.md`.**
 
@@ -96,7 +98,8 @@ Termine par un essai à la main : connexion à Kaji, page « Connexions » → �
 ### Ce qui a été essayé, et ce qui ne l'a pas été
 - **Essayé (tests automatiques, vraies bases SQLite)** : sauvegarde d'une base en service avec une écriture non validée (absente de la copie), aller-retour complet sauvegarde → perte → restauration → relecture par l'application des comptes, rôles, jeton, webhooks, planification, audit ; refus avec la mauvaise clé, un fichier tronqué ou étranger, un schéma trop récent ; retour en arrière si le remplacement final échoue ; aucun secret affiché.
 - **Essayé avec un faux `docker`** (qui exécute les vraies commandes) : l'enchaînement des deux scripts, la confirmation, les refus, les droits des fichiers, le choix des fichiers Compose.
-- **PAS essayé : le vrai Docker** (volume, utilisateur du conteneur, `compose run`, `--wait`). Le critère de sortie du jalon J1 (« restauration validée ») n'est donc **pas** rempli tant qu'une sauvegarde n'a pas été restaurée sur une machine avec Docker (ticket #429).
+- **Essayé avec le vrai Docker** (`tools/essai_docker.sh sauvegarde`, `chiffre-https`, `rotations`, joués par la CI) : volume, utilisateur non root, `compose run`, `--wait`, refus avec une mauvaise clé, restauration avec les anciennes clés après une rotation.
+- **Pas essayé** : par un tiers sur sa machine, ni suivi dans un navigateur (tickets #429, #461).
 
 ### Autre méthode : copie du volume entier (secours)
 Arrête d'abord le backend (`docker compose stop backend`), puis :
@@ -116,7 +119,7 @@ Chaque utilisateur peut enregistrer **son** jeton Proxmox (fenêtre « Compte »
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"      # une NOUVELLE valeur, différente de KAJI_SECRET_KEY
 ```
 - Soit `KAJI_TOKEN_KEY=…` dans `.env` (simple, mais la clé suit alors la sauvegarde de `.env`).
-- Soit **un fichier** hors de `.env` : `KAJI_TOKEN_KEY_FILE=/run/secrets/kaji_token_key`, monté en lecture seule dans le conteneur backend (par exemple `volumes: ["./secrets/token.key:/run/secrets/kaji_token_key:ro"]` dans un fichier Compose à toi, fichier en `600`). Avec la clé dans un fichier à part, **la base et `.env` réunis ne permettent pas de lire un jeton** (test automatisé). **Non essayé avec Docker** (montage, droits du fichier pour l'utilisateur 10001 du conteneur).
+- Soit **un fichier** hors de `.env` : `KAJI_TOKEN_KEY_FILE=/run/secrets/kaji_token_key`, monté en lecture seule dans le conteneur backend (par exemple `volumes: ["./secrets/token.key:/run/secrets/kaji_token_key:ro"]` dans un fichier Compose à toi, ajouté à `COMPOSE_FILE`). **Le fichier doit être lisible par l'utilisateur 10001 du conteneur** : en `600` à ton nom, Kaji ne peut pas le lire. Fais : `docker run --rm -u 0 -v "$PWD/secrets:/s" alpine sh -c 'chown 10001 /s/token.key && chmod 400 /s/token.key'`. Avec la clé dans un fichier à part, **la base et `.env` réunis ne permettent pas de lire un jeton** (test automatisé). Essayé avec Docker le 2026-11-30 (montage, droits, rotation).
 - Redémarre : `docker compose up -d --force-recreate backend`. Sans clé, la fonction est simplement désactivée (la fenêtre l'explique).
 - `KAJI_REQUIRE_USER_TOKEN=true` : un utilisateur sans jeton personnel n'a plus accès à Proxmox. À n'activer qu'une fois que chacun a enregistré le sien ; les tâches de fond (planificateur, alertes) gardent le jeton partagé.
 
@@ -124,10 +127,10 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"      # une NOUVELL
 
 **Rotation de `KAJI_TOKEN_KEY`** (par exemple tous les 12 mois, ou si la clé a pu fuiter)
 1. `tools/backup.sh` (et note l'ancienne clé : les anciennes sauvegardes restent chiffrées avec elle).
-2. Génère la nouvelle clé ; mets **`KAJI_TOKEN_KEY` = la nouvelle** et **`KAJI_TOKEN_KEY_PREVIOUS` = l'ancienne** ; redémarre le backend (les deux clés lisent, la nouvelle écrit).
+2. Génère la nouvelle clé ; mets **`KAJI_TOKEN_KEY` = la nouvelle** (ou remplace le **contenu du fichier** de `KAJI_TOKEN_KEY_FILE`) et **`KAJI_TOKEN_KEY_PREVIOUS` = l'ancienne** (dans `.env` : il n'y a pas de variante « fichier ») ; `docker compose up -d --force-recreate backend` (les deux clés lisent, la nouvelle écrit).
 3. `docker compose exec backend python -m app.admin_cli rotate-token-key --yes` : ré-chiffre **tous** les jetons en une transaction (tout ou rien), relit chacun avec la seule nouvelle clé, n'affiche que des nombres. `--drop-unreadable` supprime les jetons qu'aucune des deux clés ne lit (leurs propriétaires les enregistrent de nouveau).
 4. Retire `KAJI_TOKEN_KEY_PREVIOUS`, redémarre, `docker compose exec backend python -m app.admin_cli verify` : « jetons personnels déchiffrés : n/n ».
-**Essayée sur de vraies bases SQLite et des commandes réelles, pas avec Docker.** Perdre la clé = les jetons personnels sont à ré-enregistrer (les comptes, les rôles et le reste restent).
+**Essayée avec le vrai Docker et des données** (`tools/essai_docker.sh rotations`). Perdre la clé = les jetons personnels sont à ré-enregistrer (les comptes, les rôles et le reste restent).
 
 **Jeton de service** : le planificateur d'actions et les alertes n'ont personne de connecté ; un administrateur leur enregistre, par connexion, un jeton **limité à six privilèges** (`Sys.Audit`, `VM.Audit`, `VM.PowerMgmt`, `VM.Snapshot`, `Datastore.Audit`, `Pool.Audit`) : page « Connexions » → « Jeton de service… ». Kaji **refuse** un jeton qui en détient un de plus (jamais Administrator) ou dont les droits ne peuvent pas être lus ; `KAJI_REQUIRE_SERVICE_TOKEN=true` interdit de retomber sur le jeton partagé (`docs/api/jeton-service.md`). Il est chiffré avec la même clé séparée `KAJI_TOKEN_KEY` : même sauvegarde à part, même rotation.
 

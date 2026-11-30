@@ -102,6 +102,8 @@ async def test_connection(provider: str, body: TestBody | None = None, user: Adm
             pass
     except ldaplogin.LdapError as e:
         return {"ok": False, "detail": "compte de lecture refusé par l'annuaire" if str(e) == "liaison refusée" else str(e)[:150]}
-    except Exception:
+    except Exception as e:
+        import logging
+        logging.getLogger("uvicorn.error").warning("test annuaire : %s : %s", type(e).__name__, str(e)[:200])   # jamais de mot de passe dans une exception ldap3 ; aide au diagnostic
         return {"ok": False, "detail": "annuaire injoignable"}
     return {"ok": True, "detail": "le compte de lecture se lie à l'annuaire (chiffrement et certificat vérifiés)"}

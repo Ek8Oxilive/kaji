@@ -4,6 +4,9 @@
 #
 #   tools/essai_docker.sh sauvegarde    sauvegarde puis restauration (tools/backup.sh, tools/restore.sh) : un compte créé APRÈS la sauvegarde disparaît
 #   tools/essai_docker.sh chiffre-https connexion Proxmox (jeton chiffré) vers un faux Proxmox en conteneur, HTTPS Caddy, sauvegarde / restauration / mauvaise clé
+#   tools/essai_docker.sh rotations     procédures du runbook rejouées avec des données : rotations de clés, restauration, clé perdue, mot de passe perdu (tools/essai_rotations.py)
+#   tools/essai_docker.sh audit         export de l'audit vers un vrai collecteur rsyslog et vers un fichier : arrivée, rotation, pannes, secrets (tools/essai_audit.py)
+#   tools/essai_docker.sh annuaire      connexion par un vrai serveur OpenLDAP jetable (LDAPS, memberOf, groupes → rôles, refus) (tools/essai_annuaire.py)
 #   tools/essai_docker.sh sonde         sonde de sécurité (tools/sonde_securite.py) contre une installation neuve
 #   tools/essai_docker.sh mise-a-jour   installe la version ÉTIQUETÉE donnée (KAJI_ANCIENNE, défaut v1.0.0-rc1), crée des données, passe au code courant
 #
@@ -30,7 +33,10 @@ cleanup() {
   [ "$status" -eq 0 ] || { (cd "$ROOT" && compose logs --no-color --tail 80 2>/dev/null) || true; }
   (cd "$ROOT" && compose down -v >/dev/null 2>&1) || true
   [ -z "${OLD_TREE:-}" ] || { (cd "$OLD_TREE" && compose down -v >/dev/null 2>&1) || true; git -C "$ROOT" worktree remove --force "$OLD_TREE" 2>/dev/null || true; }
-  docker rm -f fakepve >/dev/null 2>&1 || true
+  [ "$status" -eq 0 ] || docker logs --tail 40 annuaire 2>&1 | sed 's/^/annuaire| /' || true
+  docker rm -f fakepve collecteur annuaire >/dev/null 2>&1 || true
+  (cd "$ROOT" && docker compose down -v >/dev/null 2>&1) || true
+  docker volume rm -f kajiessai-certs >/dev/null 2>&1 || true
   rm -f "$ROOT/.env"
   rm -rf "$WORK"
   exit "$status"
@@ -118,6 +124,67 @@ mise-a-jour)
   ok "retour arrière par restauration"
   ;;
 
+rotations)
+  write_env "$ROOT"
+  # La clé des jetons personnels est un FICHIER monté en lecture seule (docs/deploiement.md) ; droits : lisible par l'utilisateur 10001 du conteneur.
+  (umask 077; openssl rand -base64 48 | tr -d '\n' > "$WORK/token.key"); chmod 644 "$WORK/token.key"
+  chmod 711 "$WORK"
+  printf 'services:\n  backend:\n    volumes:\n      - %s:/run/secrets/kaji_token_key:ro\n' "$WORK/token.key" > "$WORK/essai.yml"
+  echo "KAJI_TOKEN_KEY_FILE=/run/secrets/kaji_token_key" >> .env
+  export COMPOSE_FILE="docker-compose.yml:$WORK/essai.yml"
+  compose up -d --build --wait --wait-timeout 300
+  IMG=$(compose images backend -q | head -1)
+  docker run -d --name fakepve --network kajiessai_default -e KAJI_FAKE_BIND=0.0.0.0 -v "$ROOT/tools:/tools:ro" --entrypoint python "$IMG" /tools/fake_proxmox.py --port 8643 >/dev/null
+  sleep 3
+  python3 -I tools/essai_rotations.py "$WORK"
+  ;;
+
+audit)
+  write_env "$ROOT"
+  printf 'KAJI_AUDIT_FILE=/data/audit.jsonl\nKAJI_AUDIT_FILE_MAX_MB=1\nKAJI_AUDIT_FILE_BACKUPS=2\nKAJI_AUDIT_SYSLOG=tcp://collecteur:514\n' >> .env
+  # « /plein » : un disque minuscule, pour constater ce que fait Kaji quand le fichier d'audit ne peut plus grandir
+  printf 'services:\n  backend:\n    volumes:\n      - plein:/plein\nvolumes:\n  plein:\n    driver_opts: {type: tmpfs, device: tmpfs, o: "size=256k,uid=10001"}\n' > "$WORK/essai.yml"
+  export COMPOSE_FILE="docker-compose.yml:$WORK/essai.yml"
+  # Le collecteur : rsyslog (TCP et UDP 514), qui écrit « facility.gravité application msgid|message » tels qu'IL les a analysés
+  printf '%s\n' 'module(load="imtcp")' 'input(type="imtcp" port="514")' 'module(load="imudp")' 'input(type="imudp" port="514")' \
+    'template(name="k" type="string" string="%syslogfacility-text%.%syslogseverity-text% %app-name% %msgid%|%msg%\n")' \
+    'if $app-name == "kaji" then action(type="omfile" file="/var/log/kaji.log" template="k")' > "$WORK/rsyslog.conf"
+  chmod 711 "$WORK"; chmod 644 "$WORK/rsyslog.conf"
+  printf 'FROM alpine:3.20\nRUN apk add --no-cache rsyslog\nCMD ["rsyslogd","-n","-f","/etc/kaji-rsyslog.conf","-i","/tmp/rsyslog.pid"]\n' | docker build -q -t kajiessai-rsyslog - >/dev/null
+  compose up -d --build --wait --wait-timeout 300
+  docker run -d --name collecteur --network kajiessai_default -v "$WORK/rsyslog.conf:/etc/kaji-rsyslog.conf:ro" kajiessai-rsyslog >/dev/null
+  sleep 3
+  python3 -I tools/essai_audit.py
+  ;;
+
+annuaire)
+  write_env "$ROOT"
+  export ESSAI_LDAP_ADMIN_PASSWORD="admin-$(openssl rand -hex 12)"
+  chmod 711 "$WORK"; : > "$WORK/ldap-ca.crt"; chmod 644 "$WORK/ldap-ca.crt"
+  printf 'services:\n  backend:\n    volumes:\n      - %s:/run/ldap-ca.crt:ro\n' "$WORK/ldap-ca.crt" > "$WORK/essai.yml"
+  export COMPOSE_FILE="docker-compose.yml:$WORK/essai.yml"
+  compose up -d --build --wait --wait-timeout 300
+  # Autorité et certificat jetables : ceux livrés dans l'image sont EXPIRÉS (Kaji les refuse, à raison)
+  C="$WORK/certs"; mkdir -p "$C"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Autorite essai Kaji" -keyout "$C/ca.key" -out "$C/ca.crt" \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=annuaire.essai.test" -keyout "$C/ldap.key" -out "$C/ldap.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:annuaire.essai.test\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash\n' > "$C/ext"
+  openssl x509 -req -in "$C/ldap.csr" -CA "$C/ca.crt" -CAkey "$C/ca.key" -CAcreateserial -days 2 -extfile "$C/ext" -out "$C/ldap.crt" 2>/dev/null
+  cat "$C/ca.crt" > "$WORK/ldap-ca.crt"                      # même fichier (même inode) : le montage le voit
+  # Certificats dans un volume (l'image change leur propriétaire : un montage de dossier laisserait des fichiers qu'on ne peut plus effacer)
+  docker volume create kajiessai-certs >/dev/null
+  docker run --rm -v kajiessai-certs:/c -v "$C:/s:ro" alpine:3.20 sh -c 'cp /s/ca.crt /s/ldap.crt /s/ldap.key /c/' >/dev/null
+  docker run -d --name annuaire -v kajiessai-certs:/container/service/slapd/assets/certs --hostname annuaire.essai.test --network kajiessai_default --network-alias annuaire.essai.test --network-alias sans-nom.essai.test \
+    -e LDAP_DOMAIN=essai.test -e "LDAP_ADMIN_PASSWORD=$ESSAI_LDAP_ADMIN_PASSWORD" -e LDAP_TLS_VERIFY_CLIENT=never osixia/openldap:1.5.0 >/dev/null
+  i=0; until docker exec annuaire ldapsearch -x -H ldap://localhost -b dc=essai,dc=test -D cn=admin,dc=essai,dc=test -w "$ESSAI_LDAP_ADMIN_PASSWORD" >/dev/null 2>&1; do
+    i=$((i+1)); [ $i -lt 60 ] || fail "OpenLDAP ne démarre pas : $(docker logs annuaire 2>&1 | tail -20)"; sleep 1; done
+  # L'image génère des paramètres DH (plusieurs minutes) AVANT d'ouvrir le port 636 : attendre le LDAPS lui-même, pas seulement le LDAP clair
+  i=0; until docker exec -e LDAPTLS_REQCERT=never annuaire ldapsearch -x -H ldaps://localhost -b dc=essai,dc=test -D cn=admin,dc=essai,dc=test -w "$ESSAI_LDAP_ADMIN_PASSWORD" >/dev/null 2>&1; do
+    i=$((i+1)); [ $i -lt 400 ] || fail "OpenLDAP n'ouvre pas le port LDAPS (636) en 400 s"; sleep 1; done
+  python3 -I tools/essai_annuaire.py "$WORK"
+  ;;
+
 sonde)
   write_env "$ROOT"
   compose up -d --build --wait --wait-timeout 240
@@ -193,7 +260,7 @@ chiffre-https)
   ;;
 
 *)
-  echo "usage : tools/essai_docker.sh sauvegarde | mise-a-jour | chiffre-https | sonde" >&2
+  echo "usage : tools/essai_docker.sh sauvegarde | mise-a-jour | chiffre-https | rotations | audit | annuaire | sonde" >&2
   exit 2
   ;;
 esac

@@ -39,3 +39,10 @@ Une ligne JSON, clés dans cet ordre, **stables** :
 ## Tests
 `backend/tests/test_audit_export.py` (40 tests) : format et clés, droits `600`, rotation et nombre de sauvegardes, 10 formes de secrets, injection de lignes, bornes, syslog UDP et TCP **sur de vraies prises locales**, serveur injoignable sans blocage, panne sans casser l'action, limite d'un message d'erreur par minute, 7 adresses syslog invalides, refus de démarrer. 12 mutations tuées (3 survivantes d'abord, comblées).
 **Jamais vu en réel** : un vrai SIEM, un serveur syslog distant, TCP sur plusieurs heures avec coupures du serveur.
+
+## Connexions à Kaji
+Les connexions par mot de passe sont auditées depuis le 2026-11-30 : `login` (réussie : `started`, refusée : `error`), `login-totp` (second facteur), `login-sso`, `login-ldap`. Pour un nom qui n'est pas celui d'un compte, l'audit écrit **`(inconnu)`** : le texte saisi n'est jamais recopié (c'est souvent un mot de passe tapé dans le mauvais champ). Les tentatives bloquées par le limiteur (429) ne sont pas répétées. Les déconnexions ne sont pas auditées.
+
+## Essai avec le vrai Docker
+`tools/essai_docker.sh audit` (joué par la CI) : collecteur **rsyslog** en TCP et UDP, rotation du fichier, collecteur arrêté ou figé, disque plein, configuration invalide, absence de secret. Ce n'est pas le SIEM d'une entreprise. Kaji détecte la fermeture de la connexion TCP et se reconnecte ; un serveur disparu sans la fermer est détecté en 10 s environ. **Limite du syslog TCP** : il n'y a pas d'accusé de réception, les événements envoyés dans cet intervalle sont perdus pour le syslog (ils restent dans la base et dans le fichier). En **UDP**, aucune panne n'est détectable.
+
