@@ -584,5 +584,15 @@
  "L'expiration doit être dans le futur": "The expiration must be in the future",
  "Expiration trop lointaine : au-delà de la durée maximale autorisée (KAJI_TOKEN_CREATE_MAX_DAYS)": "Expiration too far away: beyond the maximum allowed duration (KAJI_TOKEN_CREATE_MAX_DAYS)",
  "Un secret enregistré est illisible avec la clé actuelle (KAJI_SECRET_KEY a changé ?). Double authentification : utilise un code de secours, ou demande à un administrateur de la retirer (docs/runbook.md).": "A stored secret cannot be read with the current key (has KAJI_SECRET_KEY changed?). Two-factor authentication: use a recovery code, or ask an administrator to remove it (docs/runbook.md).",
- "Le jeton de cette connexion est illisible avec la clé actuelle (KAJI_SECRET_KEY a changé ?) : ressaisis son secret dans la page « Connexions » (docs/runbook.md).": "This connection's token cannot be read with the current key (has KAJI_SECRET_KEY changed?): enter its secret again on the “Connections” page (docs/runbook.md)."
+ "Le jeton de cette connexion est illisible avec la clé actuelle (KAJI_SECRET_KEY a changé ?) : ressaisis son secret dans la page « Connexions » (docs/runbook.md).": "This connection's token cannot be read with the current key (has KAJI_SECRET_KEY changed?): enter its secret again on the “Connections” page (docs/runbook.md).",
+ "Volume inconnu": "Unknown volume",
+ "Volume inconnu ou format de configuration non géré": "Unknown volume or unsupported configuration format",
+ "Point de montage d'un dossier ou d'un disque de l'hôte : réservé à root@pam": "Mount point of a host directory or disk: reserved for root@pam",
+ "backup : le disque racine est toujours sauvegardé, l'option ne concerne que les points de montage": "backup: the root disk is always backed up, the option only applies to mount points",
+ "quota : pas disponible sur un conteneur non privilégié": "quota: not available on an unprivileged container",
+ "ro=1 : le conteneur ne pourra plus écrire sur ce volume (avec le disque racine, il peut ne plus fonctionner)": "ro=1: the container will no longer write to this volume (on the root disk it may stop working)",
+ "flags : la machine peut ne plus démarrer ou ne plus migrer si le processeur d'un nœud ne les propose pas": "flags: the machine may no longer start or migrate if a node's processor does not offer them",
+ "trunks d'un conteneur : des numéros de VLAN seulement, pas de plage": "Container trunks: VLAN numbers only, no ranges",
+ "Limite existante illisible : modifie ce disque dans Proxmox": "Existing limit unreadable: edit this disk in Proxmox",
+ "Option de montage en double": "Duplicate mount option"
 }

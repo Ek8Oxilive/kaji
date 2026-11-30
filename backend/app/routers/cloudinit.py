@@ -260,7 +260,7 @@ async def update_cloudinit(body: CloudInitUpdate, conn_id: int, node: str = Path
         c.refuse("Aucune modification demandée", 400)
     custom_note = None
     if body.custom:
-        cfg = await c.px("get", f"{c.path}/config", current=1)
+        cfg = await c.px("get", f"{c.path}/config")
         before = parse_cicustom(cfg.get("cicustom"))
         wanted = {p: v for p, v in body.custom.items() if v is not None and before.get(p) != v}
         if wanted:                                                   # un snippet qui n'existe pas n'est jamais envoyé à Proxmox
@@ -301,7 +301,7 @@ async def add_drive(body: DriveAdd, conn_id: int, node: str = Path(pattern=NODE)
                     user: AdminUser = Depends(current_user)):
     """Ajoute le lecteur cloud-init (petit disque généré par Proxmox), sur un bus IDE libre."""
     c = _Ctx(db, factory, user, conn_id, node, vmid, "cloudinit-drive-add")
-    cfg = await c.px("get", f"{c.path}/config", current=1)
+    cfg = await c.px("get", f"{c.path}/config")
     if find_cloudinit_key(cfg):
         c.refuse("Cette VM a déjà un lecteur cloud-init", 409)
     free = next((f"ide{i}" for i in (2, 0, 1, 3) if f"ide{i}" not in cfg), None)
@@ -320,7 +320,7 @@ async def remove_drive(conn_id: int, node: str = Path(pattern=NODE), vmid: int =
     c = _Ctx(db, factory, user, conn_id, node, vmid, "cloudinit-drive-remove")
     if not confirm:
         c.refuse("Renvoie la requête avec ?confirm=true", 400)
-    cfg = await c.px("get", f"{c.path}/config", current=1)
+    cfg = await c.px("get", f"{c.path}/config")
     key = find_cloudinit_key(cfg)
     if not key:
         c.refuse("Cette VM n'a pas de lecteur cloud-init", 404)

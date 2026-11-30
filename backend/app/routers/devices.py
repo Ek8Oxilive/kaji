@@ -57,7 +57,7 @@ async def update_devices(body: DevicesUpdate, conn_id: int, node: str = Path(pat
         refuse("Aucune modification demandée", 400)
     if vmid in get_settings().protected_vmids:
         refuse(f"La machine #{vmid} est protégée par Kaji (KAJI_PROTECTED_VMIDS) : modification refusée", 409)
-    cfg = await px("get", f"{path}/config", current=1)
+    cfg = await px("get", f"{path}/config")             # avec les changements en attente (base de la réécriture)
     if not isinstance(cfg, dict):
         refuse("Configuration de la machine illisible", 502)
     try:
