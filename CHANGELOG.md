@@ -6,6 +6,9 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Validé en réel (2026-11-30, CT jetable 118)
+- SPICE sur un conteneur (`.vv` + client minimal : TLS, ticket, `MAIN_INIT`) ; options d'un LXC en marche (appliquées ou « en attente » selon l'option), volumes `rootfs` / `mpN` (ajout, options, retrait, agrandissement) et options de la carte réseau LXC. Aucun défaut trouvé.
+
 ### Validé en réel (2026-11-30, VM jetable 117)
 - Options de disque `aio`, `ro`, `replicate`, `detect_zeroes` ; `cpuunits` sur VM en marche ; migration groupée à chaud ; arrêt groupé sans `force-stop` (la VM sans système reste en marche, tâche OK) ; retrait de `upgrade` du cloud-init.
 
