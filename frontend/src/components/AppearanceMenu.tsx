@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ACCENT_PRESETS, fitAccent } from "../lib/accent";
 import { LANGS, setLang, tr, useLang } from "../lib/i18n";
 import { THEMES, resolveTheme, useTheme } from "../lib/theme";
+import { ScrollFade } from "./ScrollFade";
 
 const ITEM = "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition";
 const WIDTH = 264;
@@ -66,49 +67,51 @@ export function AppearanceMenu({ variant = "floating" }: { variant?: "sidebar" |
       </button>
       {open && place && createPortal(
         <div ref={pop} role="dialog" aria-label={tr("Apparence")} style={{ position: "fixed", left: place.left, top: place.top, bottom: place.bottom, maxHeight: place.maxHeight, width: WIDTH }}
-          className="panel rise z-[70] space-y-3 overflow-y-auto p-3">
-          <div role="radiogroup" aria-label={tr("Thème")} className="space-y-1">
-            <p className="px-2 text-xs font-medium text-muted">{tr("Thème")}</p>
-            {THEMES.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
-                className={`${ITEM} ${theme === t.id ? "bg-accent font-medium text-accentfg" : "text-fg hover:bg-surface2"}`}>
-                <span className="size-3.5 shrink-0 rounded-full ring-1 ring-white/30" style={{ background: t.swatch }} />
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div role="radiogroup" aria-label={tr("Couleur d'accentuation")} className="space-y-2 border-t border-line pt-3">
-            <p className="px-2 text-xs font-medium text-muted">{tr("Couleur d'accentuation")}</p>
-            <div className="flex flex-wrap items-center gap-2 px-1">
-              <button type="button" role="radio" aria-checked={accent === null} onClick={() => setAccent(null)} title={tr("Par défaut du thème")}
-                className={`rounded-full border px-2.5 py-1 text-xs transition ${accent === null ? "border-accent bg-accent font-medium text-accentfg" : "border-line text-fg hover:bg-surface2"}`}>
-                {tr("Défaut")}
-              </button>
-              {ACCENT_PRESETS.map((p) => (
-                <button key={p.id} type="button" role="radio" aria-checked={accent === p.hex} onClick={() => setAccent(p.hex)}
-                  title={ACCENT_NAMES[p.id]()} aria-label={ACCENT_NAMES[p.id]()}
-                  className={`size-6 rounded-full ring-offset-2 ring-offset-transparent transition hover:scale-110 ${accent === p.hex ? "ring-2 ring-fg" : "ring-1 ring-white/30"}`}
-                  style={{ background: p.hex }} />
+          className="panel rise z-[70] flex flex-col overflow-hidden">
+          <ScrollFade className="space-y-3 p-3">
+            <div role="radiogroup" aria-label={tr("Thème")} className="space-y-1">
+              <p className="px-2 text-xs font-medium text-muted">{tr("Thème")}</p>
+              {THEMES.map((t) => (
+                <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
+                  className={`${ITEM} ${theme === t.id ? "bg-accent font-medium text-accentfg" : "text-fg hover:bg-surface2"}`}>
+                  <span className="size-3.5 shrink-0 rounded-full ring-1 ring-white/30" style={{ background: t.swatch }} />
+                  {t.label}
+                </button>
               ))}
-              <label title={tr("Couleur personnalisée")}
-                className={`relative grid size-6 cursor-pointer place-items-center overflow-hidden rounded-full text-[10px] transition hover:scale-110 ${accent && !isPreset(accent) ? "ring-2 ring-fg" : "ring-1 ring-white/30"}`}
-                style={{ background: accent && !isPreset(accent) ? accent : "conic-gradient(#f87171,#fbbf24,#34d399,#38bdf8,#a78bfa,#f472b6,#f87171)" }}>
-                <input type="color" aria-label={tr("Couleur personnalisée")} value={accent ?? "#38bdf8"} onChange={(e) => setAccent(e.target.value)}
-                  className="absolute inset-0 size-full cursor-pointer opacity-0" />
-              </label>
             </div>
-            {adjusted && <p className="px-2 text-xs text-muted">{tr("Ajustée au thème pour rester lisible.")}</p>}
-          </div>
-          <div role="radiogroup" aria-label={tr("Langue")} className="space-y-1 border-t border-line pt-3">
-            <p className="px-2 text-xs font-medium text-muted">{tr("Langue")}</p>
-            {LANGS.map((l) => (
-              <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} onClick={() => { void setLang(l.id); }}
-                className={`${ITEM} ${lang === l.id ? "bg-accent font-medium text-accentfg" : "text-fg hover:bg-surface2"}`}>
-                <span className="w-6 shrink-0 text-xs opacity-80">{l.short}</span>
-                {l.name}
-              </button>
-            ))}
-          </div>
+            <div role="radiogroup" aria-label={tr("Couleur d'accentuation")} className="space-y-2 border-t border-line pt-3">
+              <p className="px-2 text-xs font-medium text-muted">{tr("Couleur d'accentuation")}</p>
+              <div className="flex flex-wrap items-center gap-2 px-1">
+                <button type="button" role="radio" aria-checked={accent === null} onClick={() => setAccent(null)} title={tr("Par défaut du thème")}
+                  className={`rounded-full border px-2.5 py-1 text-xs transition ${accent === null ? "border-accent bg-accent font-medium text-accentfg" : "border-line text-fg hover:bg-surface2"}`}>
+                  {tr("Défaut")}
+                </button>
+                {ACCENT_PRESETS.map((p) => (
+                  <button key={p.id} type="button" role="radio" aria-checked={accent === p.hex} onClick={() => setAccent(p.hex)}
+                    title={ACCENT_NAMES[p.id]()} aria-label={ACCENT_NAMES[p.id]()}
+                    className={`size-6 rounded-full ring-offset-2 ring-offset-transparent transition hover:scale-110 ${accent === p.hex ? "ring-2 ring-fg" : "ring-1 ring-white/30"}`}
+                    style={{ background: p.hex }} />
+                ))}
+                <label title={tr("Couleur personnalisée")}
+                  className={`relative grid size-6 cursor-pointer place-items-center overflow-hidden rounded-full text-[10px] transition hover:scale-110 ${accent && !isPreset(accent) ? "ring-2 ring-fg" : "ring-1 ring-white/30"}`}
+                  style={{ background: accent && !isPreset(accent) ? accent : "conic-gradient(#f87171,#fbbf24,#34d399,#38bdf8,#a78bfa,#f472b6,#f87171)" }}>
+                  <input type="color" aria-label={tr("Couleur personnalisée")} value={accent ?? "#38bdf8"} onChange={(e) => setAccent(e.target.value)}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0" />
+                </label>
+              </div>
+              {adjusted && <p className="px-2 text-xs text-muted">{tr("Ajustée au thème pour rester lisible.")}</p>}
+            </div>
+            <div role="radiogroup" aria-label={tr("Langue")} className="space-y-1 border-t border-line pt-3">
+              <p className="px-2 text-xs font-medium text-muted">{tr("Langue")}</p>
+              {LANGS.map((l) => (
+                <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} onClick={() => { void setLang(l.id); }}
+                  className={`${ITEM} ${lang === l.id ? "bg-accent font-medium text-accentfg" : "text-fg hover:bg-surface2"}`}>
+                  <span className="w-6 shrink-0 text-xs opacity-80">{l.short}</span>
+                  {l.name}
+                </button>
+              ))}
+            </div>
+          </ScrollFade>
         </div>, document.body)}
     </>
   );
