@@ -6,6 +6,13 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Corrigé
+- **Machine en marche : une écriture ne détruit plus les changements en attente** (#557). Kaji construisait ses écritures sur la configuration en cours : ajouter un second disque ou une seconde carte remplaçait le premier (disque orphelin), et une seconde modification d'options effaçait la première. Constaté en réel sur une VM jetable.
+- Changer le type de CPU garde les drapeaux ; les plages de VLAN (`20-30`) sont refusées proprement sur un conteneur.
+
+### Ajouté (parité)
+- Rafales de disque, drapeaux du processeur, options des volumes d'un conteneur (#557, `docs/api/options-materiel.md`).
+
 ### Ajouté (suite)
 - **Installation express** : `install.sh` (une commande : Docker, `.env` aux secrets tirés au hasard, HTTPS, démarrage, certificat, jeton de première configuration), `tools/proxmox-setup.sh` (compte et jeton en lecture seule dans Proxmox, en une commande) et **images publiées sur `ghcr.io`** à chaque étiquette (`docker-compose.image.yml`, `KAJI_VERSION`) pour ne plus compiler (#538, #539, #540).
 - **Annuaire par adresse IP : `KAJI_LDAP_TLS_SERVER_NAME`** (nom que le certificat doit porter ; jamais de joker) et **« Tester la connexion » sur les valeurs saisies**, avant tout enregistrement. Pour un contrôleur de domaine Active Directory sans DNS joignable depuis Kaji : `ldaps://192.168.1.37:636` + nom du certificat + autorité privée (`KAJI_LDAP_CA_FILE`).

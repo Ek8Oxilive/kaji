@@ -18,9 +18,11 @@ BODY = {"name": "lab", "host": "10.0.0.5", "user": "kaji@pve", "token_id": "kaji
 DIGEST = "a" * 40
 DISK_OK = {"aio": ("native", "threads", "io_uring"), "cache": ("none", "writethrough", "writeback", "unsafe", "directsync"), "discard": ("ignore", "on")}
 DISK_BOOL = {"backup", "iothread", "ssd", "ro", "replicate", "detect_zeroes", "snapshot", "shared", "scsiblock"}
-DISK_NUM = {"mbps", "mbps_rd", "mbps_wr", "iops", "iops_rd", "iops_wr", "size", "media", "format", "serial"}
+DISK_NUM = {"mbps", "mbps_rd", "mbps_wr", "iops", "iops_rd", "iops_wr", "size", "media", "format", "serial", "mbps_max", "mbps_rd_max", "mbps_wr_max", "iops_max",
+            "iops_rd_max", "iops_wr_max", "bps_max_length", "bps_rd_max_length", "bps_wr_max_length", "iops_max_length", "iops_rd_max_length", "iops_wr_max_length"}
+MOUNT_OK = {"acl", "quota", "replicate", "ro", "backup", "mountoptions", "size", "mp"}             # schéma de Proxmox 9, rootfs et mp[n]
 NET_OK = {"bridge", "firewall", "link_down", "macaddr", "mtu", "queues", "rate", "tag", "trunks", "virtio", "e1000", "rtl8139", "vmxnet3", "hwaddr", "name", "type", "ip", "gw"}
-CPU_OK = {"cpuunits", "cpulimit", "affinity", "hugepages", "digest", "delete"}
+CPU_OK = {"cpuunits", "cpulimit", "affinity", "hugepages", "digest", "delete", "cpu"}
 CALLS: list[dict] = []
 ST: dict = {}
 
@@ -33,7 +35,8 @@ def fresh():
                         "sata0": "local-lvm:vm-115-disk-2,size=4G", "ide0": "local-lvm:vm-115-disk-3,size=2G", "ide2": "none,media=cdrom",
                         "scsi1": "local-lvm:vm-115-cloudinit,media=cdrom", "ide3": "local-lvm:vm-115-cloudinit,size=4M", "net0": "virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,firewall=1,tag=10",
                         "net1": "e1000=AA:BB:CC:DD:EE:00,bridge=vmbr0"},
-        ("lxc", 120): {"hostname": "ct", "digest": DIGEST, "net0": "name=eth0,bridge=vmbr0,hwaddr=AA:BB:CC:DD:EE:11,type=veth,ip=dhcp"},
+        ("lxc", 120): {"hostname": "ct", "digest": DIGEST, "net0": "name=eth0,bridge=vmbr0,hwaddr=AA:BB:CC:DD:EE:11,type=veth,ip=dhcp", "unprivileged": 1,
+                       "rootfs": "local-lvm:vm-120-disk-0,size=8G", "mp0": "local-lvm:vm-120-disk-1,mp=/data,size=4G,backup=1", "mp1": "/srv/host,mp=/host"},
     }
     ST["cpus"] = 12
 
@@ -105,7 +108,18 @@ def _handler(request: httpx.Request) -> httpx.Response:
                     msg = _check_opts(k, v)
                     if msg:
                         return _json(400, {"data": None}, msg)
+            elif parts[2] == "lxc" and (k == "rootfs" or k.startswith("mp")):
+                for part in v.split(",")[1:]:
+                    n, _, val = part.partition("=")
+                    if n not in MOUNT_OK or (k == "rootfs" and n in ("backup", "mp")):
+                        return _json(400, {"data": None}, f"option de volume inconnue {n}")
+                    if n in ("acl", "quota", "replicate", "ro", "backup") and val not in ("0", "1"):
+                        return _json(400, {"data": None}, n)
+                    if n == "mountoptions" and not set(val.split(";")) <= {"discard", "lazytime", "noatime", "nodev", "noexec", "nosuid"}:
+                        return _json(400, {"data": None}, n)
             elif parts[2] == "lxc" and k.startswith("net"):
+                if any(p.startswith("trunks=") and "-" in p for p in v.split(",")):
+                    return _json(400, {"data": None}, "Parameter verification failed.")        # constaté en réel (2026-11-30)
                 msg = _check_opts(k, v)
                 if msg:
                     return _json(400, {"data": None}, msg)
@@ -453,3 +467,164 @@ def test_config_read_exposes_the_new_options(api):
     n0 = next(n for n in j["nets"] if n["key"] == "net0")
     assert n0["rate"] == "5" and n0["mtu"] == 1500 and n0["queues"] is None and n0["link_down"] is True and n0["trunks"] == ["10", "20-30"]
     assert j["settings"]["cpuunits"] == "100" and j["settings"]["affinity"] == "0-3"
+
+
+# ------------------------------------------------------------------ rafales de disque (parité M14)
+
+def test_bursts_are_written_with_their_length(api):
+    c, cid = api
+    r = disk(c, cid, "scsi0", mbps_rd=50, mbps_rd_max=80, bps_rd_max_length=20, iops_wr=100, iops_wr_max=300, iops_wr_max_length=5)
+    assert r.status_code == 200, r.text
+    assert cfg()["scsi0"] == ("local-lvm:vm-115-disk-0,size=32G,discard=on,mbps_rd=50,iops_wr=100,mbps_rd_max=80,iops_wr_max=300,"
+                              "bps_rd_max_length=20,iops_wr_max_length=5")
+
+
+@pytest.mark.parametrize("body", [
+    {"mbps_rd_max": 80},                                             # sans limite de base
+    {"mbps_rd": 0, "mbps_rd_max": 80},                               # limite nulle = illimité
+    {"mbps_rd": 100, "mbps_rd_max": 80},                             # rafale sous la limite
+    {"iops": 100, "iops_rd_max": 200},                               # base totale, rafale par sens
+    {"mbps_rd": 50, "bps_rd_max_length": 10},                        # durée sans rafale
+    {"mbps_rd": 50, "mbps_rd_max": 0}, {"iops_rd": 1, "iops_rd_max": 2, "iops_rd_max_length": 0},
+    {"iops_rd": 1, "iops_rd_max": 2, "iops_rd_max_length": 3601}, {"iops_rd": 1, "iops_rd_max": 2.5}, {"mbps_rd": 1, "mbps_rd_max": "2"},
+    {"iops_rd": 1, "iops_rd_max": True},
+])
+def test_incoherent_bursts_are_refused_without_any_write(api, body):
+    c, cid = api
+    assert disk(c, cid, "scsi0", **body).status_code == 422
+    assert puts() == []
+
+
+def test_removing_a_limit_that_still_has_a_burst_is_refused_and_removing_both_works(api):
+    c, cid = api
+    assert disk(c, cid, "scsi0", iops_rd=10, iops_rd_max=20, iops_rd_max_length=3).status_code == 200
+    assert disk(c, cid, "scsi0", clear=["iops_rd"]).status_code == 422
+    assert disk(c, cid, "scsi0", clear=["iops_rd_max"]).status_code == 422          # la durée resterait sans rafale
+    assert disk(c, cid, "scsi0", clear=["iops_rd", "iops_rd_max", "iops_rd_max_length"]).status_code == 200
+    assert cfg()["scsi0"] == "local-lvm:vm-115-disk-0,size=32G,discard=on"
+
+
+def test_an_odd_existing_burst_does_not_block_an_unrelated_change(api):
+    c, cid = api
+    cfg()["scsi0"] += ",iops_rd_max=20"                              # réglé hors de Kaji, sans limite de base
+    assert disk(c, cid, "scsi0", ssd=True).status_code == 200
+
+
+# ------------------------------------------------------------------ drapeaux du processeur
+
+def test_flags_are_merged_and_other_properties_kept(api):
+    c, cid = api
+    cfg()["cpu"] = "cputype=x86-64-v2-AES,flags=+aes;+custom-flag,hidden=1"
+    assert cpu(c, cid, flags={"pcid": "off", "aes": "default"}, confirm=True).status_code == 200
+    assert cfg()["cpu"] == "x86-64-v2-AES,flags=+custom-flag;-pcid,hidden=1"
+
+
+def test_flags_without_a_cpu_key_use_the_proxmox_default_type(api):
+    c, cid = api
+    assert cpu(c, cid, flags={"aes": "on"}, confirm=True).status_code == 200
+    assert cfg()["cpu"] == "kvm64,flags=+aes"
+
+
+def test_setting_a_flag_needs_confirm_but_going_back_to_default_does_not(api):
+    c, cid = api
+    cfg()["cpu"] = "host,flags=+aes"
+    r = cpu(c, cid, flags={"pcid": "on"})
+    assert r.status_code == 400 and "flags" in r.json()["detail"] and puts() == []
+    assert cpu(c, cid, flags={"aes": "default"}).status_code == 200 and cfg()["cpu"] == "host"
+
+
+@pytest.mark.parametrize("flags", [{"evil": "on"}, {"aes": "yes"}, {"aes,hidden=1": "on"}, ["aes"], "aes"])
+def test_invalid_flags_are_refused(api, flags):
+    c, cid = api
+    assert cpu(c, cid, flags=flags, confirm=True).status_code == 422 and puts() == []
+
+
+def test_flags_dry_run_writes_nothing_and_protected_is_refused(api, protected):
+    c, cid = api
+    r = cpu(c, cid, flags={"aes": "on"}, dry_run=True)
+    assert r.json()["params"] == {"cpu": "kvm64,flags=+aes"} and r.json()["risks"] and puts() == []
+    assert cpu(c, cid, flags={"aes": "on"}, confirm=True).status_code == 409 and puts() == []
+
+
+def test_flags_reordered_by_proxmox_still_count_as_written():
+    from app.hwopts import parse_cpu
+    assert parse_cpu("host,flags=+aes;-pcid") == parse_cpu("cputype=host,flags=-pcid;+aes")
+
+
+# ------------------------------------------------------------------ volumes d'un conteneur
+
+def lxc_disk(c, cid, key, **b):
+    return c.patch(f"/api/connections/{cid}/guests/enzo/lxc/120/disks/{key}/options", json=b)
+
+
+def test_lxc_volume_options_are_written_in_the_existing_string(api):
+    c, cid = api
+    r = lxc_disk(c, cid, "mp0", mountoptions=["noatime", "discard"], acl=True, replicate=False)
+    assert r.status_code == 200, r.text
+    assert cfg("lxc", 120)["mp0"] == "local-lvm:vm-120-disk-1,mp=/data,size=4G,backup=1,acl=1,replicate=0,mountoptions=discard;noatime"
+    assert lxc_disk(c, cid, "mp0", mountoptions=[], clear=["acl"]).status_code == 200
+    assert cfg("lxc", 120)["mp0"] == "local-lvm:vm-120-disk-1,mp=/data,size=4G,backup=1,replicate=0"
+    assert lxc_disk(c, cid, "rootfs", mountoptions=["noatime"]).status_code == 200
+    assert cfg("lxc", 120)["rootfs"] == "local-lvm:vm-120-disk-0,size=8G,mountoptions=noatime"
+
+
+@pytest.mark.parametrize("key,body,code", [
+    ("rootfs", {"backup": True}, 422), ("mp0", {"quota": True}, 422), ("mp1", {"ro": True}, 422),      # racine ; non privilégié ; montage d'hôte
+    ("mp0", {}, 422), ("mp0", {"acl": True, "clear": ["acl"]}, 422), ("mp0", {"mountoptions": ["exec"]}, 422),
+    ("mp0", {"mountoptions": ["noatime", "noatime"]}, 422), ("mp0", {"acl": "1"}, 422), ("mp0", {"clear": ["mp"]}, 422),
+    ("mp0", {"size": "1G"}, 422), ("mp7", {"acl": True}, 404), ("net0", {"acl": True}, 422), ("scsi0", {"acl": True}, 422),
+])
+def test_lxc_volume_refusals_write_nothing(api, key, body, code):
+    c, cid = api
+    assert lxc_disk(c, cid, key, **body).status_code == code and puts() == []
+
+
+def test_quota_is_allowed_on_a_privileged_container(api):
+    c, cid = api
+    cfg("lxc", 120)["unprivileged"] = 0
+    assert lxc_disk(c, cid, "mp0", quota=True).status_code == 200
+
+
+@pytest.mark.parametrize("body", [{"ro": True}, {"backup": False}])
+def test_risky_lxc_volume_options_need_confirm(api, body):
+    c, cid = api
+    assert lxc_disk(c, cid, "mp0", **body).status_code == 400 and puts() == []
+    assert lxc_disk(c, cid, "mp0", **body, confirm=True).status_code == 200
+
+
+def test_lxc_volume_dry_run_protected_digest_and_silent_non_write(api, protected):
+    c, cid = api
+    assert lxc_disk(c, cid, "mp0", acl=True, dry_run=True).json()["protected"] is True
+    assert lxc_disk(c, cid, "mp0", acl=True, confirm=True).status_code == 409 and puts() == []
+
+
+def test_lxc_volume_audit_and_silent_non_write(api):
+    c, cid = api
+    ST["noapply"] = True
+    assert lxc_disk(c, cid, "mp0", acl=True).status_code == 502
+    ST["noapply"] = False
+    assert lxc_disk(c, cid, "mp0", acl=True).status_code == 200 and puts()[-1]["form"]["digest"] == DIGEST
+    rows = [a for a in c.get("/api/audit").json() if a["action"] == "hw-options"]
+    assert {a["status"] for a in rows} == {"error", "started"} and any("acl=1" in (a["detail"] or "") for a in rows)
+
+
+def test_lxc_trunk_ranges_are_refused_before_proxmox(api):
+    c, cid = api
+    assert net(c, cid, "net0", "lxc", 120, trunks=["20-30"]).status_code == 422 and puts() == []
+    assert net(c, cid, "net0", "lxc", 120, trunks=["10", "20"]).status_code == 200
+    assert net(c, cid, "net0", trunks=["20-30"]).status_code == 200                       # permis sur une VM
+
+
+@pytest.mark.parametrize("length,burst,base", [(k, v, v[:-4]) for k, v in __import__("app.hwopts", fromlist=["x"]).DISK_LENGTHS.items()])
+def test_every_burst_length_is_bounded(api, length, burst, base):
+    c, cid = api
+    for value in (0, 3601):
+        assert disk(c, cid, "scsi0", **{base: 10, burst: 20, length: value}).status_code == 422
+    assert puts() == []
+    assert disk(c, cid, "scsi0", **{base: 10, burst: 20, length: 3600}).status_code == 200
+
+
+def test_flags_silently_not_written_are_reported(api):
+    c, cid = api
+    ST["noapply"] = True
+    assert cpu(c, cid, flags={"aes": "on"}, confirm=True).status_code == 502
