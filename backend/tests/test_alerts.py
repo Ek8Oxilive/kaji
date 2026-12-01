@@ -326,3 +326,16 @@ def test_private_addresses_can_be_allowed_explicitly(monkeypatch, _dns):
     _with_transport(monkeypatch, lambda r: seen.append(r) or httpx.Response(200))
     assert asyncio.run(AL.send_webhook("http://10.0.0.5/x", "t", {})) is True
     assert asyncio.run(AL.send_webhook("http://127.0.0.1/x", "t", {})) is False          # la boucle locale reste refusée (check_url)
+
+
+def test_even_with_private_allowed_a_name_pointing_to_loopback_or_link_local_is_refused(monkeypatch, _dns):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "kaji_webhook_allow_private", True)
+    calls = []
+    _with_transport(monkeypatch, lambda r: calls.append(r) or httpx.Response(200))
+    for answer in (["127.0.0.1"], ["::1"], ["169.254.169.254"], ["::ffff:127.0.0.1"], ["10.1.2.3", "127.0.0.1"], ["0.0.0.0"]):
+        _dns["rebind.example.org"] = answer
+        assert asyncio.run(AL.send_webhook("https://rebind.example.org/hook", "t", {})) is False
+    assert not calls
+    _dns["interne.example.org"] = ["10.1.2.3"]
+    assert asyncio.run(AL.send_webhook("https://interne.example.org/hook", "t", {})) is True          # l'option garde son sens : une adresse privée passe

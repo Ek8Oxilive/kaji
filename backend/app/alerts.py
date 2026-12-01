@@ -42,6 +42,12 @@ async def _resolve(host: str) -> list[str]:
     return list(dict.fromkeys(i[4][0] for i in infos))
 
 
+def _never_allowed(ip) -> bool:
+    """Adresses refusées même quand les adresses privées sont permises (rejeu du pentest #450 : un nom résolu vers 127.0.0.1 passait avec l'option)."""
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved
+
+
 async def send_webhook(url: str, text: str, payload: dict) -> bool:
     """POST JSON `{text, kaji}` (compatible Slack / Mattermost / Teams), 5 s, sans suivre de redirection. Renvoie True si le serveur répond 2xx. Jamais d'exception.
     Revue #449 : le nom est résolu ICI, toutes les adresses doivent être publiques (sauf `KAJI_WEBHOOK_ALLOW_PRIVATE`), et la connexion se fait à l'adresse validée
@@ -52,6 +58,8 @@ async def send_webhook(url: str, text: str, payload: dict) -> bool:
         host = (parts.hostname or "").rstrip(".")
         ips = [ipaddress.ip_address(a.split("%")[0]) for a in await _resolve(host)]
         if not ips or (not get_settings().kaji_webhook_allow_private and not all(is_public_ip(i) for i in ips)):
+            return False
+        if any(_never_allowed(i) for i in ips):                 # même avec KAJI_WEBHOOK_ALLOW_PRIVATE : jamais la boucle locale, le lien local (169.254.169.254) ni le réservé, qu'on les écrive ou qu'un nom y mène
             return False
         ip = ips[0]
         netloc = f"[{ip}]" if ip.version == 6 else str(ip)

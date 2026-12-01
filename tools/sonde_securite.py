@@ -97,13 +97,13 @@ def main():
         s, _, _ = call("PATCH", "/api/kaji-users/1", {"role": "admin"}, cookie=ck)
         check(f"{role} ne change pas un rôle", s in (401, 403, 404, 405), s)
 
-    # 6. Requêtes inter-sites : un corps JSON envoyé avec un autre type de contenu est refusé
+    # 6. Requêtes inter-sites : refusées dès l'Origin (403, lot F9 de #450) ; sinon un corps JSON envoyé avec un autre type de contenu est refusé
     s, _, _ = call("POST", "/api/kaji-users", raw=json.dumps({"username": "csrf-sonde", "password": "un-mot-de-passe-de-sonde-12", "role": "viewer"}).encode(),
                    ctype="text/plain", cookie=cookie, headers={"Origin": "https://evil.example"})
-    check("POST text/plain refusé (pas de CSRF par formulaire)", s in (400, 415, 422), s)
+    check("POST text/plain refusé (pas de CSRF par formulaire)", s in (400, 403, 415, 422), s)
     s, _, _ = call("POST", "/api/kaji-users", raw=b"username=csrf&password=un-mot-de-passe-de-sonde-12&role=viewer",
                    ctype="application/x-www-form-urlencoded", cookie=cookie, headers={"Origin": "https://evil.example"})
-    check("POST formulaire refusé", s in (400, 415, 422), s)
+    check("POST formulaire refusé", s in (400, 403, 415, 422), s)
 
     # 7. Entrées hostiles : pas d'erreur 500, pas de trace de pile
     hostile = [("POST", "/api/auth/login", b"{"), ("POST", "/api/auth/login", b'{"username": ["x"], "password": 1}'), ("GET", "/api/connections/../../etc/passwd", None),

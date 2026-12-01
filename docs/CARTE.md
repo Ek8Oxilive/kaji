@@ -434,6 +434,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/m7-reseau-firewall.md` — M7 : réseau et pare-feu, cadrage de l'écriture
 - `docs/parite-proxmox.md` — Parité avec l'interface de Proxmox
 - `docs/passation-lot-i.md` — Passation : lot I (étapes V1 manuelles) et restes de la journée du 2026-11-13
+- `docs/pentest-rejeu-2026-12.md` — Rejeu du test d'intrusion local de Kaji (#450) sur la branche corrigée, 2026-12-01
 - `docs/pilote-criteres-de-sortie.md` — Jalon J2 « pilote en entreprise » : critères de sortie, état réel (ticket #448)
 - `docs/revue-tiers.md` — Dossier pour la relecture de sécurité et le test d'intrusion (jalon J3, tickets #449 à #4…
 - `docs/robustesse.md` — Robustesse : Proxmox lent ou injoignable, utilisateurs simultanés
