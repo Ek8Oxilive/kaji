@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import create_engine, select
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
@@ -22,6 +23,7 @@ from app.deps import service_factory
 from app.migrations import run_migrations
 from app.models import AlertRule, AuditLog, ScheduledAction, ServiceToken
 from app.proxmox import ProxmoxClient
+from app.routers.admin_session import admin_client
 
 from test_user_tokens import ALICE, BOB, DAYS, KEY, SHARED, FakePve, env, login, make_user, put, pve  # noqa: F401
 
@@ -228,13 +230,93 @@ def test_the_admin_session_opened_with_the_token_of_kaji_names_it(env, pve, monk
     assert who(entries("admin-session-open")[-1]) == (name(SHARED), "admin_session")
 
 
-def test_when_the_factory_substitutes_the_personal_token_the_audit_says_so(env, pve, monkeypatch):
-    """Comportement existant : « ouvrir avec le jeton de Kaji » par quelqu'un qui a un jeton personnel envoie en fait SON jeton. L'audit dit ce qui est parti, pas ce qui était demandé."""
+def test_the_token_of_kaji_option_sends_the_token_of_kaji_even_with_a_personal_token(env, pve, monkeypatch):
+    """Bug constaté en réel le 01/12 : la fabrique remplaçait le jeton de Kaji par le jeton PERSONNEL, à l'ouverture ET pour les écritures de la session."""
     monkeypatch.setattr(get_settings(), "kaji_admin_use_kaji_token", True)
     assert put(env, ALICE).status_code == 200
-    env.post("/api/connections/1/admin-session/kaji-token")
-    assert pve.who[-1][0] == name(ALICE)
-    assert who(entries("admin-session-open")[-1]) == (name(ALICE), "personal")
+    before = len(pve.who)
+    r = env.post("/api/connections/1/admin-session/kaji-token")
+    assert r.status_code == 201 and r.json()["user"] == SHARED[0] and r.json()["token_id"] == SHARED[1]
+    assert {w[0] for w in pve.who[before:]} == {name(SHARED)}
+    assert who(entries("admin-session-open")[-1]) == (name(SHARED), "admin_session")
+    assert env.get("/api/connections/1/admin-session/whoami").status_code == 200
+    assert pve.who[-1] == (name(SHARED), "GET", "/access/permissions")
+    r = env.post("/api/connections/1/access/groups", json={"groupid": "kajiessai", "comment": "", "confirm": True, "type_name": "kajiessai"})
+    assert r.status_code == 201, r.text
+    assert [w[0] for w in pve.who if w[1:] == ("POST", "/access/groups")] == [name(SHARED)]
+    assert who(entries("group-create")[-1]) == (name(SHARED), "admin_session")
+    # hors session administrateur, rien ne change : le jeton personnel reste celui des actions ordinaires
+    assert env.delete("/api/connections/1/admin-session").status_code == 204
+    assert start(env).status_code in (200, 202) and who(entries()[-1]) == (name(ALICE), "personal")
+    no_secret_anywhere()
+
+
+@pytest.mark.parametrize("role", ["operator", "viewer"])
+def test_only_a_kaji_administrator_can_open_or_use_the_session_with_the_token_of_kaji(env, pve, monkeypatch, role):
+    monkeypatch.setattr(get_settings(), "kaji_admin_use_kaji_token", True)
+    other = make_user(env, "mallory", role)
+    assert env.post("/api/connections/1/admin-session/kaji-token").status_code == 201      # la session d'Alice ne sert qu'à Alice
+    before = len(pve.who)
+    assert other.post("/api/connections/1/admin-session/kaji-token").status_code == 403
+    assert other.get("/api/connections/1/admin-session").json() == {"active": False}
+    assert other.get("/api/connections/1/admin-session/whoami").status_code == 403
+    assert other.post("/api/connections/1/access/groups", json={"groupid": "kajiessai", "comment": "", "confirm": True, "type_name": "kajiessai"}).status_code == 403
+    assert pve.who[before:] == []
+    second = make_user(env, "carol", "admin")                                               # un AUTRE administrateur n'hérite pas de la session
+    assert second.get("/api/connections/1/admin-session").json() == {"active": False}
+    assert second.get("/api/connections/1/admin-session/whoami").status_code == 403 and pve.who[before:] == []
+
+
+def test_a_demoted_administrator_can_no_longer_use_a_session_opened_before(env, pve, monkeypatch):
+    monkeypatch.setattr(get_settings(), "kaji_admin_use_kaji_token", True)
+    carol = make_user(env, "carol", "admin")
+    assert carol.post("/api/connections/1/admin-session/kaji-token").status_code == 201
+    uid = next(u["id"] for u in env.get("/api/kaji-users").json() if u["username"] == "carol")
+    assert env.put(f"/api/kaji-users/{uid}", json={"role": "viewer"}).status_code == 200
+    before = len(pve.who)
+    assert carol.get("/api/connections/1/admin-session/whoami").status_code == 403
+    assert carol.post("/api/connections/1/access/groups", json={"groupid": "kajiessai", "comment": "", "confirm": True, "type_name": "kajiessai"}).status_code == 403
+    assert pve.who[before:] == []
+
+
+@pytest.mark.parametrize("personal", [True, False])
+def test_with_required_personal_tokens_the_token_of_kaji_option_is_refused(env, pve, monkeypatch, personal):
+    """La règle « pas de jeton personnel, pas d'accès » reste entière : le jeton partagé n'est jamais envoyé à sa place."""
+    monkeypatch.setattr(get_settings(), "kaji_admin_use_kaji_token", True)
+    if personal:
+        assert put(env, ALICE).status_code == 200
+    monkeypatch.setattr(get_settings(), "kaji_require_user_token", True)
+    before = len(pve.who)
+    assert env.get("/api/connections/1/admin-session/kaji-token").json() == {"allowed": False}
+    r = env.post("/api/connections/1/admin-session/kaji-token")
+    assert r.status_code == 403 and "KAJI_REQUIRE_USER_TOKEN" in r.json()["detail"] and pve.who[before:] == []
+    assert env.get("/api/connections/1/admin-session").json() == {"active": False}
+    assert who(entries("admin-session-open")[-1]) == (None, None)
+    no_secret_anywhere()
+
+
+def test_a_pasted_token_session_is_not_turned_into_the_shared_token(env, pve):
+    assert put(env, ALICE).status_code == 200
+    assert env.post("/api/connections/1/admin-session", json={"user": ADMIN[0], "token_id": ADMIN[1], "secret": ADMIN[2]}).status_code == 201
+    assert env.get("/api/connections/1/admin-session/whoami").status_code == 200 and pve.who[-1][0] == name(ADMIN)
+
+
+@pytest.mark.parametrize("kaji_token", [True, False])
+def test_only_the_session_opened_with_the_token_of_kaji_skips_the_token_substitution(env, kaji_token):
+    used = []
+
+    def make(label):
+        def build(**kw):
+            used.append(label)
+            return ProxmoxClient(**kw)
+        return build
+
+    factory = make("substituante")
+    factory.unsubstituted = make("directe")
+    s = sessions.open("jti-essai", 1, 1, ADMIN[0], ADMIN[1], SecretStr(ADMIN[2]), kaji_token=kaji_token)
+    with Session(get_engine()) as db:
+        asyncio.run(admin_client(db, factory, 1, s).aclose())
+    assert used == ["directe" if kaji_token else "substituante"]
 
 
 def test_the_identity_of_the_write_is_kept_even_if_something_is_read_afterwards():

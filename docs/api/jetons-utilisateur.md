@@ -11,7 +11,7 @@ Routes sous `/api/me/proxmox-tokens`, **ouvertes à tous les rôles** de Kaji (c
 | `DELETE /api/me/proxmox-tokens/{conn_id}` | Retire le jeton **de Kaji** (il reste valable chez Proxmox : le supprimer là-bas si besoin). 204, 404 s'il n'y en a pas. |
 
 ## Ce que fait Kaji d'un jeton personnel
-- Dès que l'utilisateur en a un pour une connexion, **toutes ses requêtes vers Proxmox** (lectures, actions, consoles) partent avec ce jeton : `get_client_factory` (`app/deps.py`) choisit le jeton selon la session. Les **tâches de fond** (planificateur, alertes) gardent le jeton partagé : ticket du jeton de service (#441).
+- Dès que l'utilisateur en a un pour une connexion, **toutes ses requêtes vers Proxmox** (lectures, actions, consoles) partent avec ce jeton : `get_client_factory` (`app/deps.py`) choisit le jeton selon la session. Les **tâches de fond** (planificateur, alertes) gardent le jeton partagé : ticket du jeton de service (#441). Seule exception demandée par l'utilisateur : la session administrateur « avec le jeton de Kaji » (`docs/api/admin-session.md`).
 - Sans jeton personnel : le jeton **partagé** de la connexion, comme avant, **sauf** si `KAJI_REQUIRE_USER_TOKEN=true` : accès refusé (403) avec « Aucun jeton Proxmox personnel enregistré… ».
 - Les sessions par ticket (mot de passe) et les appels anonymes n'utilisent **jamais** un jeton personnel. Un test de connexion avec des identifiants **saisis** à l'écran n'est pas remplacé par le jeton personnel de la connexion du même nom.
 - **Flux temps réel** (`/events`) : commun à tous tant qu'ils utilisent le jeton partagé ; un utilisateur qui a **son** jeton a **son propre flux** (sinon l'état vu avec ses droits serait diffusé aux autres).

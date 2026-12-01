@@ -32,6 +32,9 @@ Raisonnement du propriétaire : Kaji remplace l'interface de Proxmox ; s'il est 
 
 - **Désactivée par défaut.** Activation : `KAJI_ADMIN_USE_KAJI_TOKEN=true` dans le `.env` de Kaji + redémarrage, **et** le propriétaire donne lui-même les droits d'administration au token de Kaji dans Proxmox (aucun agent ne le fait).
 - `GET …/admin-session/kaji-token` : `{ "allowed": bool }`. `POST …/admin-session/kaji-token` : ouvre la session (30 min, mêmes prolongations, même âge maximal) avec le token de la connexion ; vérifié auprès de Proxmox (`/access/permissions`) avant d'être gardé ; 403 si l'option est désactivée ; audit `admin-session-open` « token permanent de Kaji (option activée) », jamais le secret.
+- **Toujours le jeton de Kaji**, à l'ouverture comme pour les écritures faites ensuite par la session, même si le compte de Kaji a un jeton Proxmox personnel (qui reste utilisé partout ailleurs). L'audit note le jeton de la connexion, nature `admin_session`.
+- **Administrateurs de Kaji seulement** (vérifié à chaque requête ; la session est liée à la session de connexion qui l'a ouverte, et un compte rétrogradé ne s'en sert plus). Tout administrateur de Kaji obtient donc, par cette option, les droits du jeton de Kaji, même si son jeton personnel en a moins.
+- **Incompatible avec `KAJI_REQUIRE_USER_TOKEN=true`** : `allowed` vaut `false`, le `POST` répond 403 sans appeler Proxmox.
 - Les verrous des écritures (identifiant retapé, `COUPURE POSSIBLE`, `dry_run`, comptes protégés) ne changent pas. Bouton « Ouvrir avec le jeton de Kaji » de la page « Accès » (visible seulement si l'option est activée).
 
 ## Session par ticket (mot de passe) : lot #407

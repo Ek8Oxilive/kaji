@@ -45,6 +45,7 @@ class AdminSession:
     kind: str = "token"               # « token » (jeton d'API) ou « ticket » (connexion par mot de passe : le seul à pouvoir écrire la double authentification)
     ticket: SecretStr | None = field(default=None, repr=False)
     csrf: SecretStr | None = field(default=None, repr=False)
+    kaji_token: bool = False          # ouverte avec le jeton de la connexion (option) : ses appels ne passent jamais par le jeton personnel
 
     def seconds_left(self) -> int:
         return max(0, int(self.expires_at - _now()))
@@ -63,10 +64,10 @@ class AdminSessions:
         self._attempts: dict[int, list[float]] = {}
 
     # -- cycle de vie
-    def open(self, jti: str, owner_id: int, conn_id: int, user: str, token_id: str, secret: SecretStr) -> AdminSession:
+    def open(self, jti: str, owner_id: int, conn_id: int, user: str, token_id: str, secret: SecretStr, *, kaji_token: bool = False) -> AdminSession:
         now = _now()
         s = AdminSession(conn_id=conn_id, owner_id=owner_id, user=user, token_id=token_id, secret=secret,
-                         opened_at=now, expires_at=now + TTL_SECONDS)
+                         opened_at=now, expires_at=now + TTL_SECONDS, kaji_token=kaji_token)
         with self._lock:
             self._purge(now)
             self._items[jti] = s                     # remplace une session éventuelle
