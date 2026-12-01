@@ -131,10 +131,20 @@ def _get_or_404(db: Session, conn_id: int) -> Connection:
     return c
 
 
-@router.get("", response_model=list[ConnectionOut])
+class ConnectionLimited(BaseModel):
+    """Ce que voit un compte qui n'est pas administrateur : de quoi choisir une connexion, jamais l'hôte, le compte ni le nom du jeton Proxmox (pentest #450, F7)."""
+    id: int
+    name: str
+
+
+def _view(user: AdminUser, c: Connection):
+    return c if roles.normalize(user.role) == "admin" else {"id": c.id, "name": c.name}
+
+
+@router.get("", response_model=list[ConnectionOut | ConnectionLimited])
 def list_connections(db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     limits = scope.scope_of(db, user.id) if roles.normalize(user.role) != "admin" else None
-    return scope.filter_connections(limits, list(db.scalars(select(Connection).order_by(Connection.name)).all()))
+    return [_view(user, c) for c in scope.filter_connections(limits, list(db.scalars(select(Connection).order_by(Connection.name)).all()))]
 
 
 @router.post("", response_model=ConnectionOut, status_code=status.HTTP_201_CREATED)
@@ -157,9 +167,9 @@ async def test_unsaved(body: ConnectionCreate, factory: Factory = Depends(get_cl
     return await probe(factory, **body.model_dump(exclude={"name"}))
 
 
-@router.get("/{conn_id}", response_model=ConnectionOut)
-def get_connection(conn_id: int, db: Session = Depends(get_db)):
-    return _get_or_404(db, conn_id)
+@router.get("/{conn_id}", response_model=ConnectionOut | ConnectionLimited)
+def get_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
+    return _view(user, _get_or_404(db, conn_id))
 
 
 @router.patch("/{conn_id}", response_model=ConnectionOut)
