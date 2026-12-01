@@ -6,7 +6,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 - Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. Derniers lots : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4).
 - Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
-- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier déploiement noté : #561 ; #562 et #563 **non notés comme déployés**.
+- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `016c0f0` (#572 et #573), 01/12, base en schéma 4 ; avant : `/root/sauvegardes/kaji-20261201-171521.db`.
 
 ## Reste, et qui peut le faire
 **Aucune fonctionnalité planifiée** : un agent qui a une idée intéressante la propose à Enzo et ne la développe qu'avec son accord.
@@ -15,6 +15,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
 - J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
+- Collecteur de journaux : l'export d'audit (`KAJI_AUDIT_FILE` ou `KAJI_AUDIT_SYSLOG`, `docs/api/audit-export.md`) n'est **pas activé** sur le CT 116.
 - Essai Active Directory réel (VM 107, avec Enzo).
 - #463 « stable » ; activer le signalement privé GitHub (désactivé).
 - Facultatif : entrée désactivée dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
