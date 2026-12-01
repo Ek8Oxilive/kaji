@@ -61,7 +61,7 @@ def test_file_gets_one_json_line_per_event_with_stable_keys(export, tmp_path):
     record(action="a2", status="error", connection_id=None, detail=None)
     auditexport.flush()
     a, b = lines(f)
-    assert list(a) == ["ts", "service", "id", "user", "connection_id", "action", "target", "status", "upid", "detail"]
+    assert list(a) == ["ts", "service", "id", "user", "connection_id", "action", "target", "status", "upid", "detail", "pve_identity", "pve_identity_kind"]
     assert a["service"] == "kaji" and a["user"] == "alice" and a["action"] == "a1" and a["upid"] == "UPID:enzo:0001" and a["detail"] == "d1"
     assert b["status"] == "error" and b["connection_id"] is None and b["upid"] is None and b["detail"] is None
     assert b["id"] == a["id"] + 1

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import alerts, audit, auditexport, pveidentity, scheduler, tokenkey
 from app.config import get_settings
+from app.adminsession import sessions
 from app.db import get_engine
 from app.deps import service_factory
 from app.migrations import run_migrations
@@ -85,6 +86,13 @@ class Pve(FakePve):
 @pytest.fixture
 def pve():
     return Pve()
+
+
+@pytest.fixture(autouse=True)
+def fresh_admin_sessions():
+    sessions.clear()                                     # le limiteur d'essais est global : sinon il déborde sur les tests suivants
+    yield
+    sessions.clear()
 
 
 def entries(action: str | None = None) -> list[AuditLog]:
@@ -190,6 +198,10 @@ def test_the_admin_session_with_a_pasted_token_is_audited_as_admin_session(env, 
     r = env.post("/api/connections/1/admin-session", json={"user": ADMIN[0], "token_id": ADMIN[1], "secret": ADMIN[2]})
     assert r.status_code == 201, r.text
     assert who(entries("admin-session-open")[-1]) == (name(ADMIN), "admin_session")
+    r = env.post("/api/connections/1/access/groups", json={"groupid": "kajiessai", "comment": "", "confirm": True, "type_name": "kajiessai"})
+    assert r.status_code == 201, r.text
+    assert who(entries("group-create")[-1]) == (name(ADMIN), "admin_session")      # l'écriture faite ensuite par la session
+    assert (name(ADMIN), "POST", "/access/groups") in pve.who
     assert env.delete("/api/connections/1/admin-session").status_code in (200, 204)
     assert who(entries("admin-session-close")[-1]) == (None, None)
     no_secret_anywhere()
@@ -236,6 +248,22 @@ def test_the_identity_of_the_write_is_kept_even_if_something_is_read_afterwards(
     assert pveidentity.current() == (None, None)
 
 
+@pytest.mark.parametrize("verb", ["post", "put", "delete"])
+def test_a_real_client_ranks_its_write_above_a_later_read_by_another_identity(verb):
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"data": None}))
+    writer = pveidentity.mark(ProxmoxClient(host="h", user="e@pve", token_id="w", token_secret="s", transport=transport), "admin_session")
+    reader = pveidentity.mark(ProxmoxClient(host="h", user="l@pve", token_id="r", token_secret="s", transport=transport), "shared")
+
+    async def act():
+        await reader.get("/version")
+        await getattr(writer, verb)("/access/groups")
+        await reader.get("/version")                                          # relecture après coup : elle ne masque pas qui a écrit
+        return pveidentity.current()
+
+    with pveidentity.scope():
+        assert asyncio.run(act()) == ("e@pve!w", "admin_session")
+
+
 def test_a_client_never_exposes_its_secret_as_identity():
     token = ProxmoxClient(host="h", user="u@pve", token_id="t", token_secret="TRES-SECRET")
     ticket = ProxmoxClient(host="h", user="u@pve", token_id="", token_secret="", ticket=TICKET, csrf=CSRF)
@@ -251,6 +279,8 @@ def test_a_websocket_console_counts_as_a_use_of_the_identity():
         pveidentity.note("lecteur@pve!a", "shared", write=False)
         client.ws_target("/nodes/n1/vncwebsocket", port=5900, vncticket="PVEVNC:secret")
         assert pveidentity.current() == ("u@pve!t", "personal")
+        pveidentity.note("lecteur@pve!a", "shared", write=False)              # ouvrir une console agit : une lecture ensuite ne la masque pas
+        assert pveidentity.current() == ("u@pve!t", "personal")
 
 @pytest.mark.connection_audit
 def test_testing_typed_credentials_does_not_pretend_to_be_the_shared_token(env, pve):
@@ -262,6 +292,13 @@ def test_testing_typed_credentials_does_not_pretend_to_be_the_shared_token(env, 
 
 
 # ---------------------------------------------------------------- tâches de fond
+
+@pytest.mark.connection_audit
+def test_typed_credentials_through_the_service_factory_are_not_called_shared(env, pve):
+    with pveidentity.scope():
+        client = service_factory(factory_for(pve))(host="10.0.0.9", port=8006, user=ADMIN[0], token_id=ADMIN[1], token_secret=ADMIN[2])
+        asyncio.run(client.get("/version"))
+        assert pveidentity.current() == (name(ADMIN), "entered")
 
 def schedule(**extra):
     with Session(get_engine()) as db:
