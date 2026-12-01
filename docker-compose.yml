@@ -11,6 +11,11 @@ services:
       # Sûr ici : le backend n'est joignable que par nginx, qui ÉCRASE X-Forwarded-For par l'adresse qu'il voit.
       # Sans cela, tous les clients auraient la même IP (celle de nginx) et partageraient le même limiteur de connexions.
       KAJI_TRUST_PROXY: "true"
+    # Durcissement (revue #449) : aucune capacité Linux, pas d'élévation de privilèges, système de fichiers en lecture seule (le backend n'écrit que dans /data, et un peu dans /tmp ; pas de .pyc : PYTHONDONTWRITEBYTECODE).
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
     volumes:
       - kaji-data:/data                 # base SQLite (avec la clé, c'est ce qu'il faut sauvegarder)
     # Pas de « ports » : le backend n'est joignable que par nginx, sur le réseau interne.
@@ -27,6 +32,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # nginx démarre en root puis passe à l'utilisateur `nginx` : il garde seulement de quoi le faire et écouter sur le port 80 du conteneur.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
     ports:
       # Par défaut, uniquement cette machine. Pour ouvrir au réseau : KAJI_BIND=0.0.0.0 (et mets HTTPS devant).
       - "${KAJI_BIND:-127.0.0.1}:${KAJI_PORT:-8080}:80"
