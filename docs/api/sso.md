@@ -38,8 +38,8 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 ## Quel compte de Kaji ?
 - **Déjà relié** : `(émetteur, sub)` retrouve le compte, **même si le nom a changé chez le fournisseur**.
 - **Premier passage** : `KAJI_OIDC_USERNAME_CLAIM` doit désigner un compte de Kaji **existant** (3 à 64 caractères : lettres, chiffres, `.`, `_`, `-`) qui n'est relié à **personne d'autre** ; le lien est posé et ne bouge plus. **Un nom d'utilisateur repris par quelqu'un d'autre ne donne donc jamais accès au compte.**
-- **Sinon** : refus, sauf `KAJI_OIDC_AUTO_CREATE=true` : compte neuf au rôle par défaut, avec un **mot de passe que personne ne connaît**.
-- Le **rôle** est celui du compte de Kaji (pas un champ du jeton) ; le périmètre (`docs/api/roles-perimetre.md`) s'applique comme pour une connexion par mot de passe.
+- **Sinon** : refus, sauf `KAJI_OIDC_AUTO_CREATE=true` : compte neuf au rôle donné par les groupes (sinon rôle par défaut), avec un **mot de passe que personne ne connaît**.
+- Le **rôle** est celui du compte de Kaji, recalculé à chaque connexion si un groupe est configuré (voir « Groupes → rôle ») ; le périmètre (`docs/api/roles-perimetre.md`) s'applique comme pour une connexion par mot de passe.
 - Une adresse e-mail (`a@b.com`) **ne peut pas** servir de nom de compte (le `@` n'est pas permis) : utiliser `preferred_username` ou un champ personnalisé.
 
 ## Audit
@@ -50,7 +50,7 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 - **Pas vu en réel** : le bouton dans un navigateur, HTTPS réel, les groupes vers les rôles, Entra ID / Okta, le Kaji déployé. Les autres cas reposent sur un faux fournisseur local (`tests/test_sso.py` : vrais jetons RSA, PKCE vérifié par le faux fournisseur).
 - **Une session déjà ouverte survit** à la désactivation du compte chez le fournisseur jusqu'à son expiration (12 h par défaut, `KAJI_SESSION_HOURS`) ; un administrateur peut la couper (« Déconnecter toutes les sessions », ou la suppression du compte). Le fournisseur refuse en revanche toute **nouvelle** connexion d'un compte désactivé ou retiré.
 - **Le second facteur est celui du fournisseur** : le TOTP de Kaji n'est pas redemandé après un SSO réussi.
-- Pas de rôles tirés des groupes du fournisseur (le rôle se gère dans Kaji) ; pas de déconnexion unique (pas de « logout » côté fournisseur) ; pas de LDAP / AD direct (passer par un fournisseur OIDC qui s'y adosse).
+- Pas de déconnexion unique (pas de « logout » côté fournisseur). L'annuaire LDAP / Active Directory direct est une autre connexion (`docs/api/ldap.md`).
 - Une seule instance de Kaji : l'état de la connexion est un cookie, mais les caches (découverte, clés) sont en mémoire.
 
 ## Tests

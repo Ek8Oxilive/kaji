@@ -4,29 +4,17 @@ Le gouvernail de ton homelab (« kaji » signifie gouvernail en japonais). Inter
 
 **Statut : candidat V1.** Les fonctions sont classées en « validé en réel », « expérimental » et « limites connues » dans [docs/statut-fonctions.md](docs/statut-fonctions.md) ; la revue de sécurité est dans [docs/securite.md](docs/securite.md) ; la feuille de route complète est dans [PLAN.md](PLAN.md).
 
-## Installer Kaji en 15 minutes
-> Pour un lab : réseau local ou VPN, **jamais exposé sur Internet**. Guide complet pas à pas, avec le dépannage : [docs/installation-lab.md](docs/installation-lab.md).
+## Installer Kaji
+> Pour un lab : réseau local ou VPN, **jamais exposé sur Internet**.
 
-**1. Sur un nœud Proxmox, en root : créer Kaji** (conteneur Debian, Docker et Kaji installés pour toi). Télécharge, relis, lance :
+Sur un nœud Proxmox, en root (télécharge, **relis**, lance) :
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-create-ct.sh -o proxmox-create-ct.sh
-less proxmox-create-ct.sh        # relis-le
-sh proxmox-create-ct.sh          # demande confirmation ; --dry-run pour voir sans rien faire
+curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-create-ct.sh -o proxmox-create-ct.sh   # crée un conteneur avec Kaji
+curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-setup.sh -o proxmox-setup.sh           # crée le jeton (lecture seule)
+less proxmox-create-ct.sh proxmox-setup.sh
+sh proxmox-create-ct.sh && sh proxmox-setup.sh
 ```
-À la fin, il affiche **l'adresse de Kaji et un jeton de première configuration** : note-les. *(Tu as déjà une machine Linux avec Docker ? Même chose avec [`install.sh`](install.sh).)*
-
-**2. Sur un nœud Proxmox, en root : créer le compte et le jeton de Kaji** (lecture seule, privilèges séparés, expiration) :
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/tools/proxmox-setup.sh -o proxmox-setup.sh
-less proxmox-setup.sh && sh proxmox-setup.sh
-```
-Le **secret du jeton s'affiche une seule fois** : copie-le tout de suite.
-
-**3. Sur ton poste : ouvrir Kaji.** Récupère le certificat avec `pct pull <identifiant> /root/kaji/caddy-root.crt caddy-root.crt` (sur le nœud) et copie-le sur ton poste, puis installe-le comme autorité de confiance ([comment faire](docs/installation-lab.md) § 5), ouvre `https://<adresse de Kaji>`, crée le compte administrateur avec le jeton de l'étape 1.
-
-**4. Page « Connexions » : brancher Proxmox.** Un guide en 3 étapes s'ouvre tout seul : « Pré-remplir », colle le secret de l'étape 2, « Tester », « Enregistrer », puis « Épingler le certificat » (compare l'empreinte avec celle du script).
-
-**Ensuite** : donne à Kaji les droits dont tu as besoin depuis la page « Accès » (elle affiche les commandes à copier, jamais `Administrator`) et **sauvegarde `/root/kaji/.env`** à part : sans sa clé, la base est inutilisable.
+Puis ouvre l'adresse affichée et ajoute ton cluster dans « Connexions ». Certificat HTTPS, machine Linux avec Docker ([`install.sh`](install.sh)), version figée, mise à jour : **[guide d'installation](docs/installation-lab.md)**. Les scripts installent la branche `main`.
 
 **Sommaire** : [Fonctionnement](#fonctionnement) · [Interface web](#interface-web) · [Captures d'écran](#captures-décran) · [Déploiement](#déploiement) · [Configuration](#configuration-env) · [Durcissement](#durcissement) · [Tests](#tests) · [Contribuer](#contribuer)
 

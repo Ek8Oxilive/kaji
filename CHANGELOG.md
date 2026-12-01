@@ -2,29 +2,13 @@
 
 Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions étiquetées `vMAJEUR.MINEUR.CORRECTIF` (`-rcN` pour une version candidate). Les numéros `#N` sont ceux des pull requests du dépôt.
 
-**Statut de la 1.0.0** : `v1.0.0-rc1` est une **version candidate pour un lab interne non exposé**, pas une version de production. Ce qui est « validé en réel » et ce qui reste « expérimental » est dans `docs/statut-fonctions.md` ; ce qui sépare ce lab d'une production en entreprise est dans `docs/cadrage-prod-entreprise.md` (jalons J1 à J4).
+**Statut de la 1.0.0** : `v1.0.0-rc2` est une **version candidate pour un lab interne non exposé**, pas une version de production. Ce qui est « validé en réel » et ce qui reste « expérimental » est dans `docs/statut-fonctions.md` ; ce qui sépare ce lab d'une production en entreprise est dans `docs/cadrage-prod-entreprise.md` (jalons J1 à J4).
 
 ## [Non publié]
 
-### Validé en réel (2026-11-30, CT jetable 118)
-- SPICE sur un conteneur (`.vv` + client minimal : TLS, ticket, `MAIN_INIT`) ; options d'un LXC en marche (appliquées ou « en attente » selon l'option), volumes `rootfs` / `mpN` (ajout, options, retrait, agrandissement) et options de la carte réseau LXC. Aucun défaut trouvé.
+## [1.0.0-rc2] - 2026-12-01
 
-### Validé en réel (2026-11-30, VM jetable 117)
-- Options de disque `aio`, `ro`, `replicate`, `detect_zeroes` ; `cpuunits` sur VM en marche ; migration groupée à chaud ; arrêt groupé sans `force-stop` (la VM sans système reste en marche, tâche OK) ; retrait de `upgrade` du cloud-init.
-
-### Corrigé
-- **Machine en marche : une écriture ne détruit plus les changements en attente** (#557). Kaji construisait ses écritures sur la configuration en cours : ajouter un second disque ou une seconde carte remplaçait le premier (disque orphelin), et une seconde modification d'options effaçait la première. Constaté en réel sur une VM jetable.
-- Changer le type de CPU garde les drapeaux ; les plages de VLAN (`20-30`) sont refusées proprement sur un conteneur.
-
-### Ajouté (parité)
-- Rafales de disque, drapeaux du processeur, options des volumes d'un conteneur (#557, `docs/api/options-materiel.md`).
-
-### Ajouté (suite)
-- **Installation express** : `install.sh` (une commande : Docker, `.env` aux secrets tirés au hasard, HTTPS, démarrage, certificat, jeton de première configuration), `tools/proxmox-setup.sh` (compte et jeton en lecture seule dans Proxmox, en une commande) et **images publiées sur `ghcr.io`** à chaque étiquette (`docker-compose.image.yml`, `KAJI_VERSION`) pour ne plus compiler (#538, #539, #540).
-- **Annuaire par adresse IP : `KAJI_LDAP_TLS_SERVER_NAME`** (nom que le certificat doit porter ; jamais de joker) et **« Tester la connexion » sur les valeurs saisies**, avant tout enregistrement. Pour un contrôleur de domaine Active Directory sans DNS joignable depuis Kaji : `ldaps://192.168.1.37:636` + nom du certificat + autorité privée (`KAJI_LDAP_CA_FILE`).
-- **Les administrateurs se connectent aussi par le SSO et l'annuaire, et les groupes donnent les rôles** (`docs/api/ldap.md`, `docs/api/sso.md`) : « le groupe `informatique` est administrateur de Kaji » (`ADMIN_GROUP`, `OPERATOR_GROUP`, correspondance exacte, rôle recalculé à chaque connexion, dernier administrateur jamais rétrogradé, changements audités `role-sync`) ; case « Autoriser les administrateurs » (`ALLOW_ADMIN`, vrai par défaut) ; un compte créé automatiquement n'est administrateur que par groupe. **Jamais essayé avec un vrai annuaire ni un vrai fournisseur.**
-- **Menu « Authentification » (Compte → Authentification…)** : régler le SSO et l'annuaire depuis l'interface, sans toucher au `.env` (`docs/api/auth-settings.md`). Secrets chiffrés en écriture seule (suivent `rotate-secret-key` et `verify`), base prioritaire sur le `.env`, lecture et écriture réservées aux administrateurs, test de connexion sans le mot de passe de personne. **Jamais essayé avec un vrai annuaire.**
-- **Connexion par annuaire LDAP / Active Directory** (#443, `docs/api/ldap.md`) : recherche puis liaison, chiffrement et certificat obligatoires, mot de passe jamais gardé, un administrateur garde son mot de passe local. Nouvelle dépendance `ldap3` 2.9.1. **Jamais essayée avec un vrai annuaire.**
+Deuxième version candidate, **toujours pour un lab interne non exposé**. **Tout n'a pas été validé en réel** (voir « Limites connues » ci-dessous et `docs/statut-fonctions.md`) et **aucune relecture de sécurité ni test d'intrusion par un tiers** n'a eu lieu.
 
 ### Sécurité
 - **Corrections de la relecture de sécurité #449** (un commit et un test de non-régression par constat) :
@@ -38,27 +22,57 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
   - **Déploiement** : en-tête HSTS dans Caddy ; `cap_drop`, `no-new-privileges` et (backend) système de fichiers en lecture seule. **Non essayé avec Docker** (voir la PR).
 - **Le journal d'audit (`/api/audit`) est réservé aux administrateurs de Kaji** (décision du propriétaire du 2026-11-17, #451). Avant, tout compte sans périmètre (lecteur, opérateur) pouvait le lire : qui a fait quoi, adresses, noms de machines. Un lecteur ou un opérateur reçoit maintenant 403. Test de non-régression `test_audit_log_is_admin_only` (échoue sans le correctif).
 - **HTTPS (Caddy) : l'amont est une adresse IP fixe, plus un nom.** Constaté le 2026-11-15, deux fois, pendant une reconstruction : le conteneur `web` étant absent, Docker ne résolvait plus `web`, le DNS du réseau le résolvait en `web.lan` (un AUTRE serveur) et Caddy lui relayait, **en HTTP clair, les mots de passe et les cookies de session** de toute connexion faite pendant ces quelques minutes (`https://kaji.home` affichait un autre site). Corrigé : `web` porte l'adresse fixe `172.29.77.10` (`docker-compose.tls.yml`) et `deploy/Caddyfile` s'y adresse directement ; un `web` absent donne désormais une erreur 502. **Pour appliquer le correctif sur une installation existante : redéployer avec les deux fichiers Compose** (fait sur l'installation d'Enzo le 2026-11-15 : 502 pendant la reconstruction, jamais un autre site).
+- **Adresses locales numériques refusées** pour les webhooks et téléchargements (`127.1`, `2130706433`, `0x7f.0.0.1`… passaient) ; un nom DNS qui pointe vers une adresse locale n'est toujours pas détecté (#495).
+- **Double authentification (TOTP) pour se connecter à Kaji**, facultative, avec codes de secours (#444, `docs/api/totp-kaji.md`).
+- **Un compte lecteur ou opérateur peut être restreint à un groupe de machines** (#447, `docs/api/roles-perimetre.md`).
+- **Expiration obligatoire** à la création d'un jeton Proxmox (#442).
+- **Connexions à Kaji auditées** (mot de passe, second facteur, SSO, annuaire) sans recopier un nom inconnu.
+- **Politique de support en vigueur** (`docs/support.md`, `SECURITY.md`, #460) : critique 7 jours, élevée 14 jours, moyenne 30 jours, faible à la prochaine version, à partir de la première évaluation ; dernière version seule suivie ; mainteneur seul, sans astreinte ni SLA.
 
 ### Ajouté
-- **Politique de support PROPOSÉE** (`docs/support.md`, #460) : versions suivies, délais de correction par gravité (valeurs à confirmer par le propriétaire : **ce ne sont pas des engagements**), mise à jour et retour arrière (les migrations ne se défont pas : restaurer la sauvegarde d'avant la mise à jour).
+- **Export de l'audit** vers un fichier JSON et/ou un serveur syslog (#445, `docs/api/audit-export.md`), désactivé par défaut.
+- **SSO par OpenID Connect** (#443, `docs/api/sso.md`).
+- **Sauvegarde, vérification et restauration** de la base (#429, `docs/deploiement.md`).
+- Menu « Apparence » (thème, langue, couleur d'accentuation).
+- Rafales de disque, drapeaux du processeur, options des volumes d'un conteneur (#557, `docs/api/options-materiel.md`).
+- **Installation express** : `install.sh` (une commande : Docker, `.env` aux secrets tirés au hasard, HTTPS, démarrage, certificat, jeton de première configuration), `tools/proxmox-setup.sh` (compte et jeton en lecture seule dans Proxmox, en une commande) et **images publiées sur `ghcr.io`** à chaque étiquette (`docker-compose.image.yml`, `KAJI_VERSION`) pour ne plus compiler (#538, #539, #540).
+- **Annuaire par adresse IP : `KAJI_LDAP_TLS_SERVER_NAME`** (nom que le certificat doit porter ; jamais de joker) et **« Tester la connexion » sur les valeurs saisies**, avant tout enregistrement. Pour un contrôleur de domaine Active Directory sans DNS joignable depuis Kaji : `ldaps://192.168.1.37:636` + nom du certificat + autorité privée (`KAJI_LDAP_CA_FILE`).
+- **Les administrateurs se connectent aussi par le SSO et l'annuaire, et les groupes donnent les rôles** (`docs/api/ldap.md`, `docs/api/sso.md`) : « le groupe `informatique` est administrateur de Kaji » (`ADMIN_GROUP`, `OPERATOR_GROUP`, correspondance exacte, rôle recalculé à chaque connexion, dernier administrateur jamais rétrogradé, changements audités `role-sync`) ; case « Autoriser les administrateurs » (`ALLOW_ADMIN`, vrai par défaut) ; un compte créé automatiquement n'est administrateur que par groupe. Essais : voir « Limites connues ».
+- **Menu « Authentification » (Compte → Authentification…)** : régler le SSO et l'annuaire depuis l'interface, sans toucher au `.env` (`docs/api/auth-settings.md`). Secrets chiffrés en écriture seule (suivent `rotate-secret-key` et `verify`), base prioritaire sur le `.env`, lecture et écriture réservées aux administrateurs, test de connexion sans le mot de passe de personne.
+- **Connexion par annuaire LDAP / Active Directory** (#443, `docs/api/ldap.md`) : recherche puis liaison, chiffrement et certificat obligatoires, mot de passe jamais gardé, un administrateur garde son mot de passe local. Nouvelle dépendance `ldap3` 2.9.1.
 - Guide « Installer Kaji en lab » (`docs/installation-lab.md`) et test qui le garde aligné sur les droits Proxmox, `.env.example` et les fichiers Docker Compose (#430).
 - `SECURITY.md` (signalement d'une vulnérabilité, versions suivies) et ce `CHANGELOG.md` (#426).
-- **Jetons Proxmox personnels** (option A du cadrage, #440) : chaque utilisateur de Kaji enregistre son propre jeton par connexion (« Compte » → « Mon jeton Proxmox ») ; Proxmox applique ses droits et nomme la personne dans son journal. Privilèges séparés et expiration exigés (relus chez Proxmox quand c'est possible), jamais `root@pam` ni le jeton partagé, chiffrés par une **clé séparée** `KAJI_TOKEN_KEY` (ou fichier), rotation `rotate-token-key`, contrôle par `verify` et `restore`, option `KAJI_REQUIRE_USER_TOKEN`, flux temps réel cloisonné par utilisateur. **Pas encore essayé en réel.**
-
-- **Versions signées** (#458) : à chaque étiquette, l'archive des sources, sa somme SHA-256 et sa signature **sans clé** (Sigstore, identité = le workflow du dépôt) sont produites, vérifiées tout de suite et jointes à la release si elle existe ; `tools/verify_release.sh` pour un tiers ; `docs/signature.md`. L'étiquette Git n'est pas signée (clé du propriétaire) ; Kaji n'est pas publié en images. **Jamais exécuté sur une vraie étiquette.**
+- **Jetons Proxmox personnels** (option A du cadrage, #440) : chaque utilisateur de Kaji enregistre son propre jeton par connexion (« Compte » → « Mon jeton Proxmox ») ; Proxmox applique ses droits et nomme la personne dans son journal. Privilèges séparés et expiration exigés (relus chez Proxmox quand c'est possible), jamais `root@pam` ni le jeton partagé, chiffrés par une **clé séparée** `KAJI_TOKEN_KEY` (ou fichier), rotation `rotate-token-key`, contrôle par `verify` et `restore`, option `KAJI_REQUIRE_USER_TOKEN`, flux temps réel cloisonné par utilisateur. Journal de Proxmox nominatif vu en réel le 2026-11-20.
+- **Versions signées** (#458) : à chaque étiquette, l'archive des sources, sa somme SHA-256 et sa signature **sans clé** (Sigstore, identité = le workflow du dépôt) sont produites, vérifiées tout de suite et jointes à la release si elle existe ; `tools/verify_release.sh` pour un tiers ; `docs/signature.md`. L'étiquette Git n'est pas signée (clé du propriétaire) ; les images publiées ne sont pas signées.
 - **Liste des composants (SBOM CycloneDX)** (#459) : workflow « SBOM et audit » (dépendances Python **transitives comprises**, JavaScript de production, images de base épinglées) à chaque étiquette et sur les PR qui touchent une dépendance ; `tools/check_sbom.py` refuse un SBOM vide ou **périmé** (il doit refléter le verrou) ; `pip-audit` et `npm audit` chaque lundi, exceptions dans `tools/audit-exceptions.txt` (aucune aujourd'hui). `docs/sbom.md`.
-- **Runbook d'exploitation** (`docs/runbook.md`, #461) et commande **`rotate-secret-key`** : ré-chiffre les jetons des connexions et les webhooks d'alerte lors d'un changement de `KAJI_SECRET_KEY` (tout ou rien, rejouable), au lieu de tout ressaisir. **Procédures jamais rejouées par un tiers.**
+- **Runbook d'exploitation** (`docs/runbook.md`, #461) et commande **`rotate-secret-key`** : ré-chiffre les jetons des connexions et les webhooks d'alerte lors d'un changement de `KAJI_SECRET_KEY` (tout ou rien, rejouable), au lieu de tout ressaisir. Rotations, restauration, clé et mot de passe perdus rejoués en CI avec le vrai Docker ; **jamais par un tiers**.
 - **Jeton de service** du planificateur et des alertes (#441) : un jeton par connexion, limité à six privilèges (jamais Administrator, vérifié chez Proxmox avec le jeton lui-même, refusé sinon), chiffré par la clé séparée ; `KAJI_REQUIRE_SERVICE_TOKEN` ; page Connexions → « Jeton de service… ». **Pas encore essayé en réel.**
 
 ### Modifié
 - **Limiteur de connexions persistant** (#446) : les échecs de connexion (et de jeton de première configuration) sont gardés en base (`login_failures`, clé et heure seulement) ; un redémarrage ne remet plus le compteur à zéro. Même comportement : 5 échecs par 5 minutes et par adresse.
 - Images de base Docker (`python`, `node`, `nginx`, `caddy`) **épinglées par empreinte** ; script `tools/image_digests.sh` pour les vérifier ou les mettre à jour, Dependabot pour les écosystèmes `docker` et `docker-compose`, et étape de CI qui tire l'image Caddy ; procédure de publication d'une version dans `docs/images-et-versions.md` (#427).
-
 - Test de mise à jour entre versions : bases d'exemple produites par le code réel de `v1.0.0-rc1` et de deux anciens états du schéma, migrées vers le code courant en CI sans perte de valeur ; une base d'exemple par étiquette Git exigée, produite par `tools/snapshot_db.py` (#456).
+- Images de base : `python:3.15-slim`, `node:26-alpine`, `nginx:1.31-alpine`, `caddy:2.11-alpine` ; dépendances mises à jour (dont `ldap3`, nouvelle).
+- **Images publiées sur ghcr.io** à partir de cette version (`kaji-backend`, `kaji-web`), **non signées**.
 
 ### Corrigé
+- **Machine en marche : une écriture ne détruit plus les changements en attente** (#557). Kaji construisait ses écritures sur la configuration en cours : ajouter un second disque ou une seconde carte remplaçait le premier (disque orphelin), et une seconde modification d'options effaçait la première. Constaté en réel sur une VM jetable.
+- Changer le type de CPU garde les drapeaux ; les plages de VLAN (`20-30`) sont refusées proprement sur un conteneur.
 - **Robustesse** (#457) : une réponse de Proxmox qui n'est pas du JSON Proxmox (proxy, portail captif, mauvaise adresse) donne un **502 clair** au lieu d'une erreur 500 brute ; le **pool de connexions à la base** (15, saturé par une quinzaine de requêtes lentes vers Proxmox, avec blocage de 30 s) passe à 150 ; une **limite de requêtes simultanées** (`KAJI_MAX_CONCURRENT_REQUESTS`, 100) refuse proprement par un 503 au lieu de tout bloquer. Chiffres mesurés et limites : `docs/robustesse.md` (`tools/fake_proxmox.py`, `tools/load_test.py`).
 - `docs/deploiement.md` : le HTTPS fourni par Caddy écoute sur le port 443, pas 8443 (#430).
+- STARTTLS vers un annuaire était toujours refusé ; coupure d'un serveur syslog TCP non détectée (#563).
+
+### Validé en réel
+- 2026-11-18 à 2026-11-20, bac à sable : protection et élagage des sauvegardes, utilisateurs et rôles de Kaji, actions planifiées, alertes avec webhook, journal du cluster, options du nœud, matériel avancé et démarrage UEFI, pare-feu (datacenter, VM, conteneur), images OCI, snippets cloud-init, TOTP sur le déploiement, jeton Proxmox personnel, installation express (script de jeton, conteneur créé depuis un nœud).
+- 2026-11-30, CT jetable 118 : SPICE sur un conteneur (`.vv` + client minimal : TLS, ticket, `MAIN_INIT`) ; options d'un LXC en marche (appliquées ou « en attente » selon l'option), volumes `rootfs` / `mpN` (ajout, options, retrait, agrandissement) et options de la carte réseau LXC. Aucun défaut trouvé.
+- 2026-11-30, VM jetable 117 : options de disque `aio`, `ro`, `replicate`, `detect_zeroes` ; `cpuunits` sur VM en marche ; migration groupée à chaud ; arrêt groupé sans `force-stop` (la VM sans système reste en marche, tâche OK) ; retrait de `upgrade` du cloud-init.
+
+### Limites connues
+- Jeton de service du planificateur, vue d'un compte restreint : **pas vus en réel**.
+- SSO : vu seulement avec un Keycloak jetable en `http://localhost` (ni navigateur, ni HTTPS, ni groupes, ni Entra / Okta). Annuaire : OpenLDAP jetable seulement, **jamais d'Active Directory**.
+- Export de l'audit : rsyslog jetable en CI et fichier sur une installation locale ; **jamais un collecteur d'entreprise ni le déploiement du propriétaire**.
+- Installation et mise à jour jamais rejouées par un tiers ; images ghcr jamais tirées ni démarrées avant cette publication.
+- Un seul cluster de 2 nœuds, sans ZFS, Ceph ni PBS. Signature des sources : jamais vérifiée par un tiers. Étiquette Git non signée.
 
 ## [1.0.0-rc1] - 2026-11-14
 
@@ -125,5 +139,6 @@ Première version étiquetée. Tout ce qui existe est listé ci-dessous, par th�
 - Images de base Docker désignées par étiquette, pas par empreinte (ticket #427).
 - Fonctions réservées à `root@pam` par Proxmox : moniteur QEMU, `affinity`, `hugepages`, `keyctl` / `fuse` / `mount`, création et jonction de cluster.
 
-[Non publié]: https://github.com/Ek8Oxilive/kaji/compare/v1.0.0-rc1...main
+[Non publié]: https://github.com/Ek8Oxilive/kaji/compare/v1.0.0-rc2...main
+[1.0.0-rc2]: https://github.com/Ek8Oxilive/kaji/compare/v1.0.0-rc1...v1.0.0-rc2
 [1.0.0-rc1]: https://github.com/Ek8Oxilive/kaji/releases/tag/v1.0.0-rc1

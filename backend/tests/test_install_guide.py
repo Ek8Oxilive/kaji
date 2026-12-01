@@ -78,3 +78,31 @@ def test_the_guide_says_what_it_has_not_proven():
     """Honnêteté : le guide dit qu'il n'a jamais été rejoué par un tiers et que la restauration n'est pas éprouvée (tickets #428 et #429)."""
     assert "#428" in GUIDE and "#429" in GUIDE
     assert "jamais rejoué de zéro" in GUIDE and "Pas encore éprouvé" in GUIDE
+
+
+def test_the_short_version_comes_first_and_uses_the_three_scripts():
+    quick = GUIDE.split("## Version rapide", 1)[1].split("## Version détaillée", 1)[0]
+    for script in ("tools/proxmox-create-ct.sh", "install.sh", "tools/proxmox-setup.sh"):
+        assert f"https://raw.githubusercontent.com/Ek8Oxilive/kaji/main/{script} -o " in quick, script
+        assert (ROOT / script).is_file()
+    assert "**`main`**" in quick and "<details>" not in quick            # ce que les scripts installent est dit ; rien de replié
+
+
+def test_every_script_option_shown_in_the_guide_exists_in_the_script():
+    commands = "\n".join(re.findall(r"```bash\n(.*?)```", GUIDE, re.S))
+    seen = 0
+    for script, path in (("proxmox-create-ct.sh", "tools/proxmox-create-ct.sh"), ("install.sh", "install.sh"), ("proxmox-setup.sh", "tools/proxmox-setup.sh")):
+        source = (ROOT / path).read_text(encoding="utf-8")
+        for line in commands.splitlines():
+            m = re.match(rf"sh (?:/root/)?{re.escape(script)}\b([^#]*)", line)
+            for option in re.findall(r"--[a-z-]+", m.group(1) if m else ""):
+                seen += 1
+                assert re.search(rf"^\s*{option}(\|-[a-z])?\)", source, re.M), f"{script} {option}"
+    assert seen >= 4                                                      # le contrôle voit bien des options
+
+
+def test_the_guide_warns_that_ref_does_not_pin_the_published_images():
+    image = (ROOT / "docker-compose.image.yml").read_text(encoding="utf-8")
+    assert "${KAJI_VERSION:-latest}" in image
+    assert "`--ref` ne choisit pas l'image" in GUIDE and "echo 'KAJI_VERSION=" in GUIDE
+

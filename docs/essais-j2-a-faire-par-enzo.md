@@ -34,7 +34,8 @@ Un agent **ne tape jamais de mot de passe** sur ton Kaji réel, même celui d'un
 ### 3. Session administrateur par mot de passe (opérations interdites aux jetons, #442)
 **Compte** (page « Accès ») → panneau « Mode administrateur » → **Ouvrir avec un mot de passe…** avec un compte Proxmox qui a le droit d'écrire la double authentification d'un utilisateur Proxmox **jetable** : tu tapes le mot de passe (jamais un agent). Ouvre **Double authentification…** d'un utilisateur Proxmox de test et ajoute-lui des codes de secours. Supprime l'utilisateur de test ensuite.
 
-### 4. Export de l'audit (#445)
+### 4. Export de l'audit (#445) : **facultatif**
+#445 est fermé sur l'essai de la CI (rsyslog jetable) ; ce qui suit reste **jamais vu** sur le CT 116.
 Dans le terminal du CT 116, dans `~/kaji` :
 ```
 echo 'KAJI_AUDIT_FILE=/data/audit.jsonl' >> .env
@@ -49,4 +50,4 @@ Vu en réel le **2026-11-20** (PC B, Kaji déployé, VM 115 démarrée puis arr�
 Dans Proxmox, un jeton `kajitest-service@pve!svc` à privilèges séparés avec **seulement** les droits que `docs/api/jeton-service.md` liste pour le planificateur et les alertes. Dans Kaji, enregistre-le comme jeton de service de la connexion (la page indique les droits manquants). Crée une action planifiée **sur la VM 115** (un snapshot dans 2 minutes), vois-la s'exécuter, puis supprime l'action. Vérifie ensuite qu'une écriture hors de ces droits est **refusée**. Retire le jeton de service et supprime le jeton et l'utilisateur dans Proxmox.
 
 ## Ce que je fais ensuite
-Quand tu me dis « fait », je lis l'état en lecture seule (liste des comptes, audit, tickets) et je ferme les tickets #442, #444, #445 et #447 si leurs critères de sortie sont remplis.
+Quand tu me dis « fait », je lis l'état en lecture seule (liste des comptes, audit, tickets) et je ferme les tickets #442 et #447 si leurs critères de sortie sont remplis.

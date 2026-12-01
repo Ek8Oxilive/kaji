@@ -150,7 +150,7 @@ Désactivé par défaut : l'audit reste dans la base. Pour en envoyer aussi une 
 - Applique : `docker compose up -d --force-recreate backend` (avec le HTTPS de Caddy, garde les deux fichiers Compose). Retour arrière : retire les lignes et recrée de même.
 - Contrôle : `docker compose exec -T backend tail -n 3 /data/audit.jsonl`.
 - Une configuration invalide empêche Kaji de démarrer ; un serveur syslog injoignable, non.
-- Essayé avec le vrai Docker (`tools/essai_docker.sh audit` : collecteur rsyslog jetable). **Jamais vu** : un vrai SIEM.
+- Essayé avec le vrai Docker (`tools/essai_docker.sh audit` : collecteur rsyslog jetable, retenu comme « SIEM de test »). **Jamais vu** : un collecteur d'entreprise, le CT 116.
 
 ## Proxmox lent ou injoignable, utilisateurs simultanés
 - Un Proxmox injoignable ou lent ne bloque ni la connexion à Kaji ni les pages qui n'en dépendent pas : le délai vers Proxmox est de 15 s, les erreurs sont lisibles (502 si la réponse n'est pas du JSON Proxmox).
