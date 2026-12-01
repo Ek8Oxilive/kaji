@@ -422,7 +422,7 @@ tools/restore.sh /chemin/sûr/sauvegardes/kaji-AAAAMMJJ-HHMMSS.db      # demande
 ```
 Le script contrôle ensuite la base (`verify`) ; termine par un essai à la main : connexion à Kaji, page « Connexions » → « Tester », webhooks d'alerte présents. Détails, contrôle d'une sauvegarde et méthode de secours (copie du volume) : `docs/deploiement.md`.
 
-> **Pas encore éprouvé par un tiers** (ticket #429). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
+> **Pas encore éprouvé par un tiers** (rejeu suivi par #461 ; #429, sauvegarde et restauration, fermé le 2026-12-01). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
 
 ## 8. Mettre à jour
 ```bash

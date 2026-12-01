@@ -99,7 +99,7 @@ Termine par un essai à la main : connexion à Kaji, page « Connexions » → �
 - **Essayé (tests automatiques, vraies bases SQLite)** : sauvegarde d'une base en service avec une écriture non validée (absente de la copie), aller-retour complet sauvegarde → perte → restauration → relecture par l'application des comptes, rôles, jeton, webhooks, planification, audit ; refus avec la mauvaise clé, un fichier tronqué ou étranger, un schéma trop récent ; retour en arrière si le remplacement final échoue ; aucun secret affiché.
 - **Essayé avec un faux `docker`** (qui exécute les vraies commandes) : l'enchaînement des deux scripts, la confirmation, les refus, les droits des fichiers, le choix des fichiers Compose.
 - **Essayé avec le vrai Docker** (`tools/essai_docker.sh sauvegarde`, `chiffre-https`, `rotations`, joués par la CI) : volume, utilisateur non root, `compose run`, `--wait`, refus avec une mauvaise clé, restauration avec les anciennes clés après une rotation.
-- **Pas essayé** : par un tiers sur sa machine, ni suivi dans un navigateur (tickets #429, #461).
+- **Pas essayé** : par un tiers sur sa machine, ni suivi dans un navigateur (rejeu suivi par #461 ; #429 fermé le 2026-12-01).
 
 ### Autre méthode : copie du volume entier (secours)
 Arrête d'abord le backend (`docker compose stop backend`), puis :
