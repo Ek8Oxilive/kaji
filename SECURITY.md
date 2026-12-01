@@ -11,16 +11,25 @@ Indique si possible : la version (étiquette ou commit), la configuration utile 
 
 ## Ce que tu peux attendre
 
-Le dépôt est tenu par une seule personne, sans équipe de sécurité dédiée. **Objectifs, non garantis** : accusé de réception sous 7 jours, première évaluation (gravité, versions touchées) sous 14 jours, correctif ou contournement documenté ensuite selon la gravité. Une politique de délais ferme est prévue pour le jalon J4 (`docs/cadrage-prod-entreprise.md`) : **une proposition, à confirmer par le propriétaire, est dans `docs/support.md`** (ce ne sont pas encore des engagements). Une fois le correctif publié, la faille est mentionnée dans `CHANGELOG.md` (rubrique « Sécurité »), avec le nom du signalant s'il le souhaite.
+Le dépôt est tenu par une seule personne, sans astreinte ni équipe de sécurité dédiée : **aucun accord de niveau de service** (SLA). Accusé de réception sous 7 jours, première évaluation (gravité, versions touchées) sous 14 jours. À partir de cette évaluation, un **correctif ou un contournement documenté** est fourni selon la gravité :
+
+| Gravité | Délai |
+|---|---|
+| Critique | 7 jours |
+| Élevée | 14 jours |
+| Moyenne | 30 jours |
+| Faible | à la prochaine version |
+
+Politique complète, confirmée par le propriétaire le 2026-12-01 : `docs/support.md`. Une fois le correctif publié, la faille est mentionnée dans `CHANGELOG.md` (rubrique « Sécurité »), avec le nom du signalant s'il le souhaite.
 
 ## Versions suivies
 
 | Version | Corrections de sécurité |
 |---|---|
-| `main` et la dernière étiquette publiée (aujourd'hui `v1.0.0-rc1`) | oui |
-| Toute version plus ancienne | non : mets à jour |
+| `main` et la dernière étiquette publiée (`v1.0.0-rc2`) | oui |
+| Toute version plus ancienne, dès la sortie de la suivante | non : mets à jour |
 
-Il n'existe pas encore de version « stable » : `v1.0.0-rc1` est une version candidate **pour un lab interne non exposé**. Ne l'expose pas sur Internet (`docs/installation-lab.md`).
+Il n'existe pas encore de version « stable » : `v1.0.0-rc2` est une version candidate **pour un lab interne non exposé**, suivie jusqu'à la version suivante. Ne l'expose pas sur Internet (`docs/installation-lab.md`).
 
 ## Ce qui est dans le périmètre
 
@@ -30,7 +39,7 @@ Il n'existe pas encore de version « stable » : `v1.0.0-rc1` est une version ca
 ## Ce qui est hors périmètre
 
 - Les failles de Proxmox VE, de Docker, de Caddy, de nginx ou d'une dépendance elle-même : à signaler à leurs projets (signale-nous seulement si Kaji les rend exploitables).
-- Les limites déjà connues et documentées dans `docs/securite.md` (par exemple : pas de double authentification pour se connecter à Kaji, limiteur de connexions en mémoire, jeton Proxmox partagé, risque de l'option `KAJI_ADMIN_USE_KAJI_TOKEN`). Un contournement concret qui les aggrave reste bienvenu.
+- Les limites déjà connues et documentées dans `docs/securite.md` (par exemple : double authentification de Kaji facultative, jeton Proxmox partagé pour qui n'a pas enregistré le sien, risque de l'option `KAJI_ADMIN_USE_KAJI_TOKEN`). Un contournement concret qui les aggrave reste bienvenu.
 - Une installation volontairement exposée sur Internet, sans HTTPS, ou avec `KAJI_COOKIE_SECURE=false` hors réseau de confiance.
 - Les attaques qui exigent déjà d'être administrateur de Kaji ou administrateur de Proxmox.
 - Les tests intrusifs contre une installation qui n'est pas la tienne : teste sur ta propre instance.

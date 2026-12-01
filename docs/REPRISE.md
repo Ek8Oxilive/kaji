@@ -4,20 +4,22 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 ## État (2026-12-01)
 - Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. Derniers lots : #561 à #565 (30/11), parité partielle (#557) close.
-- Version `v1.0.0-rc1` ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
+- Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
 - Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier déploiement noté : #561 ; #562 et #563 **non notés comme déployés**.
 
 ## Reste, et qui peut le faire
+**Aucune fonctionnalité planifiée** : un agent qui a une idée intéressante la propose à Enzo et ne la développe qu'avec son accord.
+
 **Agent seul** : appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
-- J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), export d'audit et vrai collecteur (#445), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
+- J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
 - Essai Active Directory réel (VM 107, avec Enzo).
-- #460 délais de support ; #463 « stable » ; étiquette `v*` (images GHCR puis paquets publics, signature #458, SBOM joint #459) ; activer le signalement privé GitHub (désactivé).
+- #463 « stable » ; paquets GHCR à passer en public ; activer le signalement privé GitHub (désactivé).
 - Facultatif : entrée désactivée dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
 
-**Un tiers** : #428 et #462 installation, #461 runbook, #449 relecture, #450 intrusion, puis #451.
+**Un tiers** : #428 et #462 installation, #461 runbook, #458 vérification d'une signature, #449 relecture, #450 intrusion, puis #451.
 
 **Matériel absent** : #452 (3 nœuds, HA), #453 ZFS, #454 Ceph, #455 PBS ; M10 en écriture (banc d'essai imbriqué, pas assez de RAM) ; vrai téléphone, Safari.
 

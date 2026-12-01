@@ -175,7 +175,7 @@ Précisions :
 Sur la machine de Kaji :
 ```bash
 git clone https://github.com/Ek8Oxilive/kaji.git && cd kaji
-# Pour une version figée, choisis une étiquette plutôt que main : git tag -l, puis git checkout v1.0.0-rc1
+# Pour une version figée, choisis une étiquette plutôt que main : git tag -l, puis git checkout v1.0.0-rc2
 # (les images de base Docker sont épinglées par empreinte : docs/images-et-versions.md)
 cp .env.example .env
 chmod 600 .env
@@ -241,7 +241,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(24))"   # → KAJI_SETUP
 | `KAJI_AUDIT_FILE_MAX_MB` | `10` (défaut) | Taille à partir de laquelle le fichier d'audit tourne (1 à 1024). |
 | `KAJI_AUDIT_FILE_BACKUPS` | `10` (défaut) | Nombre d'anciens fichiers d'audit gardés (`0` = pas de rotation : le fichier grossit sans limite). |
 | `KAJI_AUDIT_SYSLOG` | vide (défaut) | Envoi de l'audit à un serveur syslog : `udp://hôte:port` ou `tcp://hôte:port` (en clair : réseau de confiance seulement). Une valeur mal formée empêche Kaji de démarrer. |
-| `KAJI_VERSION` | `latest` (défaut) | Version des **images publiées** (`install.sh --image`, § 3.2 bis) : `latest` ou une étiquette précise comme `v1.0.0-rc1` (recommandé). Sans effet si tu construis Kaji sur place. |
+| `KAJI_VERSION` | `latest` (défaut) | Version des **images publiées** (`install.sh --image`, § 3.2 bis) : `latest` ou une étiquette précise comme `v1.0.0-rc2` (recommandé). Sans effet si tu construis Kaji sur place. |
 | `KAJI_BIND` | `127.0.0.1` (défaut) | Interface d'écoute de nginx. `0.0.0.0` ouvre tout le réseau : seulement derrière le HTTPS de l'étape 5. |
 | `KAJI_PORT` | `8080` (défaut) | Port de nginx. |
 
@@ -353,7 +353,7 @@ Les versions étiquetées publient leurs images sur `ghcr.io` (`ghcr.io/ek8oxili
 docker compose -f docker-compose.yml -f docker-compose.image.yml pull
 docker compose -f docker-compose.yml -f docker-compose.image.yml up -d
 ```
-Choisis la version avec `KAJI_VERSION=v1.0.0-rc1` dans `.env` (sinon `latest`). Avec le script d'installation express : `sh install.sh --image`. Si `pull` répond « not found » ou « denied », **aucune image n'est encore publiée pour cette version** : reviens à `--build`. Les images ne sont **pas signées** ; seules les sources le sont (`docs/signature.md`). Ajoute `-f docker-compose.tls.yml` à chaque commande si tu as activé le HTTPS.
+Choisis la version avec `KAJI_VERSION=v1.0.0-rc2` dans `.env` (sinon `latest`). Avec le script d'installation express : `sh install.sh --image`. Si `pull` répond « not found » ou « denied », **aucune image n'est encore publiée pour cette version** : reviens à `--build`. Les images ne sont **pas signées** ; seules les sources le sont (`docs/signature.md`). Ajoute `-f docker-compose.tls.yml` à chaque commande si tu as activé le HTTPS.
 
 ### 3.3 Créer le compte administrateur
 Ouvre **http://127.0.0.1:8080** depuis la machine de Kaji (en HTTP, seul `localhost` est accepté tant que le HTTPS n'est pas en place ; depuis un autre poste, fais d'abord l'étape 5 ou un tunnel `ssh -L 8080:127.0.0.1:8080 <machine>`). L'écran de **première configuration** demande un nom, un mot de passe (**12 caractères au moins**) et le jeton `KAJI_SETUP_TOKEN`. Trop d'essais ratés (5 par 5 minutes) bloquent la page un moment.

@@ -37,7 +37,7 @@ Les personnes d'un annuaire d'entreprise se connectent à Kaji avec **le mot de 
 - Le TOTP de Kaji est encore demandé si le compte l'a activé.
 
 ## Limites connues
-- **Jamais essayée avec un vrai annuaire** : seuls un annuaire simulé (`ldap3` en mode MOCK) et un faux `Connection` pour STARTTLS ont servi (`tests/test_ldap_login.py`).
+- Essayée avec un **vrai OpenLDAP jetable** (2026-11-30, `tools/essai_docker.sh annuaire`, joué par la CI) ; **jamais avec un Active Directory**. Le reste repose sur un annuaire simulé (`tests/test_ldap_login.py`).
 - Le lien se fait par DN (insensible à la casse) : renommer ou déplacer l'entrée dans l'annuaire coupe le lien ; il se refait par le nom si le compte de Kaji n'est relié à personne d'autre.
 - Les groupes **imbriqués** ne sont pas résolus (`memberOf` ne liste que les groupes directs) : mets le groupe d'administrateurs en appartenance directe, ou donne l'attribut d'un autre champ.
 - Une session déjà ouverte survit à la désactivation du compte dans l'annuaire, ou au retrait d'un groupe, jusqu'à son expiration (`KAJI_SESSION_HOURS`).
