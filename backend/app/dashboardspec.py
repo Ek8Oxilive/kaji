@@ -11,6 +11,8 @@ MAX_WIDGETS_PER_DASHBOARD = 30
 
 WidgetType = Literal[
     "cluster_summary",
+    "kpi_stat",
+    "section_header",
     "nodes_grid",
     "guests_list",
     "node_chart",
@@ -23,6 +25,8 @@ WidgetType = Literal[
 ]
 
 ColSpan = Literal[3, 4, 6, 8, 12]
+WidgetAccent = Literal["default", "accent", "ok", "warn", "danger"]
+WidgetFrame = Literal["auto", "card", "none"]
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{0,64}$")
@@ -44,9 +48,40 @@ class ClusterSummaryConfig(BaseModel):
     show_stopped: StrictBool = True
 
 
+class KpiStatConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    metric: Literal[
+        "nodes_online",
+        "guests_running",
+        "guests_total",
+        "cpu_pct",
+        "ram_pct",
+        "ram_used",
+        "vms_count",
+        "lxc_count",
+    ] = "guests_running"
+    subtitle: str = Field(default="", max_length=80)
+
+    @field_validator("subtitle")
+    @classmethod
+    def _v_subtitle(cls, v: str) -> str:
+        return _clean_text(v, 80)
+
+
+class SectionHeaderConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    description: str = Field(default="", max_length=200)
+
+    @field_validator("description")
+    @classmethod
+    def _v_description(cls, v: str) -> str:
+        return _clean_text(v, 200)
+
+
 class NodesGridConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
     nodes: list[str] = Field(default_factory=list, max_length=32)
+    columns: Literal[1, 2, 3, 4] = 3
 
     @field_validator("nodes")
     @classmethod
@@ -69,6 +104,8 @@ class GuestsListConfig(BaseModel):
     search: str = Field(default="", max_length=64)
     show_filters: StrictBool = True
     max_items: int = Field(default=0, ge=0, le=200)
+    sort_by: Literal["vmid", "name", "cpu", "mem"] = "vmid"
+    view_mode: Literal["cards", "compact"] = "cards"
 
     @field_validator("node", "pool", "tag")
     @classmethod
@@ -170,11 +207,13 @@ class QuickActionItem(BaseModel):
 class QuickActionsConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
     items: list[QuickActionItem] = Field(default_factory=list, max_length=12)
+    layout: Literal["wrap", "grid"] = "wrap"
 
 
 class NotesWidgetConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
     content: str = Field(default="", max_length=4000)
+    tone: Literal["neutral", "info", "warn", "danger"] = "neutral"
 
     @field_validator("content")
     @classmethod
@@ -184,6 +223,8 @@ class NotesWidgetConfig(BaseModel):
 
 _CONFIG_MODELS: dict[str, type[BaseModel]] = {
     "cluster_summary": ClusterSummaryConfig,
+    "kpi_stat": KpiStatConfig,
+    "section_header": SectionHeaderConfig,
     "nodes_grid": NodesGridConfig,
     "guests_list": GuestsListConfig,
     "node_chart": NodeChartConfig,
@@ -202,6 +243,10 @@ class WidgetIn(BaseModel):
     type: WidgetType
     title: str = Field(min_length=1, max_length=80)
     col_span: ColSpan = 6
+    accent: WidgetAccent = "default"
+    frame: WidgetFrame = "auto"
+    compact: StrictBool = False
+    hide_header: StrictBool = False
     config: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("id")
@@ -250,6 +295,10 @@ def validate_widgets(widgets: list[WidgetIn]) -> list[dict[str, Any]]:
             "type": w.type,
             "title": w.title,
             "col_span": w.col_span,
+            "accent": w.accent,
+            "frame": w.frame,
+            "compact": w.compact,
+            "hide_header": w.hide_header,
             "config": cfg.model_dump(),
         })
     return out

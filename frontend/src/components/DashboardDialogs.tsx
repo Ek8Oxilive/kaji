@@ -1,7 +1,7 @@
 /** Fenêtres de création, ajout et configuration des tableaux de bord personnalisés. */
 import { useState } from "react";
 import type { Guest, NodeInfo } from "../lib/api";
-import { COL_SPANS, DASHBOARD_PRESETS, WIDGET_CATALOG, createWidget, type DashboardPreset } from "../lib/dashboardCatalog";
+import { COL_SPANS, DASHBOARD_PRESETS, WIDGET_ACCENTS, WIDGET_CATALOG, WIDGET_FRAMES, createWidget, type DashboardPreset } from "../lib/dashboardCatalog";
 import { tr } from "../lib/i18n";
 import type {
   AlertsPanelConfig,
@@ -11,13 +11,17 @@ import type {
   DashboardWidget,
   GuestChartConfig,
   GuestsListConfig,
+  KpiStatConfig,
   NodeChartConfig,
   NodesGridConfig,
   NotesWidgetConfig,
   QuickActionItem,
   QuickActionsConfig,
   RecentTasksConfig,
+  SectionHeaderConfig,
   StorageUsageConfig,
+  WidgetAccent,
+  WidgetFrame,
   WidgetType,
 } from "../lib/types/dashboards";
 import { Modal } from "./Modal";
@@ -39,10 +43,42 @@ export function CreateDashboardDialog({
   const [name, setName] = useState("");
   const [isDefault, setIsDefault] = useState(false);
   const [source, setSource] = useState<string>("production");
+  const [importText, setImportText] = useState("");
+  const [importErr, setImportErr] = useState<string | null>(null);
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      setImportText(txt);
+      setImportErr(null);
+      const parsed = JSON.parse(txt) as { name?: string };
+      if (!name.trim() && typeof parsed.name === "string" && parsed.name.trim()) {
+        setName(parsed.name.trim().slice(0, 80));
+      }
+    } catch {
+      setImportErr(tr("Fichier JSON invalide."));
+    }
+  };
 
   const handleSubmit = () => {
     const clean = name.trim();
     if (!clean) return;
+    if (source === "import") {
+      try {
+        const parsed = JSON.parse(importText) as { widgets?: DashboardWidget[] } | DashboardWidget[];
+        const widgets = Array.isArray(parsed) ? parsed : parsed.widgets;
+        if (!Array.isArray(widgets)) {
+          setImportErr(tr("Le JSON doit contenir une liste « widgets »."));
+          return;
+        }
+        setImportErr(null);
+        onCreate(clean, isDefault, widgets);
+      } catch {
+        setImportErr(tr("JSON invalide."));
+      }
+      return;
+    }
     if (source.startsWith("copy:")) {
       const id = Number(source.slice(5));
       const found = existing.find((d) => d.id === id);
@@ -55,7 +91,7 @@ export function CreateDashboardDialog({
 
   return (
     <Modal title={tr("Nouveau tableau de bord")} onClose={onClose} onSubmit={handleSubmit}
-      submitLabel={tr("Créer")} busy={busy} error={error} canSubmit={name.trim().length > 0}>
+      submitLabel={tr("Créer")} busy={busy} error={importErr ?? error} canSubmit={name.trim().length > 0}>
       <label className="block space-y-1 text-sm">
         <span className="text-muted">{tr("Nom")}</span>
         <input className="field" placeholder={tr("Ex. Production, Stockage…")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
@@ -81,6 +117,21 @@ export function CreateDashboardDialog({
               </div>
             </label>
           ))}
+          <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${source === "import" ? "border-accent bg-accent/10" : "border-line hover:bg-surface2"}`}>
+            <input type="radio" name="preset" checked={source === "import"} onChange={() => setSource("import")} className="mt-0.5" />
+            <div className="w-full space-y-2">
+              <p className="font-medium">{tr("Importer depuis un JSON")}</p>
+              <p className="text-xs text-muted">{tr("Restaurer ou partager un tableau de bord exporté.")}</p>
+              {source === "import" && (
+                <div className="space-y-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                  <input type="file" accept=".json,application/json" className="block text-xs text-muted"
+                    onChange={(e) => void handleFile(e.target.files?.[0])} />
+                  <textarea className="field min-h-24 font-mono text-xs" placeholder='{"name": "...", "widgets": [...]}'
+                    value={importText} onChange={(e) => setImportText(e.target.value)} />
+                </div>
+              )}
+            </div>
+          </label>
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm">
@@ -130,6 +181,10 @@ export function WidgetConfigDialog({
 }) {
   const [title, setTitle] = useState(widget.title);
   const [colSpan, setColSpan] = useState<ColSpan>(widget.col_span);
+  const [accent, setAccent] = useState<WidgetAccent>(widget.accent ?? "default");
+  const [frame, setFrame] = useState<WidgetFrame>(widget.frame ?? "auto");
+  const [compact, setCompact] = useState(Boolean(widget.compact));
+  const [hideHeader, setHideHeader] = useState(Boolean(widget.hide_header));
   const [cfg, setCfg] = useState<Record<string, unknown>>(structuredClone(widget.config) as Record<string, unknown>);
 
   const pools = [...new Set(guests.map((g) => g.pool).filter((p): p is string => !!p))].sort();
@@ -139,7 +194,16 @@ export function WidgetConfigDialog({
   const save = () => {
     const clean = title.trim();
     if (!clean) return;
-    onSave({ ...widget, title: clean, col_span: colSpan, config: cfg as DashboardWidget["config"] });
+    onSave({
+      ...widget,
+      title: clean,
+      col_span: colSpan,
+      accent,
+      frame,
+      compact,
+      hide_header: hideHeader,
+      config: cfg as DashboardWidget["config"],
+    });
     onClose();
   };
 
@@ -147,7 +211,7 @@ export function WidgetConfigDialog({
 
   return (
     <Modal title={tr("Configurer le widget")} onClose={onClose} onSubmit={save} submitLabel={tr("Enregistrer")} canSubmit={title.trim().length > 0} wide>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <label className="block space-y-1 text-sm sm:col-span-2">
           <span className="text-muted">{tr("Titre du widget")}</span>
           <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
@@ -158,7 +222,64 @@ export function WidgetConfigDialog({
             {COL_SPANS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </label>
+        <label className="block space-y-1 text-sm">
+          <span className="text-muted">{tr("Couleur")}</span>
+          <select className="field" value={accent} onChange={(e) => setAccent(e.target.value as WidgetAccent)}>
+            {WIDGET_ACCENTS.map((a) => <option key={a.value} value={a.value}>{tr(a.label)}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm sm:col-span-2">
+          <span className="text-muted">{tr("Cadre du widget")}</span>
+          <select className="field" value={frame} onChange={(e) => setFrame(e.target.value as WidgetFrame)}>
+            {WIDGET_FRAMES.map((f) => <option key={f.value} value={f.value}>{tr(f.label)}</option>)}
+          </select>
+        </label>
       </div>
+      <div className="flex flex-wrap gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} />
+          <span>{tr("Mode compact")}</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={hideHeader} onChange={(e) => setHideHeader(e.target.checked)} />
+          <span>{tr("Masquer l'en-tête hors édition")}</span>
+        </label>
+      </div>
+
+      {widget.type === "kpi_stat" && (() => {
+        const c = cfg as KpiStatConfig;
+        return (
+          <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <label className="space-y-1">
+              <span className="text-muted">{tr("Indicateur")}</span>
+              <select className="field" value={c.metric} onChange={(e) => setField("metric", e.target.value)}>
+                <option value="guests_running">{tr("Machines actives")}</option>
+                <option value="guests_total">{tr("Total machines")}</option>
+                <option value="nodes_online">{tr("Nœuds en ligne")}</option>
+                <option value="cpu_pct">{tr("CPU du cluster (%)")}</option>
+                <option value="ram_pct">{tr("RAM du cluster (%)")}</option>
+                <option value="ram_used">{tr("RAM utilisée")}</option>
+                <option value="vms_count">{tr("Nombre de VM")}</option>
+                <option value="lxc_count">{tr("Nombre de LXC")}</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-muted">{tr("Sous-titre personnalisé (optionnel)")}</span>
+              <input className="field" value={c.subtitle ?? ""} maxLength={80} onChange={(e) => setField("subtitle", e.target.value)} />
+            </label>
+          </div>
+        );
+      })()}
+
+      {widget.type === "section_header" && (() => {
+        const c = cfg as SectionHeaderConfig;
+        return (
+          <label className="block space-y-1 text-sm">
+            <span className="text-muted">{tr("Description (optionnelle)")}</span>
+            <input className="field" value={c.description ?? ""} maxLength={200} onChange={(e) => setField("description", e.target.value)} />
+          </label>
+        );
+      })()}
 
       {widget.type === "cluster_summary" && (() => {
         const c = cfg as ClusterSummaryConfig;
@@ -191,15 +312,23 @@ export function WidgetConfigDialog({
           setField("nodes", cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]);
         };
         return (
-          <div className="space-y-2 text-sm">
-            <span className="text-muted">{tr("Nœuds à afficher (aucun coché = tous)")}</span>
-            <div className="flex flex-wrap gap-3">
-              {nodes.map((n) => (
-                <label key={n.node} className="flex items-center gap-2">
-                  <input type="checkbox" checked={(c.nodes ?? []).includes(n.node)} onChange={() => toggle(n.node)} />
-                  <span>{n.node}</span>
-                </label>
-              ))}
+          <div className="space-y-3 text-sm">
+            <label className="block space-y-1 sm:w-48">
+              <span className="text-muted">{tr("Colonnes")}</span>
+              <select className="field" value={c.columns ?? 3} onChange={(e) => setField("columns", Number(e.target.value))}>
+                <option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option>
+              </select>
+            </label>
+            <div className="space-y-2">
+              <span className="text-muted">{tr("Nœuds à afficher (aucun coché = tous)")}</span>
+              <div className="flex flex-wrap gap-3">
+                {nodes.map((n) => (
+                  <label key={n.node} className="flex items-center gap-2">
+                    <input type="checkbox" checked={(c.nodes ?? []).includes(n.node)} onChange={() => toggle(n.node)} />
+                    <span>{n.node}</span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
         );
@@ -246,6 +375,22 @@ export function WidgetConfigDialog({
             <label className="space-y-1">
               <span className="text-muted">{tr("Nombre max (0 = illimité)")}</span>
               <input type="number" min={0} max={200} className="field" value={c.max_items} onChange={(e) => setField("max_items", Math.max(0, Math.min(200, Number(e.target.value) || 0)))} />
+            </label>
+            <label className="space-y-1">
+              <span className="text-muted">{tr("Trier par")}</span>
+              <select className="field" value={c.sort_by ?? "vmid"} onChange={(e) => setField("sort_by", e.target.value)}>
+                <option value="vmid">{tr("VMID")}</option>
+                <option value="name">{tr("Nom")}</option>
+                <option value="cpu">{tr("CPU décroissant")}</option>
+                <option value="mem">{tr("RAM décroissante")}</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-muted">{tr("Affichage")}</span>
+              <select className="field" value={c.view_mode ?? "cards"} onChange={(e) => setField("view_mode", e.target.value)}>
+                <option value="cards">{tr("Cartes")}</option>
+                <option value="compact">{tr("Liste compacte")}</option>
+              </select>
             </label>
             <label className="flex items-center gap-2 sm:col-span-2">
               <input type="checkbox" checked={c.show_filters} onChange={(e) => setField("show_filters", e.target.checked)} />
@@ -384,6 +529,13 @@ export function WidgetConfigDialog({
         const removeItem = (idx: number) => setField("items", items.filter((_, i) => i !== idx));
         return (
           <div className="space-y-3 text-sm">
+            <label className="block space-y-1 sm:w-48">
+              <span className="text-muted">{tr("Disposition")}</span>
+              <select className="field" value={c.layout ?? "wrap"} onChange={(e) => setField("layout", e.target.value)}>
+                <option value="wrap">{tr("En ligne (pilules)")}</option>
+                <option value="grid">{tr("Grille 2 colonnes")}</option>
+              </select>
+            </label>
             <div className="flex items-center justify-between">
               <span className="text-muted">{tr("Boutons de raccourci")}</span>
               <Button type="button" variant="ghost" onClick={addItem} disabled={items.length >= 12} className="!px-2.5 !py-1 text-xs">{tr("+ Ajouter")}</Button>
@@ -433,10 +585,21 @@ export function WidgetConfigDialog({
       {widget.type === "notes_widget" && (() => {
         const c = cfg as NotesWidgetConfig;
         return (
-          <label className="block space-y-1 text-sm">
-            <span className="text-muted">{tr("Contenu")}</span>
-            <textarea className="field min-h-36" value={c.content} maxLength={4000} onChange={(e) => setField("content", e.target.value)} />
-          </label>
+          <div className="space-y-3 text-sm">
+            <label className="block space-y-1 sm:w-48">
+              <span className="text-muted">{tr("Style")}</span>
+              <select className="field" value={c.tone ?? "neutral"} onChange={(e) => setField("tone", e.target.value)}>
+                <option value="neutral">{tr("Standard")}</option>
+                <option value="info">{tr("Information")}</option>
+                <option value="warn">{tr("Avertissement")}</option>
+                <option value="danger">{tr("Critique")}</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-muted">{tr("Contenu")}</span>
+              <textarea className="field min-h-36" value={c.content} maxLength={4000} onChange={(e) => setField("content", e.target.value)} />
+            </label>
+          </div>
         );
       })()}
     </Modal>

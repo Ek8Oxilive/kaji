@@ -11,11 +11,13 @@ import type {
   DashboardWidget,
   GuestChartConfig,
   GuestsListConfig,
+  KpiStatConfig,
   NodeChartConfig,
   NodesGridConfig,
   NotesWidgetConfig,
   QuickActionsConfig,
   RecentTasksConfig,
+  SectionHeaderConfig,
   StorageUsageConfig,
 } from "../lib/types/dashboards";
 import type { GuestPoint, Metrics, NodePoint } from "../lib/types/mesures";
@@ -47,9 +49,9 @@ const plain = (v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(2));
 
 function KpiTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface2/50 p-3">
+    <div className="panel rise p-4">
       <p className="text-xs text-muted">{label}</p>
-      <p className="text-xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
     </div>
   );
@@ -103,8 +105,78 @@ function ClusterSummaryWidget({ cfg, ctx }: { cfg: ClusterSummaryConfig; ctx: Wi
   }
   if (!tiles.length) return <p className="text-sm text-muted">{tr("Aucun indicateur sélectionné.")}</p>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => <KpiTile key={t.k} label={t.label} value={t.value} sub={t.sub} />)}
+    </div>
+  );
+}
+
+const NODES_COLS: Record<1 | 2 | 3 | 4, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 md:grid-cols-2",
+  3: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
+};
+
+function KpiStatWidget({ cfg, ctx }: { cfg: KpiStatConfig; ctx: WidgetContext }) {
+  const real = ctx.guests.filter((x) => !x.template);
+  const running = real.filter((x) => ctx.effectiveStatus(x) === "running").length;
+  const online = ctx.nodes.filter((x) => x.status === "online").length;
+  const ramUsed = ctx.nodes.reduce((s, x) => s + (x.mem ?? 0), 0);
+  const ramMax = ctx.nodes.reduce((s, x) => s + (x.maxmem ?? 0), 0);
+  const cpuTot = ctx.nodes.reduce((s, x) => s + (x.maxcpu ?? 0), 0);
+  const cpuWeighted = ctx.nodes.reduce((s, x) => s + (x.cpu ?? 0) * (x.maxcpu ?? 0), 0);
+  const cpuPct = cpuTot > 0 ? Math.round((cpuWeighted / cpuTot) * 100) : null;
+
+  let value = "–";
+  let defaultSub = "";
+  switch (cfg.metric) {
+    case "nodes_online":
+      value = `${online} / ${ctx.nodes.length}`;
+      defaultSub = tr("Nœuds en ligne");
+      break;
+    case "guests_running":
+      value = `${running} / ${real.length}`;
+      defaultSub = tr("Machines actives");
+      break;
+    case "guests_total":
+      value = String(real.length);
+      defaultSub = `${real.filter((x) => x.type === "qemu").length} VM · ${real.filter((x) => x.type === "lxc").length} LXC`;
+      break;
+    case "cpu_pct":
+      value = cpuPct === null ? "–" : `${cpuPct} %`;
+      defaultSub = cpuTot ? tr("{n} cœurs", { n: cpuTot }) : "";
+      break;
+    case "ram_pct":
+      value = ramMax ? `${Math.round((ramUsed / ramMax) * 100)} %` : "–";
+      defaultSub = ramMax ? `${bytes(ramUsed)} / ${bytes(ramMax)}` : "";
+      break;
+    case "ram_used":
+      value = bytes(ramUsed);
+      defaultSub = ramMax ? tr("sur {max}", { max: bytes(ramMax) }) : "";
+      break;
+    case "vms_count":
+      value = String(real.filter((x) => x.type === "qemu").length);
+      defaultSub = tr("Machines virtuelles");
+      break;
+    case "lxc_count":
+      value = String(real.filter((x) => x.type === "lxc").length);
+      defaultSub = tr("Conteneurs LXC");
+      break;
+  }
+  return (
+    <div className="flex flex-col justify-center gap-1 py-1">
+      <p className="text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
+      {(cfg.subtitle || defaultSub) && <p className="text-xs text-muted">{cfg.subtitle || defaultSub}</p>}
+    </div>
+  );
+}
+
+function SectionHeaderWidget({ cfg, title }: { cfg: SectionHeaderConfig; title: string }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="text-base font-semibold tracking-tight">{title}</p>
+      {cfg.description && <p className="text-xs text-muted">{cfg.description}</p>}
     </div>
   );
 }
@@ -112,8 +184,9 @@ function ClusterSummaryWidget({ cfg, ctx }: { cfg: ClusterSummaryConfig; ctx: Wi
 function NodesGridWidget({ cfg, ctx }: { cfg: NodesGridConfig; ctx: WidgetContext }) {
   const list = cfg.nodes.length ? ctx.nodes.filter((n) => cfg.nodes.includes(n.node)) : ctx.nodes;
   if (!list.length) return <p className="text-sm text-muted">{tr("Aucun nœud à afficher.")}</p>;
+  const cols = NODES_COLS[cfg.columns ?? 3] ?? NODES_COLS[3];
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className={`grid gap-4 ${cols}`}>
       {list.map((x, i) => (
         <NodeCard key={x.node} node={x} index={i} onOpen={() => ctx.onOpenNode(x.node)}
           ip={ctx.clusterStatus?.nodes.find((s) => s.name === x.node)?.ip} />
@@ -126,6 +199,8 @@ function GuestsListWidget({ cfg, ctx }: { cfg: GuestsListConfig; ctx: WidgetCont
   const [q, setQ] = useState(cfg.search);
   const [st, setSt] = useState(cfg.state);
   const [kind, setKind] = useState(cfg.kind);
+  const sortBy = cfg.sort_by ?? "vmid";
+  const viewMode = cfg.view_mode ?? "cards";
   const filtered = useMemo(() => {
     const items = ctx.guests.filter((g) =>
       (st === "all" || ctx.effectiveStatus(g) === st)
@@ -134,8 +209,14 @@ function GuestsListWidget({ cfg, ctx }: { cfg: GuestsListConfig; ctx: WidgetCont
       && (!cfg.pool || g.pool === cfg.pool)
       && (!cfg.tag || (g.tags ?? []).includes(cfg.tag))
       && (!q || `${g.name ?? ""} ${g.vmid}`.toLowerCase().includes(q.toLowerCase())));
+    items.sort((a, b) => {
+      if (sortBy === "name") return (a.name ?? String(a.vmid)).localeCompare(b.name ?? String(b.vmid));
+      if (sortBy === "cpu") return (b.cpu ?? 0) - (a.cpu ?? 0);
+      if (sortBy === "mem") return (b.mem ?? 0) - (a.mem ?? 0);
+      return a.vmid - b.vmid;
+    });
     return cfg.max_items > 0 ? items.slice(0, cfg.max_items) : items;
-  }, [ctx, st, kind, cfg.node, cfg.pool, cfg.tag, cfg.max_items, q]);
+  }, [ctx, st, kind, cfg.node, cfg.pool, cfg.tag, cfg.max_items, q, sortBy]);
 
   const sel = "field !w-auto !py-1 text-xs";
   return (
@@ -152,7 +233,34 @@ function GuestsListWidget({ cfg, ctx }: { cfg: GuestsListConfig; ctx: WidgetCont
           </select>
         </div>
       )}
-      {!filtered.length ? <p className="text-sm text-muted">{tr("Aucune machine ne correspond aux filtres.")}</p> : (
+      {!filtered.length ? <p className="text-sm text-muted">{tr("Aucune machine ne correspond aux filtres.")}</p> : viewMode === "compact" ? (
+        <div className="divide-y divide-line text-xs">
+          {filtered.map((x) => {
+            const s = ctx.effectiveStatus(x);
+            const cpuPct = x.cpu != null ? `${Math.round(x.cpu * 100)} %` : "–";
+            const memTxt = x.mem != null && x.maxmem ? `${bytes(x.mem)} / ${bytes(x.maxmem)}` : "–";
+            return (
+              <div key={guestKey(x)} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <button type="button" onClick={() => ctx.onOpenGuest(x)} className="flex min-w-0 items-center gap-2 text-left hover:text-accent">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${s === "running" ? "bg-ok" : s === "paused" ? "bg-warn" : "bg-muted"}`} />
+                  <span className="font-medium truncate">#{x.vmid} {x.name ?? ""}</span>
+                  <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10px] uppercase text-muted">{x.type}</span>
+                  <span className="text-muted">{x.node}</span>
+                </button>
+                <div className="flex items-center gap-3 tabular-nums text-muted">
+                  <span>CPU {cpuPct}</span>
+                  <span>RAM {memTxt}</span>
+                  {s === "running" ? (
+                    <button type="button" onClick={() => ctx.onGuestAction(x, "shutdown")} className="rounded px-1.5 py-0.5 text-xs text-warn hover:bg-warn/10">{tr("Arrêter")}</button>
+                  ) : (
+                    <button type="button" onClick={() => ctx.onGuestAction(x, "start")} className="rounded px-1.5 py-0.5 text-xs text-ok hover:bg-ok/10">{tr("Démarrer")}</button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((x, i) => (
             <GuestCard key={guestKey(x)} connId={ctx.connId} guest={x} index={i}
@@ -344,7 +452,7 @@ function QuickActionsWidget({ cfg, ctx }: { cfg: QuickActionsConfig; ctx: Widget
     if (it.kind === "page" && it.target) return ctx.onNavigatePage(it.target);
   };
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={cfg.layout === "grid" ? "grid gap-2 sm:grid-cols-2" : "flex flex-wrap gap-2"}>
       {cfg.items.map((it, idx) => (
         <Button key={`${it.kind}-${it.target}-${idx}`} variant="ghost" onClick={() => runItem(it)} className="!px-3 !py-1.5 text-sm">
           {it.label}
@@ -354,15 +462,26 @@ function QuickActionsWidget({ cfg, ctx }: { cfg: QuickActionsConfig; ctx: Widget
   );
 }
 
+const NOTE_TONE: Record<NonNullable<NotesWidgetConfig["tone"]>, string> = {
+  neutral: "text-fg",
+  info: "rounded-xl border border-accent/30 bg-accent/10 p-3 text-fg",
+  warn: "rounded-xl border border-warn/30 bg-warn/10 p-3 text-fg",
+  danger: "rounded-xl border border-danger/30 bg-danger/10 p-3 text-fg",
+};
+
 function NotesWidget({ cfg }: { cfg: NotesWidgetConfig }) {
   if (!cfg.content.trim()) return <p className="text-sm text-muted">{tr("Aucune note. Utilise le bouton de configuration pour écrire.")}</p>;
-  return <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">{cfg.content}</div>;
+  return <div className={`whitespace-pre-wrap text-sm leading-relaxed ${NOTE_TONE[cfg.tone ?? "neutral"]}`}>{cfg.content}</div>;
 }
 
 export function RenderWidget({ widget, ctx }: { widget: DashboardWidget; ctx: WidgetContext }) {
   switch (widget.type) {
     case "cluster_summary":
       return <ClusterSummaryWidget cfg={widget.config as ClusterSummaryConfig} ctx={ctx} />;
+    case "kpi_stat":
+      return <KpiStatWidget cfg={widget.config as KpiStatConfig} ctx={ctx} />;
+    case "section_header":
+      return <SectionHeaderWidget cfg={widget.config as SectionHeaderConfig} title={widget.title} />;
     case "nodes_grid":
       return <NodesGridWidget cfg={widget.config as NodesGridConfig} ctx={ctx} />;
     case "guests_list":
