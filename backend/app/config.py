@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     kaji_oidc_groups_claim: str = "groups"          # champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur)
     kaji_oidc_admin_group: str = ""                 # groupe dont les membres sont administrateurs de Kaji (vide : aucune correspondance, rôles inchangés) ; correspondance exacte
     kaji_oidc_operator_group: str = ""              # groupe dont les membres sont opérateurs
-    kaji_oidc_allow_admin: bool = True           # un compte administrateur peut se connecter par le SSO (il doit déjà exister : jamais créé automatiquement) ; `false` les réserve au mot de passe local
+    kaji_oidc_allow_admin: bool = False          # `false` (défaut, revue #449) : administrateurs réservés au mot de passe local ; `true` : un administrateur peut se connecter par le SSO, mais jamais relié par son NOM seul (lien `(émetteur, sub)` ou groupe administrateur)
     kaji_oidc_label: str = "SSO"
     # Connexion par annuaire LDAP / Active Directory (lot #443) : désactivée tant que `KAJI_LDAP_URL` est vide. Chiffrement OBLIGATOIRE (`ldaps://` ou `KAJI_LDAP_START_TLS=true`), certificat vérifié
     # (`KAJI_LDAP_CA_FILE` pour une autorité privée). Kaji cherche la personne avec le compte de lecture (`BIND_DN`), puis vérifie son mot de passe par une liaison à SON nom : il ne le garde jamais.

@@ -211,7 +211,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(24))"   # → KAJI_SETUP
 | `KAJI_OIDC_USERNAME_CLAIM` | `preferred_username` | Champ du jeton qui désigne le compte de Kaji (lettres, chiffres, `.`, `_`, `-`, 3 à 64 caractères). |
 | `KAJI_OIDC_AUTO_CREATE` | `false` | `true` : crée un compte neuf à la première connexion SSO ; sinon la personne doit déjà avoir un compte de Kaji. |
 | `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, **jamais** administrateur. |
-| `KAJI_OIDC_ALLOW_ADMIN` | `true` | `false` : les administrateurs ne se connectent pas par le SSO (mot de passe local seulement). |
+| `KAJI_OIDC_ALLOW_ADMIN` | `false` | `true` : les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. |
 | `KAJI_OIDC_GROUPS_CLAIM` | `groups` | Champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur). |
 | `KAJI_OIDC_ADMIN_GROUP` | vide | Nom **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_OIDC_OPERATOR_GROUP` | vide | Nom exact du groupe dont les membres sont opérateurs. |
@@ -301,7 +301,7 @@ KAJI_TRUST_PROXY=false
 # KAJI_OIDC_AUTO_CREATE=false
 # KAJI_OIDC_DEFAULT_ROLE=viewer
 # KAJI_OIDC_LABEL=SSO
-# KAJI_OIDC_ALLOW_ADMIN=true
+# KAJI_OIDC_ALLOW_ADMIN=false
 # KAJI_OIDC_GROUPS_CLAIM=groups
 # KAJI_OIDC_ADMIN_GROUP=
 # KAJI_OIDC_OPERATOR_GROUP=

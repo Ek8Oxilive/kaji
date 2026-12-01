@@ -11,7 +11,7 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 | `KAJI_OIDC_SCOPES` | `openid profile` par défaut (`openid` est toujours ajouté) |
 | `KAJI_OIDC_USERNAME_CLAIM` | champ du jeton qui désigne le compte de Kaji (`preferred_username` par défaut) |
 | `KAJI_OIDC_AUTO_CREATE`, `KAJI_OIDC_DEFAULT_ROLE` | créer un compte à la première connexion, avec le rôle des groupes (voir ci-dessous), sinon ce rôle par défaut (`viewer` ou `operator`) ; **administrateur seulement par groupe** ; `false` par défaut |
-| `KAJI_OIDC_ALLOW_ADMIN` | `true` (défaut) : un administrateur existant peut se connecter par le SSO ; `false` : administrateurs réservés au mot de passe local (même s'ils étaient déjà reliés) |
+| `KAJI_OIDC_ALLOW_ADMIN` | `false` (défaut) : administrateurs réservés au mot de passe local (même s'ils étaient déjà reliés) ; `true` : un administrateur déjà relié `(émetteur, sub)`, ou donné par le groupe administrateur, peut se connecter par le SSO. Un compte administrateur existant n'est **jamais relié par son nom seul** (`preferred_username` n'est ni unique ni vérifié) |
 | `KAJI_OIDC_GROUPS_CLAIM` | champ de l'ID token qui liste les groupes (défaut `groups` ; ajouter le périmètre `groups` chez le fournisseur) |
 | `KAJI_OIDC_ADMIN_GROUP`, `KAJI_OIDC_OPERATOR_GROUP` | nom **exact** du groupe dont les membres sont administrateurs (ou opérateurs) de Kaji ; vides (défaut) : aucun rôle n'est modifié |
 
