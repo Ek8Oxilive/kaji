@@ -54,7 +54,7 @@ class NodesGridConfig(BaseModel):
         out: list[str] = []
         for item in v:
             s = item.strip()
-            if s and _SAFE_NAME_RE.match(s):
+            if s and _SAFE_NAME_RE.fullmatch(s):
                 out.append(s)
         return out
 
@@ -74,7 +74,7 @@ class GuestsListConfig(BaseModel):
     @classmethod
     def _v_ident(cls, v: str) -> str:
         s = v.strip()
-        if s and not _SAFE_NAME_RE.match(s):
+        if s and not _SAFE_NAME_RE.fullmatch(s):
             raise ValueError("identifiant invalide")
         return s
 
@@ -94,7 +94,7 @@ class NodeChartConfig(BaseModel):
     @classmethod
     def _v_node(cls, v: str) -> str:
         s = v.strip()
-        if s and not _SAFE_NAME_RE.match(s):
+        if s and not _SAFE_NAME_RE.fullmatch(s):
             raise ValueError("nom de nœud invalide")
         return s
 
@@ -111,7 +111,7 @@ class GuestChartConfig(BaseModel):
     @classmethod
     def _v_node(cls, v: str) -> str:
         s = v.strip()
-        if s and not _SAFE_NAME_RE.match(s):
+        if s and not _SAFE_NAME_RE.fullmatch(s):
             raise ValueError("nom de nœud invalide")
         return s
 
@@ -125,7 +125,7 @@ class StorageUsageConfig(BaseModel):
     @classmethod
     def _v_node(cls, v: str) -> str:
         s = v.strip()
-        if s and not _SAFE_NAME_RE.match(s):
+        if s and not _SAFE_NAME_RE.fullmatch(s):
             raise ValueError("nom de nœud invalide")
         return s
 
@@ -162,7 +162,7 @@ class QuickActionItem(BaseModel):
     @classmethod
     def _v_target(cls, v: str) -> str:
         s = v.strip()
-        if s and not _SAFE_NAME_RE.match(s):
+        if s and not _SAFE_NAME_RE.fullmatch(s):
             raise ValueError("cible invalide")
         return s
 
@@ -207,7 +207,7 @@ class WidgetIn(BaseModel):
     @field_validator("id")
     @classmethod
     def _v_id(cls, v: str) -> str:
-        if not _ID_RE.match(v):
+        if not _ID_RE.fullmatch(v):
             raise ValueError("identifiant de widget invalide")
         return v
 
