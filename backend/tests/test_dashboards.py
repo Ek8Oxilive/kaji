@@ -133,3 +133,65 @@ def test_user_isolation_and_limit(client):
         assert res.status_code == 201
     over = client.post("/api/dashboards", json={"name": "Trop", "widgets": []})
     assert over.status_code == 400
+
+
+def test_extended_widgets_and_appearance_options(client):
+    _setup_admin(client)
+    widgets = [
+        {
+            "id": "w_sec",
+            "type": "section_header",
+            "title": "Cluster",
+            "col_span": 12,
+            "hide_header": True,
+            "config": {"description": "Vue générale"},
+        },
+        {
+            "id": "w_kpi",
+            "type": "kpi_stat",
+            "title": "CPU",
+            "col_span": 3,
+            "accent": "ok",
+            "compact": True,
+            "config": {"metric": "cpu_pct", "subtitle": "Charge globale"},
+        },
+        {
+            "id": "w_nodes",
+            "type": "nodes_grid",
+            "title": "Nœuds",
+            "col_span": 6,
+            "config": {"nodes": [], "columns": 2},
+        },
+        {
+            "id": "w_guests",
+            "type": "guests_list",
+            "title": "VMs",
+            "col_span": 6,
+            "config": {"sort_by": "cpu", "view_mode": "compact"},
+        },
+        {
+            "id": "w_notes",
+            "type": "notes_widget",
+            "title": "Alerte",
+            "col_span": 6,
+            "accent": "warn",
+            "config": {"content": "Maintenance ce soir", "tone": "warn"},
+        },
+    ]
+    r = client.post("/api/dashboards", json={"name": "Personnalisé+", "widgets": widgets})
+    assert r.status_code == 201, r.text
+    out = r.json()["widgets"]
+    assert out[0]["hide_header"] is True
+    assert out[1]["accent"] == "ok"
+    assert out[1]["compact"] is True
+    assert out[1]["config"] == {"metric": "cpu_pct", "subtitle": "Charge globale"}
+    assert out[2]["config"]["columns"] == 2
+    assert out[3]["config"]["sort_by"] == "cpu"
+    assert out[3]["config"]["view_mode"] == "compact"
+    assert out[4]["config"]["tone"] == "warn"
+
+    bad = client.post("/api/dashboards", json={
+        "name": "Bad accent",
+        "widgets": [{"id": "w1", "type": "kpi_stat", "title": "X", "col_span": 3, "accent": "rainbow", "config": {}}],
+    })
+    assert bad.status_code == 422

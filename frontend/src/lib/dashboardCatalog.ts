@@ -1,6 +1,6 @@
 /** Catalogue des widgets modulaires et modèles de tableaux de bord personnalisés. */
 import { T } from "./i18n";
-import type { ColSpan, DashboardWidget, WidgetConfigMap, WidgetType } from "./types/dashboards";
+import type { ColSpan, DashboardWidget, WidgetAccent, WidgetConfigMap, WidgetType } from "./types/dashboards";
 
 export type WidgetMeta<K extends WidgetType = WidgetType> = {
   type: K;
@@ -21,20 +21,36 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
     defaultConfig: { show_nodes: true, show_guests: true, show_ram: true, show_cpu: true, show_stopped: true },
   },
   {
+    type: "kpi_stat",
+    label: T("Indicateur unique (KPI)"),
+    description: T("Tuile dédiée à un seul indicateur clé (CPU, RAM, nœuds, VM, LXC) avec sous-titre."),
+    defaultTitle: T("Indicateur"),
+    defaultColSpan: 3,
+    defaultConfig: { metric: "guests_running", subtitle: "" },
+  },
+  {
+    type: "section_header",
+    label: T("Titre de section"),
+    description: T("Bandeau séparateur pour structurer un grand tableau de bord en sections."),
+    defaultTitle: T("Section"),
+    defaultColSpan: 12,
+    defaultConfig: { description: "" },
+  },
+  {
     type: "nodes_grid",
     label: T("Nœuds"),
     description: T("Cartes d'état des nœuds Proxmox (tous ou sélectionnés)."),
     defaultTitle: T("Nœuds"),
     defaultColSpan: 12,
-    defaultConfig: { nodes: [] },
+    defaultConfig: { nodes: [], columns: 3 },
   },
   {
     type: "guests_list",
     label: T("Machines filtrées"),
-    description: T("Grille de VM et conteneurs LXC avec filtres enregistrés (état, type, nœud, pool, étiquette)."),
+    description: T("Grille ou liste compacte de VM et LXC avec filtres, tri et limite."),
     defaultTitle: T("Machines"),
     defaultColSpan: 12,
-    defaultConfig: { state: "all", kind: "all", node: "", pool: "", tag: "", search: "", show_filters: true, max_items: 0 },
+    defaultConfig: { state: "all", kind: "all", node: "", pool: "", tag: "", search: "", show_filters: true, max_items: 0, sort_by: "vmid", view_mode: "cards" },
   },
   {
     type: "node_chart",
@@ -83,6 +99,7 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
     defaultTitle: T("Raccourcis"),
     defaultColSpan: 6,
     defaultConfig: {
+      layout: "wrap",
       items: [
         { label: "Nouvelle VM", kind: "new_vm", target: "" },
         { label: "Nouveau LXC", kind: "new_lxc", target: "" },
@@ -94,11 +111,19 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
   {
     type: "notes_widget",
     label: T("Bloc-notes"),
-    description: T("Notes libres, rappels d'exploitation ou procédures."),
+    description: T("Notes libres, rappels d'exploitation ou bandeaux d'information."),
     defaultTitle: T("Notes"),
     defaultColSpan: 6,
-    defaultConfig: { content: "" },
+    defaultConfig: { content: "", tone: "neutral" },
   },
+];
+
+export const WIDGET_ACCENTS: { value: WidgetAccent; label: string }[] = [
+  { value: "default", label: T("Neutre") },
+  { value: "accent", label: T("Accent") },
+  { value: "ok", label: T("Vert (OK)") },
+  { value: "warn", label: T("Ambre (Attention)") },
+  { value: "danger", label: T("Rouge (Critique)") },
 ];
 
 export const COL_SPANS: { value: ColSpan; label: string }[] = [

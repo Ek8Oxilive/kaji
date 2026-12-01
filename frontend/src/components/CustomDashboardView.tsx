@@ -1,8 +1,8 @@
 /** Affichage et édition modulaire d'un tableau de bord personnalisé (grille 12 colonnes, glisser-déposer, redimensionnement et configuration). */
 import { useState } from "react";
-import { COL_SPANS } from "../lib/dashboardCatalog";
+import { COL_SPANS, newWidgetId } from "../lib/dashboardCatalog";
 import { tr } from "../lib/i18n";
-import type { ColSpan, CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
+import type { ColSpan, CustomDashboard, DashboardWidget, WidgetAccent } from "../lib/types/dashboards";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { WidgetCatalogDialog, WidgetConfigDialog } from "./DashboardDialogs";
 import { RenderWidget, type WidgetContext } from "./DashboardWidgets";
@@ -14,6 +14,14 @@ const SPAN_CLASS: Record<ColSpan, string> = {
   6: "lg:col-span-6",
   8: "lg:col-span-8",
   12: "lg:col-span-12",
+};
+
+const ACCENT_CLASS: Record<WidgetAccent, string> = {
+  default: "",
+  accent: "border-l-4 border-l-accent",
+  ok: "border-l-4 border-l-ok",
+  warn: "border-l-4 border-l-warn",
+  danger: "border-l-4 border-l-danger",
 };
 
 export function CustomDashboardView({
@@ -38,6 +46,7 @@ export function CustomDashboardView({
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(dashboard.name);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const widgets = dashboard.widgets;
 
@@ -82,6 +91,30 @@ export function CustomDashboardView({
     commitWidgets([...widgets, w]);
   };
 
+  const duplicateWidget = (idx: number) => {
+    const src = widgets[idx];
+    if (!src) return;
+    const copy: DashboardWidget = {
+      ...structuredClone(src),
+      id: newWidgetId(),
+      title: `${src.title} (copie)`.slice(0, 80),
+    };
+    const next = [...widgets];
+    next.splice(idx + 1, 0, copy);
+    commitWidgets(next);
+  };
+
+  const exportJson = () => {
+    const payload = JSON.stringify({ name: dashboard.name, widgets }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${dashboard.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "dashboard"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const submitRename = () => {
     const clean = draftName.trim();
     setRenaming(false);
@@ -115,6 +148,7 @@ export function CustomDashboardView({
             <>
               <Button onClick={() => setCatalog(true)} className="!px-3 !py-1.5 text-xs">{tr("+ Ajouter un widget")}</Button>
               <Button variant="ghost" onClick={() => { setDraftName(dashboard.name); setRenaming(true); }} className="!px-2.5 !py-1.5 text-xs">{tr("Renommer")}</Button>
+              <Button variant="ghost" onClick={exportJson} className="!px-2.5 !py-1.5 text-xs">{tr("Exporter JSON")}</Button>
               {!dashboard.is_default && (
                 <Button variant="ghost" onClick={() => onSave({ name: dashboard.name, is_default: true, widgets })} className="!px-2.5 !py-1.5 text-xs">
                   {tr("Définir par défaut")}
@@ -140,45 +174,53 @@ export function CustomDashboardView({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {widgets.map((w, idx) => (
-            <section
-              key={w.id}
-              draggable={editing}
-              onDragStart={() => setDragId(w.id)}
-              onDragOver={(e) => { if (editing) e.preventDefault(); }}
-              onDrop={() => { if (editing) dropOn(w.id); }}
-              onDragEnd={() => setDragId(null)}
-              className={`panel col-span-1 flex flex-col gap-3 p-4 ${SPAN_CLASS[w.col_span] ?? "lg:col-span-6"} ${editing ? "ring-1 ring-accent/30" : ""} ${dragId === w.id ? "opacity-50" : ""}`}
-            >
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  {editing && (
-                    <span className="cursor-grab select-none text-muted" title={tr("Glisser pour réordonner")} aria-hidden>⋮⋮</span>
-                  )}
-                  <h3 className="truncate text-sm font-semibold">{w.title}</h3>
-                </div>
-                {editing && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <button type="button" onClick={() => moveWidget(idx, -1)} disabled={idx === 0}
-                      aria-label={tr("Monter le widget")} className="rounded-lg px-1.5 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg disabled:opacity-30">↑</button>
-                    <button type="button" onClick={() => moveWidget(idx, 1)} disabled={idx === widgets.length - 1}
-                      aria-label={tr("Descendre le widget")} className="rounded-lg px-1.5 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg disabled:opacity-30">↓</button>
-                    <select aria-label={tr("Largeur")} className="field !w-auto !py-0.5 !px-1.5 text-xs" value={w.col_span}
-                      onChange={(e) => setSpan(w.id, Number(e.target.value) as ColSpan)}>
-                      {COL_SPANS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                    <button type="button" onClick={() => setConfigTarget(w)}
-                      aria-label={tr("Configurer le widget")} className="rounded-lg px-2 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg">{tr("Configurer")}</button>
-                    <button type="button" onClick={() => removeWidget(w.id)}
-                      aria-label={tr("Retirer le widget")} className="rounded-lg px-2 py-0.5 text-xs text-danger hover:bg-danger/10">✕</button>
-                  </div>
+          {widgets.map((w, idx) => {
+            const showHeader = editing || !w.hide_header;
+            return (
+              <section
+                key={w.id}
+                draggable={editing}
+                onDragStart={() => setDragId(w.id)}
+                onDragOver={(e) => { if (editing) { e.preventDefault(); setDragOverId(w.id); } }}
+                onDragLeave={() => { if (dragOverId === w.id) setDragOverId(null); }}
+                onDrop={() => { setDragOverId(null); if (editing) dropOn(w.id); }}
+                onDragEnd={() => { setDragId(null); setDragOverId(null); }}
+                className={`panel col-span-1 flex flex-col ${w.compact ? "gap-2 p-3" : "gap-3 p-4"} ${SPAN_CLASS[w.col_span] ?? "lg:col-span-6"} ${ACCENT_CLASS[w.accent ?? "default"]} ${editing ? "ring-1 ring-accent/30" : ""} ${dragOverId === w.id && dragId !== w.id ? "ring-2 ring-accent" : ""} ${dragId === w.id ? "opacity-50" : ""}`}
+              >
+                {showHeader && (
+                  <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-line ${w.compact ? "pb-1.5" : "pb-2"}`}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      {editing && (
+                        <span className="cursor-grab select-none text-muted" title={tr("Glisser pour réordonner")} aria-hidden>⋮⋮</span>
+                      )}
+                      <h3 className="truncate text-sm font-semibold">{w.title}</h3>
+                    </div>
+                    {editing && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button type="button" onClick={() => moveWidget(idx, -1)} disabled={idx === 0}
+                          aria-label={tr("Monter le widget")} className="rounded-lg px-1.5 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg disabled:opacity-30">↑</button>
+                        <button type="button" onClick={() => moveWidget(idx, 1)} disabled={idx === widgets.length - 1}
+                          aria-label={tr("Descendre le widget")} className="rounded-lg px-1.5 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg disabled:opacity-30">↓</button>
+                        <select aria-label={tr("Largeur")} className="field !w-auto !py-0.5 !px-1.5 text-xs" value={w.col_span}
+                          onChange={(e) => setSpan(w.id, Number(e.target.value) as ColSpan)}>
+                          {COL_SPANS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        </select>
+                        <button type="button" onClick={() => duplicateWidget(idx)} title={tr("Dupliquer le widget")}
+                          aria-label={tr("Dupliquer le widget")} className="rounded-lg px-1.5 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg">⧉</button>
+                        <button type="button" onClick={() => setConfigTarget(w)}
+                          aria-label={tr("Configurer le widget")} className="rounded-lg px-2 py-0.5 text-xs text-muted hover:bg-surface2 hover:text-fg">{tr("Configurer")}</button>
+                        <button type="button" onClick={() => removeWidget(w.id)}
+                          aria-label={tr("Retirer le widget")} className="rounded-lg px-2 py-0.5 text-xs text-danger hover:bg-danger/10">✕</button>
+                      </div>
+                    )}
+                  </header>
                 )}
-              </header>
-              <div className="min-w-0 flex-1">
-                <RenderWidget widget={w} ctx={ctx} />
-              </div>
-            </section>
-          ))}
+                <div className="min-w-0 flex-1">
+                  <RenderWidget widget={w} ctx={ctx} />
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 

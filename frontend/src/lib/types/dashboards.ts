@@ -2,6 +2,8 @@
 
 export type WidgetType =
   | "cluster_summary"
+  | "kpi_stat"
+  | "section_header"
   | "nodes_grid"
   | "guests_list"
   | "node_chart"
@@ -13,6 +15,26 @@ export type WidgetType =
   | "notes_widget";
 
 export type ColSpan = 3 | 4 | 6 | 8 | 12;
+export type WidgetAccent = "default" | "accent" | "ok" | "warn" | "danger";
+
+export type KpiStatMetric =
+  | "nodes_online"
+  | "guests_running"
+  | "guests_total"
+  | "cpu_pct"
+  | "ram_pct"
+  | "ram_used"
+  | "vms_count"
+  | "lxc_count";
+
+export type KpiStatConfig = {
+  metric: KpiStatMetric;
+  subtitle: string;
+};
+
+export type SectionHeaderConfig = {
+  description: string;
+};
 
 export type ClusterSummaryConfig = {
   show_nodes: boolean;
@@ -24,6 +46,7 @@ export type ClusterSummaryConfig = {
 
 export type NodesGridConfig = {
   nodes: string[];
+  columns?: 1 | 2 | 3 | 4;
 };
 
 export type GuestsListConfig = {
@@ -35,6 +58,8 @@ export type GuestsListConfig = {
   search: string;
   show_filters: boolean;
   max_items: number;
+  sort_by?: "vmid" | "name" | "cpu" | "mem";
+  view_mode?: "cards" | "compact";
 };
 
 export type NodeChartConfig = {
@@ -76,14 +101,18 @@ export type QuickActionItem = {
 
 export type QuickActionsConfig = {
   items: QuickActionItem[];
+  layout?: "wrap" | "grid";
 };
 
 export type NotesWidgetConfig = {
   content: string;
+  tone?: "neutral" | "info" | "warn" | "danger";
 };
 
 export type WidgetConfigMap = {
   cluster_summary: ClusterSummaryConfig;
+  kpi_stat: KpiStatConfig;
+  section_header: SectionHeaderConfig;
   nodes_grid: NodesGridConfig;
   guests_list: GuestsListConfig;
   node_chart: NodeChartConfig;
@@ -100,6 +129,9 @@ export type DashboardWidget<T extends WidgetType = WidgetType> = {
   type: T;
   title: string;
   col_span: ColSpan;
+  accent?: WidgetAccent;
+  compact?: boolean;
+  hide_header?: boolean;
   config: WidgetConfigMap[T];
 };
 
