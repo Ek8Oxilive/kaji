@@ -84,7 +84,7 @@ def admin_client(db: Session, factory: Factory, conn_id: int, s: AdminSession):
     if getattr(s, "kind", "token") == "ticket" and getattr(s, "ticket", None) is not None and getattr(s, "csrf", None) is not None:
         return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id="", token_secret="", ticket=s.ticket.get_secret_value(),
                                  csrf=s.csrf.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
-    if s.kaji_token:
+    if getattr(s, "kaji_token", False):
         factory = _kaji_factory(factory)
     return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id=s.token_id, token_secret=s.secret.get_secret_value(),
                              verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
