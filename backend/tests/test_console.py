@@ -73,6 +73,7 @@ class Upstream:
 
 class FakeClient(ProxmoxClient):
     def ws_target(self, path, /, **params):
+        super().ws_target(path, **params)                          # le vrai code relève aussi l'identité pour l'audit
         q = "&".join(f"{k}={v}" for k, v in params.items())
         return f"ws://127.0.0.1:{UP.port}/api2/json{path}?{q}", {"Authorization": "PVEAPIToken=fake"}, None
 
@@ -444,6 +445,8 @@ def test_proxmox_closing_ends_the_console_and_is_audited(api):
     rows = audit_rows()
     assert [r.action for r in rows] == ["console-open", "console-close"]
     assert rows[1].status == "ok" and "proxmox" in rows[1].detail and TICKET not in str(rows[1].detail)
+    assert [r.pve_identity for r in rows] == ["kaji@pve!kaji"] * 2          # l'ouverture ET la fin (auditée depuis le WebSocket) disent quel jeton a servi
+    assert SECRET not in str([(r.pve_identity, r.pve_identity_kind) for r in rows])
 
 
 def test_close_is_audited_with_duration_and_no_content(api):

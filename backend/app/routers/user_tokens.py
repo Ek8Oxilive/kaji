@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, tokenkey
+from .. import audit, pveidentity, tokenkey
 from ..config import get_settings
 from ..db import get_db
 from ..deps import Factory, get_base_client_factory
@@ -109,6 +109,11 @@ def _refuse(db: Session, user: AdminUser, conn_id: int, target: str, detail: str
     raise HTTPException(code, detail)
 
 
+def _marked(base: Factory, kind: str) -> Factory:
+    """La fabrique de base, en disant à l'audit quelle sorte de jeton est contrôlé."""
+    return lambda **kw: pveidentity.mark(base(**kw), kind)
+
+
 async def _inspect(base: Factory, conn: Connection, body: TokenIn):
     """Interroge Proxmox AVEC le jeton à enregistrer. Renvoie `info` = `{"privsep": bool, "expire": epoch|0}` si Proxmox laisse le jeton se lire lui-même, sinon `None`.
     Lève `HTTPException` : 422 si Proxmox refuse le jeton (sans jamais recopier une valeur saisie), l'erreur habituelle si Proxmox est injoignable."""
@@ -183,7 +188,7 @@ async def set_token(body: TokenIn, conn_id: int = Path(ge=1), db: Session = Depe
     if problem:
         _refuse(db, user, conn_id, target, problem, status.HTTP_409_CONFLICT)
     s, now = get_settings(), datetime.now(timezone.utc)
-    expires, verified = await validate_token(db, user, conn, body, base, s.kaji_user_token_max_days)
+    expires, verified = await validate_token(db, user, conn, body, _marked(base, pveidentity.PERSONAL), s.kaji_user_token_max_days)
     enc = tokenkey.encrypt(body.secret.get_secret_value())
     row = db.scalars(select(UserToken).where(UserToken.user_id == user.id, UserToken.conn_id == conn_id)).first()
     if row is None:

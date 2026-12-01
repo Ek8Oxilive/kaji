@@ -64,6 +64,9 @@ class AuditLog(Base):
     status: Mapped[str] = mapped_column(String(20))  # started | error
     upid: Mapped[str | None] = mapped_column(String(300), nullable=True)
     detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Identité Proxmox réellement utilisée (`app/pveidentity.py`) : compte ou jeton, jamais un secret ; vide si l'action n'a rien envoyé à Proxmox.
+    pve_identity: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    pve_identity_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class UserSession(Base):

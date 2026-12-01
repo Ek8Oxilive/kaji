@@ -4,6 +4,7 @@ from urllib.parse import quote, urlencode
 
 import httpx
 
+from . import pveidentity
 from .tlspin import context_for
 
 
@@ -50,18 +51,26 @@ class ProxmoxClient:
         else:
             auth_headers = {"Authorization": f"PVEAPIToken={user}!{token_id}={token_secret}"}
         self._ws = (host, port, verify_ssl, auth_headers.get("Authorization", ""))
+        # Nom de l'identité (jamais le secret ni le ticket) pour l'audit ; sa nature est dite par qui construit le client (`pveidentity.mark`).
+        self.identity_account: str | None = None if anonymous else user if ticket is not None else f"{user}!{token_id}"
+        self.identity_kind: str | None = None
         self._client = httpx.AsyncClient(
             base_url=f"https://{host}:{port}/api2/json",
             headers=auth_headers,
             verify=context_for(pinned_cert) if pinned_cert else verify_ssl,
             timeout=15,
             transport=transport,
+            event_hooks={"request": [self._note_identity]},
         )
+
+    async def _note_identity(self, request: httpx.Request) -> None:
+        pveidentity.note(self.identity_account, self.identity_kind, write=request.method not in pveidentity.READ_METHODS)
 
     def ws_target(self, path: str, /, **params) -> tuple[str, dict[str, str], ssl.SSLContext | None]:
         """`(adresse, en-têtes, contexte TLS)` d'un WebSocket Proxmox (console). Même authentification et même règle de
         vérification du certificat que les appels REST. L'adresse contient un ticket : **ne jamais la journaliser**."""
         host, port, verify, auth = self._ws
+        pveidentity.note(self.identity_account, self.identity_kind, write=True)       # la console WebSocket n'est pas un appel httpx : relevée ici
         query = urlencode(params, quote_via=quote)
         if self._pin:
             ctx = context_for(self._pin)

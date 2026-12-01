@@ -6,6 +6,9 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Ajouté
+- **L'audit dit quel compte ou jeton Proxmox a servi** (`pve_identity`, `pve_identity_kind` : personnel, partagé, de service, session administrateur, saisi), dans la base, le fichier JSON, syslog et `/api/audit` ; vide quand l'action n'a rien envoyé à Proxmox, jamais un secret (`docs/api/audit-export.md`). **Migration de la base n° 4** : sauvegarde avant la mise à jour, on ne redescend de version qu'en restaurant.
+
 ## [1.0.0-rc2] - 2026-12-01
 
 Deuxième version candidate, **toujours pour un lab interne non exposé**. **Tout n'a pas été validé en réel** (voir « Limites connues » ci-dessous et `docs/statut-fonctions.md`) et **aucune relecture de sécurité ni test d'intrusion par un tiers** n'a eu lieu.
