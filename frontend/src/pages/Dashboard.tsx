@@ -58,7 +58,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   const qc = useQueryClient();
   const conns = useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
   const dashboardsQ = useQuery({ queryKey: ["dashboards"], queryFn: () => api<CustomDashboard[]>("/api/dashboards") });
-  const brandingQ = useQuery({ queryKey: ["branding"], queryFn: () => api<{ logo_url: string | null }>("/api/branding"), staleTime: 60_000 });
+  const brandingQ = useQuery({ queryKey: ["branding"], queryFn: () => api<{ logo_url: string | null; logo_height?: number }>("/api/branding"), staleTime: 60_000 });
   const [viewPref, setViewPref] = useState<string | null>(readView);
   const [createDashOpen, setCreateDashOpen] = useState(false);
 
@@ -173,7 +173,12 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           {brandingQ.data?.logo_url && (
-            <img src={brandingQ.data.logo_url} alt={tr("Logo de l'entreprise")} className="mb-2 max-h-12 max-w-[220px] object-contain" />
+            <img
+              src={brandingQ.data.logo_url}
+              alt={tr("Logo de l'entreprise")}
+              style={{ height: `${brandingQ.data.logo_height ?? 48}px`, maxWidth: "100%" }}
+              className="mb-2 w-auto object-contain"
+            />
           )}
           <h1 className="text-2xl font-semibold tracking-tight">{status.data?.name ?? active.name}</h1>
           <p className="text-muted">{active.name} · {active.host}</p>

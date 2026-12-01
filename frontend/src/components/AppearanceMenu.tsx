@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { api } from "../lib/api";
 import { ACCENT_PRESETS, fitAccent } from "../lib/accent";
 import { LANGS, setLang, tr, useLang } from "../lib/i18n";
 import { THEMES, resolveTheme, useTheme } from "../lib/theme";
+import { BrandingDialog } from "./BrandingDialog";
 import { ScrollFade } from "./ScrollFade";
 
 const ITEM = "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition";
@@ -19,11 +22,18 @@ type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
  */
 export function AppearanceMenu({ variant = "floating" }: { variant?: "sidebar" | "floating" }) {
   const [open, setOpen] = useState(false);
+  const [brandingOpen, setBrandingOpen] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const { theme, setTheme, accent, setAccent } = useTheme();
   const lang = useLang();
+  const who = useQuery({
+    queryKey: ["me"],
+    enabled: variant === "sidebar",
+    staleTime: 60_000,
+    queryFn: () => api<{ username: string; role: "admin" | "operator" | "viewer" }>("/api/auth/me"),
+  });
 
   const toggle = () => {
     if (open) { setOpen(false); return; }
@@ -111,8 +121,20 @@ export function AppearanceMenu({ variant = "floating" }: { variant?: "sidebar" |
                 </button>
               ))}
             </div>
+            {variant === "sidebar" && who.data?.role === "admin" && (
+              <div className="border-t border-line pt-3">
+                <button
+                  type="button"
+                  onClick={() => { setOpen(false); setBrandingOpen(true); }}
+                  className={`${ITEM} text-fg hover:bg-surface2`}
+                >
+                  {tr("Logo de l'entreprise…")}
+                </button>
+              </div>
+            )}
           </ScrollFade>
         </div>, document.body)}
+      {brandingOpen && <BrandingDialog onClose={() => setBrandingOpen(false)} />}
     </>
   );
 }
