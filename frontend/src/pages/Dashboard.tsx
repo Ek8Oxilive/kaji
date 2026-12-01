@@ -1,16 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { CloneDialog } from "../components/CloneDialog";
 import { CommandPalette, type Command } from "../components/CommandPalette";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateLxcWizard } from "../components/CreateLxcWizard";
 import { CreateVmWizard } from "../components/CreateVmWizard";
+import { CustomDashboardView } from "../components/CustomDashboardView";
+import { CreateDashboardDialog } from "../components/DashboardDialogs";
 import { GuestCard } from "../components/GuestCard";
 import { NewMachineChooser } from "../components/NewMachineChooser";
 import { NodeCard } from "../components/NodeCard";
 import { Helm } from "../components/Logo";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
+import type { CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
 import { bytes } from "../lib/format";
 import { THEMES, useTheme } from "../lib/theme";
 import { CONFIRM } from "../lib/guestConfirm";
@@ -48,8 +51,39 @@ function groupGuests(list: Guest[], by: GroupBy, stores?: Record<string, string[
   return [...map.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, locale()))).map(([k, items]) => ({ key: k || "_", label: label(k), items }));
 }
 
-export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode }: { onGoConnections: () => void; onOpenGuest: (g: Guest) => void; onOpenNode: (node: string) => void }) {
+const VIEW_KEY = "kaji.dashboardView";
+const readView = (): string | null => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } };
+
+export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigatePage }: { onGoConnections: () => void; onOpenGuest: (g: Guest) => void; onOpenNode: (node: string) => void; onNavigatePage?: (page: string) => void }) {
+  const qc = useQueryClient();
   const conns = useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
+  const dashboardsQ = useQuery({ queryKey: ["dashboards"], queryFn: () => api<CustomDashboard[]>("/api/dashboards") });
+  const [viewPref, setViewPref] = useState<string | null>(readView);
+  const [createDashOpen, setCreateDashOpen] = useState(false);
+
+  const createDash = useMutation({
+    mutationFn: (body: { name: string; is_default: boolean; widgets: DashboardWidget[] }) =>
+      api<CustomDashboard>("/api/dashboards", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: (created) => {
+      qc.invalidateQueries({ queryKey: ["dashboards"] });
+      setViewPref(String(created.id));
+      try { localStorage.setItem(VIEW_KEY, String(created.id)); } catch { /* ignoré */ }
+      setCreateDashOpen(false);
+    },
+  });
+  const updateDash = useMutation({
+    mutationFn: ({ dashId, body }: { dashId: number; body: { name: string; is_default: boolean; widgets: DashboardWidget[] } }) =>
+      api<CustomDashboard>(`/api/dashboards/${dashId}`, { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboards"] }),
+  });
+  const deleteDash = useMutation({
+    mutationFn: (dashId: number) => api(`/api/dashboards/${dashId}?confirm=true`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["dashboards"] });
+      setViewPref("standard");
+      try { localStorage.setItem(VIEW_KEY, "standard"); } catch { /* ignoré */ }
+    },
+  });
   const [connId, setConnId] = useState<number | null>(readConn);
   const list = conns.data;
   const active = list?.find((c) => c.id === connId) ?? list?.[0] ?? null;
@@ -160,54 +194,122 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode }: { onGoCo
       {problem && <ProxmoxProblem problem={problem} resume />}
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={tr("Résumé")}>
-        {status.isLoading || guests.isLoading ? <Skeleton n={4} h="h-24" /> : <>
-          <Tile label={tr("Nœuds en ligne")} value={`${online} / ${n.length}`} sub={status.data?.quorate == null ? undefined : status.data.quorate ? "Quorum OK" : tr("Quorum perdu")} />
-          <Tile label={tr("Machines actives")} value={`${running} / ${real.length}`} sub={`${real.filter((x) => x.type === "qemu").length} VM · ${real.filter((x) => x.type === "lxc").length} LXC`} />
-          <Tile label={tr("RAM du cluster")} value={ramMax ? `${Math.round((ramUsed / ramMax) * 100)} %` : "–"} sub={`${bytes(ramUsed)} / ${bytes(ramMax)}`} />
-          <Tile label={tr("Machines arrêtées")} value={String(real.length - running)} />
-        </>}
-      </section>
+      {(() => {
+        const dashes = dashboardsQ.data ?? [];
+        const activeDash = viewPref === "standard"
+          ? null
+          : (dashes.find((d) => String(d.id) === viewPref) ?? (viewPref === null ? dashes.find((d) => d.is_default) ?? null : null));
+        const selectView = (v: string) => {
+          setViewPref(v);
+          try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignoré */ }
+        };
+        return (
+          <>
+            <nav className="flex flex-wrap items-center gap-2" aria-label={tr("Tableaux de bord")}>
+              <button type="button" onClick={() => selectView("standard")}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${!activeDash ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>
+                {tr("Vue standard")}
+              </button>
+              {dashes.map((d) => (
+                <button key={d.id} type="button" onClick={() => selectView(String(d.id))}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${activeDash?.id === d.id ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>
+                  {d.name}{d.is_default ? " ★" : ""}
+                </button>
+              ))}
+              <button type="button" onClick={() => setCreateDashOpen(true)}
+                className="rounded-full border border-dashed border-line px-3 py-1 text-xs text-muted transition hover:border-accent hover:text-fg">
+                {tr("+ Nouveau dashboard")}
+              </button>
+            </nav>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x, i) => <NodeCard key={x.node} node={x} index={i} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
-        </div>
-      </section>
+            {activeDash && id ? (
+              <CustomDashboardView
+                key={activeDash.id}
+                dashboard={activeDash}
+                saving={updateDash.isPending}
+                error={updateDash.error ? (updateDash.error as Error).message : deleteDash.error ? (deleteDash.error as Error).message : null}
+                onSave={(body) => updateDash.mutate({ dashId: activeDash.id, body })}
+                onDelete={() => deleteDash.mutate(activeDash.id)}
+                ctx={{
+                  connId: id,
+                  nodes: n,
+                  guests: g,
+                  clusterStatus: status.data,
+                  busy,
+                  effectiveStatus,
+                  onOpenNode,
+                  onOpenGuest,
+                  onGuestAction: (guest, a) => (a === "start" ? run(guest, "start") : setPending({ guest, action: a })),
+                  onCloneGuest: (guest) => setClone(guest),
+                  onNavigatePage: (p) => onNavigatePage?.(p),
+                  onOpenWizard: (k) => setWizard(k),
+                }}
+              />
+            ) : (
+              <>
+                <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={tr("Résumé")}>
+                  {status.isLoading || guests.isLoading ? <Skeleton n={4} h="h-24" /> : <>
+                    <Tile label={tr("Nœuds en ligne")} value={`${online} / ${n.length}`} sub={status.data?.quorate == null ? undefined : status.data.quorate ? "Quorum OK" : tr("Quorum perdu")} />
+                    <Tile label={tr("Machines actives")} value={`${running} / ${real.length}`} sub={`${real.filter((x) => x.type === "qemu").length} VM · ${real.filter((x) => x.type === "lxc").length} LXC`} />
+                    <Tile label={tr("RAM du cluster")} value={ramMax ? `${Math.round((ramUsed / ramMax) * 100)} %` : "–"} sub={`${bytes(ramUsed)} / ${bytes(ramMax)}`} />
+                    <Tile label={tr("Machines arrêtées")} value={String(real.length - running)} />
+                  </>}
+                </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{tr("Machines")}{" "}<span className="text-sm font-normal text-muted">({visible.length})</span></h2>
-          <div className="flex flex-wrap gap-2">
-            <input className={`${sel} min-w-44`} placeholder={tr("Rechercher…")} aria-label={tr("Rechercher une machine")} value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className={sel} aria-label={tr("État")} value={state} onChange={(e) => setState(e.target.value)}><option value="all">{tr("Tous les états")}</option><option value="running">{tr("En marche")}</option><option value="paused">{tr("En pause")}</option><option value="stopped">{tr("Arrêtées")}</option></select>
-            <select className={sel} aria-label={tr("Type")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="all">{tr("VM + LXC")}</option><option value="qemu">{tr("VM")}</option><option value="lxc">{tr("LXC")}</option></select>
-            <select className={sel} aria-label={tr("Nœud")} value={node} onChange={(e) => setNode(e.target.value)}><option value="all">{tr("Tous les nœuds")}</option>{n.map((x) => <option key={x.node} value={x.node}>{x.node}</option>)}</select>
-            {pools.length > 0 && <select className={sel} aria-label={tr("Pool")} value={pool} onChange={(e) => setPool(e.target.value)}><option value="all">{tr("Tous les pools")}</option><option value="none">{tr("Sans pool")}</option>{pools.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
-            {tagList.length > 0 && <select className={sel} aria-label={tr("Étiquette")} value={tag} onChange={(e) => setTag(e.target.value)}><option value="all">{tr("Toutes les étiquettes")}</option><option value="none">{tr("Sans étiquette")}</option>{tagList.map((t) => <option key={t} value={t}>{t}</option>)}</select>}
-            <select className={sel} aria-label={tr("Regrouper par")} value={groupBy} onChange={(e) => { const v = e.target.value as GroupBy; setGroupBy(v); try { localStorage.setItem("kaji.groupBy", v); } catch { /* stockage indisponible */ } }}>
-              <option value="none">{tr("Sans regroupement")}</option><option value="node">{tr("Regrouper par nœud")}</option><option value="pool">{tr("Regrouper par pool")}</option><option value="tag">{tr("Regrouper par étiquette")}</option><option value="type">{tr("Regrouper par type")}</option><option value="storage">{tr("Regrouper par stockage")}</option>
-            </select>
-          </div>
-        </div>
-        {groupBy === "storage" && (gstore.isLoading ? <p className="text-xs text-muted">{tr("Lecture des stockages…")}</p> : gstore.error ? <Notice kind="error">{(gstore.error as Error).message}</Notice>
-          : (gstore.data?.errors ?? 0) > 0 ? <p className="text-xs text-muted">{tr("{errors} stockage(s) illisible(s) : certaines machines peuvent apparaître sans disque identifié.", { errors: gstore.data!.errors })}</p> : null)}
-        {guests.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Skeleton n={6} h="h-52" /></div> : visible.length === 0
-          ? <div className="panel p-6 text-muted">{tr("Aucune machine ne correspond aux filtres.")}</div>
-          : groups.map((grp) => (
-            <div key={grp.key} className="space-y-3">
-              {groupBy !== "none" && <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-sm font-semibold">{grp.label}<span className="font-normal text-muted">({grp.items.length})</span></h3>}
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {grp.items.map((x, i) => (
-                  <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={id} guest={x} index={i} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
-                    onOpen={() => onOpenGuest(x)} onClone={() => setClone(x)}
-                    onAction={(a) => a === "start" ? run(x, "start") : setPending({ guest: x, action: a })} />
-                ))}
-              </div>
-            </div>
-          ))}
-      </section>
+                <section className="space-y-3">
+                  <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x, i) => <NodeCard key={x.node} node={x} index={i} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-lg font-semibold">{tr("Machines")}{" "}<span className="text-sm font-normal text-muted">({visible.length})</span></h2>
+                    <div className="flex flex-wrap gap-2">
+                      <input className={`${sel} min-w-44`} placeholder={tr("Rechercher…")} aria-label={tr("Rechercher une machine")} value={q} onChange={(e) => setQ(e.target.value)} />
+                      <select className={sel} aria-label={tr("État")} value={state} onChange={(e) => setState(e.target.value)}><option value="all">{tr("Tous les états")}</option><option value="running">{tr("En marche")}</option><option value="paused">{tr("En pause")}</option><option value="stopped">{tr("Arrêtées")}</option></select>
+                      <select className={sel} aria-label={tr("Type")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="all">{tr("VM + LXC")}</option><option value="qemu">{tr("VM")}</option><option value="lxc">{tr("LXC")}</option></select>
+                      <select className={sel} aria-label={tr("Nœud")} value={node} onChange={(e) => setNode(e.target.value)}><option value="all">{tr("Tous les nœuds")}</option>{n.map((x) => <option key={x.node} value={x.node}>{x.node}</option>)}</select>
+                      {pools.length > 0 && <select className={sel} aria-label={tr("Pool")} value={pool} onChange={(e) => setPool(e.target.value)}><option value="all">{tr("Tous les pools")}</option><option value="none">{tr("Sans pool")}</option>{pools.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
+                      {tagList.length > 0 && <select className={sel} aria-label={tr("Étiquette")} value={tag} onChange={(e) => setTag(e.target.value)}><option value="all">{tr("Toutes les étiquettes")}</option><option value="none">{tr("Sans étiquette")}</option>{tagList.map((t) => <option key={t} value={t}>{t}</option>)}</select>}
+                      <select className={sel} aria-label={tr("Regrouper par")} value={groupBy} onChange={(e) => { const v = e.target.value as GroupBy; setGroupBy(v); try { localStorage.setItem("kaji.groupBy", v); } catch { /* stockage indisponible */ } }}>
+                        <option value="none">{tr("Sans regroupement")}</option><option value="node">{tr("Regrouper par nœud")}</option><option value="pool">{tr("Regrouper par pool")}</option><option value="tag">{tr("Regrouper par étiquette")}</option><option value="type">{tr("Regrouper par type")}</option><option value="storage">{tr("Regrouper par stockage")}</option>
+                      </select>
+                    </div>
+                  </div>
+                  {groupBy === "storage" && (gstore.isLoading ? <p className="text-xs text-muted">{tr("Lecture des stockages…")}</p> : gstore.error ? <Notice kind="error">{(gstore.error as Error).message}</Notice>
+                    : (gstore.data?.errors ?? 0) > 0 ? <p className="text-xs text-muted">{tr("{errors} stockage(s) illisible(s) : certaines machines peuvent apparaître sans disque identifié.", { errors: gstore.data!.errors })}</p> : null)}
+                  {guests.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Skeleton n={6} h="h-52" /></div> : visible.length === 0
+                    ? <div className="panel p-6 text-muted">{tr("Aucune machine ne correspond aux filtres.")}</div>
+                    : groups.map((grp) => (
+                      <div key={grp.key} className="space-y-3">
+                        {groupBy !== "none" && <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-sm font-semibold">{grp.label}<span className="font-normal text-muted">({grp.items.length})</span></h3>}
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                          {grp.items.map((x, i) => (
+                            <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={id} guest={x} index={i} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
+                              onOpen={() => onOpenGuest(x)} onClone={() => setClone(x)}
+                              onAction={(a) => a === "start" ? run(x, "start") : setPending({ guest: x, action: a })} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                </section>
+              </>
+            )}
+          </>
+        );
+      })()}
+
+      {createDashOpen && (
+        <CreateDashboardDialog
+          existing={dashboardsQ.data ?? []}
+          onClose={() => setCreateDashOpen(false)}
+          busy={createDash.isPending}
+          error={createDash.error ? (createDash.error as Error).message : null}
+          onCreate={(name, isDefault, widgets) => createDash.mutate({ name, is_default: isDefault, widgets })}
+        />
+      )}
 
       {clone && id && <CloneDialog connId={id} guest={clone} nodes={n} onClose={() => setClone(null)} />}
 
