@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, field_validator
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from .. import audit
@@ -28,6 +28,7 @@ def _now() -> datetime:
 class BrandingBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
     logo_url: str | None = None
+    logo_height: int = Field(default=48, ge=20, le=200)
 
     @field_validator("logo_url")
     @classmethod
@@ -53,7 +54,10 @@ def get_branding(db: Session = Depends(get_db), user: AdminUser = Depends(curren
     """Retourne le logo d'entreprise configuré, ou `null` s'il n'y en a pas."""
     _ = user
     row = db.get(AppBranding, 1)
-    return {"logo_url": row.logo_url if row and row.logo_url else None}
+    return {
+        "logo_url": row.logo_url if row and row.logo_url else None,
+        "logo_height": row.logo_height if row and row.logo_height else 48,
+    }
 
 
 @router.put("")
@@ -62,10 +66,11 @@ def set_branding(body: BrandingBody, db: Session = Depends(get_db), user: AdminU
     row = db.get(AppBranding, 1)
     now = _now()
     if row is None:
-        row = AppBranding(id=1, logo_url=body.logo_url, updated_by=user.username, updated_at=now)
+        row = AppBranding(id=1, logo_url=body.logo_url, logo_height=body.logo_height, updated_by=user.username, updated_at=now)
         db.add(row)
     else:
         row.logo_url = body.logo_url
+        row.logo_height = body.logo_height
         row.updated_by = user.username
         row.updated_at = now
     db.commit()
@@ -76,9 +81,9 @@ def set_branding(body: BrandingBody, db: Session = Depends(get_db), user: AdminU
         action="branding.update",
         target="logo",
         status="started",
-        detail="défini" if body.logo_url else "retiré",
+        detail=f"{body.logo_height}px" if body.logo_url else "retiré",
     )
-    return {"logo_url": row.logo_url}
+    return {"logo_url": row.logo_url, "logo_height": row.logo_height}
 
 
 @router.delete("")
@@ -87,8 +92,9 @@ def clear_branding(db: Session = Depends(get_db), user: AdminUser = Depends(curr
     row = db.get(AppBranding, 1)
     if row is not None:
         row.logo_url = None
+        row.logo_height = 48
         row.updated_by = user.username
         row.updated_at = _now()
         db.commit()
     audit.record(db, username=user.username, connection_id=None, action="branding.delete", target="logo", status="started")
-    return {"logo_url": None}
+    return {"logo_url": None, "logo_height": 48}

@@ -273,5 +273,6 @@ class AppBranding(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    logo_height: Mapped[int] = mapped_column(Integer, default=48)
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

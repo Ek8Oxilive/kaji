@@ -50,11 +50,17 @@ def _v4_audit_identity(conn: Connection) -> None:
     add_column(conn, "audit_log", "pve_identity_kind VARCHAR(20)")
 
 
+def _v5_branding_height(conn: Connection) -> None:
+    if inspect(conn).has_table("app_branding"):
+        add_column(conn, "app_branding", "logo_height INTEGER NOT NULL DEFAULT 48")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "schéma initial"),
     Migration(2, "épinglage du certificat Proxmox", _v2_tls_pin),
     Migration(3, "rôles des utilisateurs de Kaji", _v3_roles),
     Migration(4, "identité Proxmox dans l'audit", _v4_audit_identity),
+    Migration(5, "taille du logo d'entreprise", _v5_branding_height),
 ]
 
 
