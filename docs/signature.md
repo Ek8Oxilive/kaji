@@ -31,15 +31,15 @@ cosign verify-blob --bundle kaji-v1.0.0.tar.gz.sigstore.json \
 **Par défaut, chaque installation construit les images** depuis les sources (`docker compose up -d --build`). Des images sont aussi publiées sur `ghcr.io` à chaque étiquette (`docs/images-et-versions.md` § 3), mais **elles ne sont pas signées**. La chaîne de confiance est : **sources signées** → **images de base épinglées par empreinte** (`docs/images-et-versions.md`) → **liste des composants** (`docs/sbom.md`). **Signer ces images** (cosign sans clé, par empreinte) reste à faire : non faite.
 
 ## Ce qui n'est PAS fait
-- **L'étiquette Git n'est pas signée** (`git tag -s`) : cela exige **la clé personnelle du propriétaire** (GPG ou SSH) ; `v1.0.0-rc1` est une étiquette légère. La signature de l'archive par le workflow n'en dépend pas, mais ne prouve pas qui a décidé de publier.
+- **L'étiquette Git n'est pas signée** (`git tag -s`) : cela exige **la clé personnelle du propriétaire** (GPG ou SSH) ; `v1.0.0-rc1` et `v1.0.0-rc2` sont des étiquettes légères. La signature de l'archive par le workflow n'en dépend pas, mais ne prouve pas qui a décidé de publier.
 - Les **SBOM** (`docs/sbom.md`) sont joints à la release mais **ne sont pas signés** par ce workflow.
-- **Jamais exécuté sur une vraie étiquette** (aucune étiquette n'est créée par un agent). Voir « Essai » ci-dessous.
 - Dépend du service public Sigstore (Fulcio, Rekor) : s'il est indisponible, le workflow échoue et la version n'est pas signée (on relance).
 
 ## Essai sans publier
-Onglet Actions → « Signature des versions » → **Run workflow** : même chaîne (archive, signature, vérification) sur la branche choisie, **sans** étiquette ni release ; les fichiers sont dans les artefacts. C'est ainsi qu'il a été essayé avant la première étiquette signée.
+Onglet Actions → « Signature des versions » → **Run workflow** : même chaîne (archive, signature, vérification) sur la branche choisie, **sans** étiquette ni release ; les fichiers sont dans les artefacts. C'est ainsi qu'il a été essayé avant la première étiquette signée (`v1.0.0-rc2`).
 
 ## Validé en réel, et ce qui ne l'a pas été
 - **Essayé en local** : `tools/verify_release.sh` avec un faux `cosign` (somme, arguments, refus), les contrôles statiques du workflow.
 - **Essayé avec le vrai `cosign` 2.4.1** (2026-11-30, conteneur local, artefacts du lancement manuel 46382158555 sur `main`) : signature vérifiée ; refus d'un autre dépôt attendu, d'une archive modifiée (somme recalculée ou non). Par un agent, **pas par un tiers**.
-- **Jamais vu** : une signature d'étiquette (aucune étiquette n'a été posée depuis la mise en place de la signature) ; la signature et le journal Sigstore ne s'essaient que sur GitHub.
+- **Vu sur une vraie étiquette** (`v1.0.0-rc2`, 2026-12-01, run 46629577380) : archive, somme et signature jointes à la release, téléchargées puis vérifiées avec `tools/verify_release.sh` et le vrai `cosign` 2.4.1 (en conteneur) : « AUTHENTIQUE ». Par un agent.
+- **Jamais vu** : la vérification d'une version **par un tiers** (critère du ticket #458).

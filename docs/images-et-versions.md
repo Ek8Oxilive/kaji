@@ -39,7 +39,7 @@ Un test (`backend/tests/test_images_pinned.py`) échoue si une image est ajouté
 ### Nommage
 `vMAJEUR.MINEUR.CORRECTIF`, avec un suffixe `-rcN` tant que la version n'est pas jugée stable : **`v1.0.0-rc1`** (existante), `v1.0.0-rc2`, … jusqu'au jalon J4, où `v1.0.0` sera décidée par le propriétaire (`docs/cadrage-prod-entreprise.md`). Après la 1.0.0 : correctif de sécurité ou de bogue = `CORRECTIF`+1 ; fonction nouvelle sans casse = `MINEUR`+1 ; casse (migration manuelle, variable renommée) = `MAJEUR`+1.
 
-Une version = **une étiquette Git** qui désigne un commit de `main` dont la CI est verte. Il n'y a pas d'image à publier (voir plus haut) : installer une version, c'est `git checkout <étiquette>` puis construire (`docs/installation-lab.md`, étape 8).
+Une version = **une étiquette Git** qui désigne un commit de `main` dont la CI est verte. Des images sont publiées à chaque étiquette (§ 3) ; installer une version, c'est `git checkout <étiquette>` puis construire, ou tirer ces images (`docs/installation-lab.md`, étape 8).
 
 ### Publier une version (décision et geste du propriétaire)
 1. `git checkout main && git pull` ; CI de `main` verte.
@@ -58,7 +58,7 @@ Une version = **une étiquette Git** qui désigne un commit de `main` dont la CI
 
 Les agents **ne créent ni ne poussent d'étiquette** sans demande explicite du propriétaire : publier est son geste.
 
-**Limite connue** : `v1.0.0-rc1` est une étiquette **légère** (sans message ni signature) posée sur le commit de la PR #424 ; elle n'est pas modifiée, les suivantes seront annotées.
+**Limite connue** : `v1.0.0-rc1` (PR #424) et `v1.0.0-rc2` (PR #569, créée par `gh release create` sur demande du propriétaire) sont des étiquettes **légères**, sans message ni signature ; elles ne sont pas modifiées.
 
 ## 3. Images publiées sur ghcr.io (option, ticket #539)
 À chaque étiquette `v*`, `.github/workflows/publish-images.yml` construit (amd64 et arm64) et publie `ghcr.io/ek8oxilive/kaji-backend` et `ghcr.io/ek8oxilive/kaji-web`, avec l'étiquette de la version et `latest`. `docker-compose.image.yml` les désigne ; `KAJI_VERSION` (`.env`) choisit la version.
@@ -67,6 +67,6 @@ docker compose -f docker-compose.yml -f docker-compose.image.yml pull
 docker compose -f docker-compose.yml -f docker-compose.image.yml up -d      # ajoute -f docker-compose.tls.yml avec HTTPS
 ```
 - **Qui publie** : la poussée de l'étiquette, geste du propriétaire (§ 2) ; **aucun agent** ne la fait. Le déclenchement manuel du workflow **construit sans publier** (essai), sauf si « publier » est coché.
-- **Première publication** : le paquet est créé **privé** par GitHub ; pour que les installations puissent le tirer sans compte, le propriétaire le passe en **public** (GitHub → profil → Packages → kaji-backend / kaji-web → Package settings → Change visibility).
+- **Visibilité** : `kaji-backend` et `kaji-web` sont **publics** (tirés sans compte le 2026-12-01). Un nouveau paquet à vérifier de la même façon ; s'il est privé, le propriétaire le passe en public (GitHub → profil → Packages → Package settings → Change visibility).
 - **Pas signées** : seules les sources le sont (`docs/signature.md`). Les images de base restent épinglées par empreinte (§ 1).
-- **Essayé le 2026-11-20** : déclenchement manuel **sans publier** : succès, amd64 et arm64 construits, rien publié. **Pas essayé** : la publication elle-même (étiquette `v*`), puis le `pull` des images.
+- **Essayé** : construction sans publier (2026-11-20) ; **publication de `v1.0.0-rc2`** (2026-12-01, run 46629577376) : amd64 et arm64, étiquettes `v1.0.0-rc2` et `latest` ; images tirées sans compte puis démarrées en amd64 sur un poste, sans HTTPS. **Pas essayé** : arm64 démarrée, images avec HTTPS.
