@@ -63,7 +63,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
 
   const createDash = useMutation({
     mutationFn: (body: { name: string; is_default: boolean; widgets: DashboardWidget[] }) =>
-      api<CustomDashboard>("/api/dashboards", { method: "POST", body: JSON.stringify(body) }),
+      api<CustomDashboard>("/api/dashboards", { method: "POST", body }),
     onSuccess: (created) => {
       qc.invalidateQueries({ queryKey: ["dashboards"] });
       setViewPref(String(created.id));
@@ -73,7 +73,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   });
   const updateDash = useMutation({
     mutationFn: ({ dashId, body }: { dashId: number; body: { name: string; is_default: boolean; widgets: DashboardWidget[] } }) =>
-      api<CustomDashboard>(`/api/dashboards/${dashId}`, { method: "PUT", body: JSON.stringify(body) }),
+      api<CustomDashboard>(`/api/dashboards/${dashId}`, { method: "PUT", body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboards"] }),
   });
   const deleteDash = useMutation({
