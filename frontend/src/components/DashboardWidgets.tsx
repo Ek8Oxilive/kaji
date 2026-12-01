@@ -49,9 +49,9 @@ const plain = (v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(2));
 
 function KpiTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface2/50 p-3">
+    <div className="panel rise p-4">
       <p className="text-xs text-muted">{label}</p>
-      <p className="text-xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
     </div>
   );
@@ -105,7 +105,7 @@ function ClusterSummaryWidget({ cfg, ctx }: { cfg: ClusterSummaryConfig; ctx: Wi
   }
   if (!tiles.length) return <p className="text-sm text-muted">{tr("Aucun indicateur sélectionné.")}</p>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => <KpiTile key={t.k} label={t.label} value={t.value} sub={t.sub} />)}
     </div>
   );

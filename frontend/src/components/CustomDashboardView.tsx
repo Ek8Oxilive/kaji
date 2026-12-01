@@ -215,7 +215,7 @@ export function CustomDashboardView({
                       {editing && (
                         <span className="cursor-grab select-none text-muted" title={tr("Glisser pour réordonner")} aria-hidden>⋮⋮</span>
                       )}
-                      <h3 className="truncate text-sm font-semibold">{w.title}</h3>
+                      <h3 className={`truncate ${framed || editing ? "text-sm font-semibold" : "text-sm font-medium uppercase tracking-wider text-muted"}`}>{w.title}</h3>
                     </div>
                     {editing && (
                       <div className="flex flex-wrap items-center gap-1">
