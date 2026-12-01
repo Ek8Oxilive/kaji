@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy.orm import Session
 
-from .. import audit, pveidentity
+from .. import audit, pveidentity, roles
 from ..adminsession import SECRET, TOKEN_ID, USER, AdminSession, sessions
 from ..config import get_settings
 from ..db import get_db
@@ -84,8 +84,15 @@ def admin_client(db: Session, factory: Factory, conn_id: int, s: AdminSession):
     if getattr(s, "kind", "token") == "ticket" and getattr(s, "ticket", None) is not None and getattr(s, "csrf", None) is not None:
         return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id="", token_secret="", ticket=s.ticket.get_secret_value(),
                                  csrf=s.csrf.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+    if s.kaji_token:
+        factory = _kaji_factory(factory)
     return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id=s.token_id, token_secret=s.secret.get_secret_value(),
                              verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+
+
+def _kaji_factory(factory: Factory) -> Factory:
+    """La fabrique qui envoie le jeton demandé SANS le remplacer par le jeton personnel de l'utilisateur : uniquement pour l'option « jeton de Kaji »."""
+    return getattr(factory, "unsubstituted", factory)
 
 
 def _as_admin(client):
@@ -97,7 +104,7 @@ def require_admin(conn_id: int, found: tuple[AdminUser, UserSession] = Depends(k
     """Dépendance des routes d'écriture de droits : refuse (403) s'il n'y a pas de session administrateur active pour cette connexion."""
     user, ksess = found
     s = sessions.get(ksess.id, conn_id)
-    if s is None:
+    if s is None or roles.normalize(user.role) != "admin":          # un compte rétrogradé ne se sert plus d'une session ouverte avant
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Session administrateur requise : ouvre-la depuis la page Accès")
     return user, s
 
@@ -219,12 +226,14 @@ async def open_with_password(body: TicketBody, conn_id: int, db: Session = Depen
 
 
 KAJI_TOKEN_OFF ="Option désactivée : ajoute KAJI_ADMIN_USE_KAJI_TOKEN=true au .env de Kaji (et donne les droits d'administration à son token), puis redémarre"
+KAJI_TOKEN_FORBIDDEN = "Impossible avec KAJI_REQUIRE_USER_TOKEN : le jeton de Kaji n'est jamais utilisé à la place d'un jeton personnel. Ouvre la session avec un jeton collé ou un mot de passe."
 
 
 @router.get("/kaji-token")
 def kaji_token_allowed(conn_id: int, found: tuple[AdminUser, UserSession] = Depends(kaji_session)):
     """L'option « ouvrir la session avec le token permanent de Kaji » est-elle activée ? (lecture seule)"""
-    return {"allowed": bool(get_settings().kaji_admin_use_kaji_token)}
+    s = get_settings()
+    return {"allowed": bool(s.kaji_admin_use_kaji_token and not s.kaji_require_user_token)}
 
 
 @router.post("/kaji-token", status_code=status.HTTP_201_CREATED)
@@ -236,10 +245,12 @@ async def open_with_kaji_token(conn_id: int, db: Session = Depends(get_db), fact
     c = Ctx(db, user, conn_id, "admin-session-open", f"{conn.user}!{conn.token_id}")
     if not get_settings().kaji_admin_use_kaji_token:
         c.refuse(KAJI_TOKEN_OFF, status.HTTP_403_FORBIDDEN)
+    if get_settings().kaji_require_user_token:
+        c.refuse(KAJI_TOKEN_FORBIDDEN, status.HTTP_403_FORBIDDEN)
     if not sessions.allow_attempt(user.id):
         c.refuse("Trop d'essais : attends une minute", status.HTTP_429_TOO_MANY_REQUESTS)
     p = _params(conn)
-    client = _as_admin(factory(**p))
+    client = _as_admin(_kaji_factory(factory)(**p))
     try:
         perms = await client.get("/access/permissions")
     except httpx.HTTPError as e:
@@ -248,7 +259,7 @@ async def open_with_kaji_token(conn_id: int, db: Session = Depends(get_db), fact
         raise err from None
     finally:
         await client.aclose()
-    s = sessions.open(ksess.id, user.id, conn_id, conn.user, conn.token_id, SecretStr(p["token_secret"]))
+    s = sessions.open(ksess.id, user.id, conn_id, conn.user, conn.token_id, SecretStr(p["token_secret"]), kaji_token=True)
     c.log("started", "session de 30 minutes ouverte avec le token permanent de Kaji (option activée)")
     return {**_status(s), **shape_permissions(perms)}
 

@@ -115,6 +115,7 @@ def personal_factory(base: Factory, user_id: int) -> Factory:
         return user_id if has or settings.kaji_require_user_token else 0
 
     factory.scope_for = scope_for                    # type: ignore[attr-defined]
+    factory.unsubstituted = base                     # type: ignore[attr-defined]  (SEUL usage : la session administrateur ouverte avec le jeton de Kaji, réservée aux administrateurs)
     return factory
 
 
