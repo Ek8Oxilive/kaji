@@ -25,4 +25,4 @@ Une écriture à la fois, `confirm: true` **et l'identifiant complet `utilisateu
 - Audit `token-create` et `token-revoke` (succès, refus, erreur), sans secret.
 
 ## Limites
-Essai réel (création d'un jeton chez Proxmox) : voir `docs/REPRISE.md` ; il faut une session administrateur et un utilisateur `pve` jetable. L'ouverture de la session administrateur **par mot de passe** (pour les opérations interdites aux jetons, comme la double authentification) est tapée par le propriétaire. Les tokens existants de l'utilisateur de Kaji ou de `root@pam` restent gérables dans l'interface de Proxmox.
+Essai réel (création d'un jeton chez Proxmox) : voir `docs/historique.md` ; il faut une session administrateur et un utilisateur `pve` jetable. L'ouverture de la session administrateur **par mot de passe** (pour les opérations interdites aux jetons, comme la double authentification) est tapée par le propriétaire. Les tokens existants de l'utilisateur de Kaji ou de `root@pam` restent gérables dans l'interface de Proxmox.

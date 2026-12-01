@@ -21,4 +21,4 @@ Corps : `node`, `gtype` (`qemu` / `lxc`), `vmid`, `action` (`start`, `shutdown`,
 
 ## Validation
 Faux Proxmox strict (`tests/test_scheduler.py`, `test_schedules.py`, `test_schedulespec.py` : créneau jamais rejoué, fuseau, passage à l'heure d'été, machines protégées, modèles, erreurs sans fuite, boucle, rôles, isolation par connexion), 21 mutations tuées.
-**Pas essayé en réel** : voir `docs/REPRISE.md`.
+**Pas essayé en réel** : voir `docs/historique.md`.

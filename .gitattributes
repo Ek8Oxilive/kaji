@@ -1,4 +1,5 @@
-# Fusions sans conflit pour les fichiers que PC A et PC B éditent tous les deux (lignes ajoutées de chaque côté : on garde les deux).
-docs/REPRISE.md merge=union
+# Fusions sans conflit pour les fichiers que plusieurs agents complètent (lignes ajoutées de chaque côté : on garde les deux).
+# docs/REPRISE.md n'y est PAS : c'est une page courte qu'on remplace, un conflit se résout à la main (sinon elle ne fait que grossir).
+docs/historique.md merge=union
 backend/tests/routes_manifest.txt merge=union
 CHANGELOG.md merge=union

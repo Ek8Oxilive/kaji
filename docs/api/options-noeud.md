@@ -17,4 +17,4 @@ Schéma lu sur `apidoc.js` de Proxmox 9 : `GET` (droit `Sys.Audit`) et `PUT /nod
 
 ## Validation
 Faux Proxmox strict (`backend/tests/test_node_options.py` : clés, formats `wakeonlan`, bornes, digest, relecture de chaque option), 44 tests, 20 mutations tuées.
-**Essai réel** : voir `docs/REPRISE.md` (ligne « Options du nœud »).
+**Essai réel** : voir `docs/historique.md` (ligne « Options du nœud »).

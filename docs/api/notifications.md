@@ -17,7 +17,7 @@ Mot de passe SMTP, jeton Gotify, **valeurs** des en-têtes et des secrets d'un w
 - Règles : `match_field`, `match_severity` (`info`, `notice`, `warning`, `error`, `unknown`), `match_calendar`, `mode` (`all` ou `any`), `invert`, `targets`.
 
 ## Validation
-Faux Proxmox (`backend/tests/test_notifications_read.py`) qui renvoie les secrets en clair, 19 mutations. Essais réels : voir `docs/REPRISE.md`.
+Faux Proxmox (`backend/tests/test_notifications_read.py`) qui renvoie les secrets en clair, 19 mutations. Essais réels : voir `docs/historique.md`.
 
 ## Écriture (étape 2)
 Droit Proxmox : `Mapping.Modify` sur `/mapping/notifications` (plus `Sys.Audit` ou `Sys.Modify` sur `/`) ; page « Accès » : `notifications-write`. **Toute écriture exige `confirm=true`** (400 sinon, booléen strict) ; `dry_run=true` renvoie `params` (secrets masqués) sans rien écrire.

@@ -1,7 +1,7 @@
 """`install.sh` (installation express, jalon J1, ticket #538), essayé avec un FAUX `docker`, un FAUX `curl` et un vrai `git` sur un dépôt temporaire.
 
 Ce qui est vérifié ici : l'enchaînement, les refus, les droits du `.env`, l'absence de fuite de la clé dans la sortie, le choix des fichiers Compose, l'idempotence.
-Ce que ces tests ne prouvent PAS : l'installation de Docker (Debian / Ubuntu), le vrai démarrage des conteneurs (essayé à la main, voir `docs/REPRISE.md`).
+Ce que ces tests ne prouvent PAS : l'installation de Docker (Debian / Ubuntu), le vrai démarrage des conteneurs (essayé à la main, voir `docs/historique.md`).
 """
 import os
 import shutil

@@ -31,4 +31,4 @@ Une propriété d'un autre type est refusée (422). Les identifiants hexadécima
 - Le **chemin USB** (`bus-port`) est construit depuis `busnum` et `port` du matériel détecté (absent pour un contrôleur racine) : **pas encore vérifié sur une entrée réellement utilisée par une VM**.
 
 ## Tests
-Faux Proxmox strict (`backend/tests/test_mappings.py`) : formats, paramètres autorisés par type, `digest`, `map` obligatoire au `PUT` USB ; 17 mutations tuées. Essais réels : voir `docs/REPRISE.md`.
+Faux Proxmox strict (`backend/tests/test_mappings.py`) : formats, paramètres autorisés par type, `digest`, `map` obligatoire au `PUT` USB ; 17 mutations tuées. Essais réels : voir `docs/historique.md`.

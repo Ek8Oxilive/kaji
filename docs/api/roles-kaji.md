@@ -26,4 +26,4 @@ Préfixe `/api/kaji-users`. Qui peut se connecter à **Kaji** (pas à Proxmox : 
 Garde-fous : on ne se supprime pas et on ne change pas son propre rôle ; il reste toujours au moins un administrateur ; aucun mot de passe n'est renvoyé ni journalisé ; audit `kaji-user-create|update|delete`.
 
 ## Validation
-`backend/tests/test_roles.py` (politique en fonction pure, API avec plusieurs comptes réels, migration), mutations tuées. **Pas vu en réel** : voir `docs/REPRISE.md`. **Limite** : les rôles protègent l'accès à Kaji ; quiconque a un compte administrateur de Kaji agit avec le jeton de Kaji sur Proxmox.
+`backend/tests/test_roles.py` (politique en fonction pure, API avec plusieurs comptes réels, migration), mutations tuées. **Pas vu en réel** : voir `docs/historique.md`. **Limite** : les rôles protègent l'accès à Kaji ; quiconque a un compte administrateur de Kaji agit avec le jeton de Kaji sur Proxmox.
