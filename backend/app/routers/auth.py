@@ -2,11 +2,11 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, roles, scope
+from .. import audit, passwordpolicy, roles, scope
 from ..adminsession import sessions as admin_sessions
 from ..config import get_settings
 from ..db import get_db
@@ -32,12 +32,23 @@ class Credentials(BaseModel):
 
 class SetupRequest(Credentials):
     password: str = Field(min_length=12, max_length=256)
+
+    @model_validator(mode="after")
+    def _policy(self):
+        passwordpolicy.check(self.password, self.username)
+        return self
+
     setup_token: str | None = Field(default=None, max_length=256, description="Jeton de première configuration (`KAJI_SETUP_TOKEN`), s'il est défini")
 
 
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=12, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def _policy(cls, v: str) -> str:
+        return passwordpolicy.check(v)
 
 
 def _now() -> datetime:

@@ -20,7 +20,7 @@ import sys
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import audit
+from . import audit, passwordpolicy
 from .models import AdminUser, UserSession
 from .security import hash_password
 
@@ -35,6 +35,10 @@ def reset_password(db: Session, new_password: str, username: str | None = None) 
     """Change le mot de passe d'un administrateur existant et révoque TOUTES ses sessions. Renvoie son nom."""
     if len(new_password) < MIN_LENGTH:
         raise AdminError(f"Le mot de passe doit faire au moins {MIN_LENGTH} caractères.")
+    try:
+        passwordpolicy.check(new_password)
+    except ValueError as e:
+        raise AdminError(str(e)) from None
     users = db.scalars(select(AdminUser)).all()
     if not users:
         raise AdminError("Aucun compte administrateur : crée-le depuis l'interface (première configuration).")
