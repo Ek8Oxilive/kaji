@@ -28,7 +28,7 @@ def _sequence(s: str) -> bool:
 def check(password: str, username: str | None = None) -> str:
     """Le mot de passe, ou `ValueError` (message sans la valeur)."""
     flat = re.sub(r"[^a-z0-9]", "", password.lower())
-    base = _SUFFIX.match(flat).group(1)
+    base = _SUFFIX.fullmatch(flat).group(1)
     if len(set(password)) < 5 or _repeats(password.lower()) or _repeats(flat) or _sequence(password.lower()) or _sequence(flat):
         raise ValueError("Mot de passe trop prévisible : évite les répétitions et les suites (une phrase de passe longue est idéale)")
     if flat in COMMON or base in COMMON or any(w in flat and len(flat) - len(w) <= 4 for w in COMMON):
