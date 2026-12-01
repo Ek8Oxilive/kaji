@@ -107,6 +107,7 @@ def test_containers_are_hardened():
     web = _service(BASE, "web")
     assert "cap_drop: [ALL]" in web and "no-new-privileges:true" in web
     assert set(re.search(r"cap_add: \[(.*?)\]", web).group(1).split(", ")) == {"CHOWN", "SETUID", "SETGID", "NET_BIND_SERVICE"}
+    assert all(re.search(r"pids_limit: \d+", t) and re.search(r"mem_limit: \d+[mg]", t) for t in (backend, web, _service(TLS, "tls")))
     tls = _service(TLS, "tls")
     assert "cap_drop: [ALL]" in tls and "cap_add: [NET_BIND_SERVICE]" in tls and "no-new-privileges:true" in tls
 
