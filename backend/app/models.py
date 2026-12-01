@@ -264,3 +264,14 @@ class CustomDashboard(Base):
     widgets_json: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AppBranding(Base):
+    """Logo optionnel d'entreprise affiché au-dessus du nom du cluster sur le tableau de bord."""
+
+    __tablename__ = "app_branding"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
