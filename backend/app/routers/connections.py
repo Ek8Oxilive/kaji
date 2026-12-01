@@ -1,5 +1,6 @@
 import logging
 import re
+import unicodedata
 from collections.abc import Callable
 
 import httpx
@@ -33,6 +34,13 @@ class ConnectionBase(BaseModel):
     user: str = Field(min_length=3, max_length=100, description="ex. kaji@pve")
     token_id: str = Field(min_length=1, max_length=100)
     verify_ssl: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def _valid_name(cls, v: str) -> str:
+        if any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in v):
+            raise ValueError("Le nom ne peut pas contenir de caractère de contrôle ni de sens d'écriture")
+        return v
 
     @field_validator("host")
     @classmethod

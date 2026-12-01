@@ -84,12 +84,10 @@ def _session_of(request: Request, db: Session, *, enforce: bool = True) -> tuple
     if sess is None or user is None or sess.user_id != uid or _aware(sess.expires_at) < _now():
         return None
     if enforce and not roles.allowed(user.role, request.method, request.url.path):
-        audit.record(db, username=user.username, connection_id=None, action="role-refused", target=f"{request.method} {request.url.path}"[:200],
-                     status="error", detail=f"rôle {roles.normalize(user.role)}")
+        audit.record_refusal(db, username=user.username, action="role-refused", target=f"{request.method} {request.url.path}"[:200], detail=f"rôle {roles.normalize(user.role)}")
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Ton rôle ne permet pas cette action")
     if enforce and roles.normalize(user.role) != "admin" and (limits := scope.scope_of(db, user.id)) is not None and not scope.allowed(limits, request.method, request.url.path):
-        audit.record(db, username=user.username, connection_id=None, action="scope-refused", target=f"{request.method} {request.url.path}"[:200], status="error",
-                     detail="hors du périmètre du compte")
+        audit.record_refusal(db, username=user.username, action="scope-refused", target=f"{request.method} {request.url.path}"[:200], detail="hors du périmètre du compte")
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cette action sort du périmètre de ton compte")
     return user, sess
 
