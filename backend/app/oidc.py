@@ -223,7 +223,7 @@ async def verify_id_token(doc: dict, id_token: str, nonce: str, s=None) -> dict:
 def resolve_user(db: Session, issuer: str, claims: dict, s=None, groups=()) -> AdminUser | None:
     """Le compte de Kaji de cette personne, ou `None` (refus).
     1. déjà reliée : `(émetteur, sub)` → son compte (le nom a pu changer chez le fournisseur : le lien fait foi) ;
-    2. sinon, le champ `KAJI_OIDC_USERNAME_CLAIM` désigne un compte EXISTANT qui n'est relié à personne d'autre : on le relie ;
+    2. sinon, le champ `KAJI_OIDC_USERNAME_CLAIM` désigne un compte EXISTANT **non administrateur** qui n'est relié à personne d'autre : on le relie (un administrateur n'est jamais relié par son nom) ;
     3. sinon, avec `KAJI_OIDC_AUTO_CREATE`, un compte neuf (rôle des groupes si la correspondance est configurée, sinon rôle par défaut ; administrateur SEULEMENT par groupe ; mot de passe inconnu de tous).
     Le rôle d'un compte existant est ensuite recalculé d'après les groupes par l'appelant (`app/rolemap.py`)."""
     s = s or get_settings()
@@ -239,8 +239,8 @@ def resolve_user(db: Session, issuer: str, claims: dict, s=None, groups=()) -> A
         return None
     user = db.scalar(select(AdminUser).where(AdminUser.username == name))
     if user is not None:
-        if roles.normalize(user.role) == "admin" and not s.kaji_oidc_allow_admin:
-            return None
+        if roles.normalize(user.role) == "admin":
+            return None                                                  # un compte administrateur n'est JAMAIS relié par son nom seul (`preferred_username` n'est ni unique ni vérifié) ; il faut un lien `(émetteur, sub)` déjà posé
         if db.scalar(select(UserIdentity).where(UserIdentity.issuer == issuer, UserIdentity.user_id == user.id)) is not None:
             return None                                                  # ce compte est déjà relié à UNE AUTRE personne : un nom repris ne donne pas accès
     elif s.kaji_oidc_auto_create and (new_role := rolemap.new_account_role(s, "oidc", groups)) is not None:

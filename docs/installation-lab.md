@@ -220,8 +220,8 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_OIDC_SCOPES` | `openid profile` | Périmètres demandés (`openid` est toujours ajouté). |
 | `KAJI_OIDC_USERNAME_CLAIM` | `preferred_username` | Champ du jeton qui désigne le compte de Kaji (lettres, chiffres, `.`, `_`, `-`, 3 à 64 caractères). |
 | `KAJI_OIDC_AUTO_CREATE` | `false` | `true` : crée un compte neuf à la première connexion SSO ; sinon la personne doit déjà avoir un compte de Kaji. |
-| `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, jamais administrateur (seulement par un groupe). |
-| `KAJI_OIDC_ALLOW_ADMIN` | `true` | `false` : les administrateurs ne se connectent pas par le SSO (mot de passe local seulement). |
+| `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, **jamais** administrateur. |
+| `KAJI_OIDC_ALLOW_ADMIN` | `false` | `true` : les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. |
 | `KAJI_OIDC_GROUPS_CLAIM` | `groups` | Champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur). |
 | `KAJI_OIDC_ADMIN_GROUP` | vide | Nom **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_OIDC_OPERATOR_GROUP` | vide | Nom exact du groupe dont les membres sont opérateurs. |
@@ -242,6 +242,7 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_LDAP_ADMIN_GROUP` | vide | DN **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_LDAP_OPERATOR_GROUP` | vide | DN exact du groupe dont les membres sont opérateurs. |
 | `KAJI_LDAP_LABEL` | `Annuaire` | Texte de la case de l'écran de connexion. |
+| `KAJI_WEBHOOK_ALLOW_PRIVATE` | `false` | Webhooks d'alerte envoyés par Kaji : `false` = adresses publiques seulement (privées, CGNAT, ULA, boucle locale refusées ; nom DNS résolu avant l'envoi) ; `true` = réseau local permis (boucle locale toujours refusée). |
 | `KAJI_TOKEN_CREATE_MAX_DAYS` | `365` (défaut) | Jetons Proxmox créés par l'administrateur depuis Kaji (page « Accès ») : **l'expiration est obligatoire** et au plus ce nombre de jours (`0` = facultative, déconseillé). |
 | `KAJI_MAX_CONCURRENT_REQUESTS` | `100` (défaut) | Requêtes simultanées au plus ; au-delà, **503** immédiat au lieu d'un blocage (`docs/robustesse.md`). |
 | `KAJI_SCHEDULER` | `true` (défaut) | Planificateur d'actions et alertes. **Une seule instance de Kaji** doit tourner, sinon actions et alertes sont doublées. |

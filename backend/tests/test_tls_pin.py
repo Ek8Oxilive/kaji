@@ -289,9 +289,9 @@ def test_changing_the_host_or_port_drops_the_pin(api, server):
     pin(c, cid, tlspin.fingerprint_of_der(der(server.cert)))
     assert c.patch(f"/api/connections/{cid}", json={"name": "renommée"}).json()["tls_pinned"] is True         # un autre champ ne le touche pas
     assert c.patch(f"/api/connections/{cid}", json={"token_secret": "autre-secret"}).json()["tls_pinned"] is True
-    r = c.patch(f"/api/connections/{cid}", json={"port": server.port + 1})
+    r = c.patch(f"/api/connections/{cid}", json={"port": server.port + 1, "token_secret": "autre-secret"})
     assert r.status_code == 200 and r.json()["tls_pinned"] is False and r.json()["tls_fingerprint"] is None
-    r = c.patch(f"/api/connections/{cid}", json={"port": server.port})
+    r = c.patch(f"/api/connections/{cid}", json={"port": server.port, "token_secret": "autre-secret"})
     assert r.json()["tls_pinned"] is False
 
 

@@ -79,7 +79,7 @@ async def sso_callback(request: Request, code: str | None = None, state: str | N
         return _refuse(db, request, "aucun compte de Kaji pour cette personne")
     if change := rolemap.apply(db, user, rolemap.target_role(s, "oidc", groups)):                  # groupes → rôle, à chaque connexion (sans groupe configuré : rien)
         audit.record(db, username=user.username, connection_id=None, action="role-sync", target="oidc", status="started", detail=f"rôle {change[0]} → {change[1]} (groupes du fournisseur)")
-    throttle.reset(f"sso:{_ip(request)}")
+    # pas de remise à zéro de l'adresse sur un succès : la fenêtre expire d'elle-même (voir routers/auth.py)
     resp = RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
     _start_session(db, resp, user.id)
     resp.delete_cookie(COOKIE, path=PATH)                                               # l'état ne sert qu'une fois

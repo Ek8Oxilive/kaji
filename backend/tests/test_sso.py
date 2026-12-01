@@ -193,6 +193,7 @@ def test_openid_is_always_in_the_scopes_and_unsafe_scopes_are_dropped(idp):
 def _groups(idp, admin="informatique", operator="exploitation", auto=True):
     idp.setenv("KAJI_OIDC_ADMIN_GROUP", admin)
     idp.setenv("KAJI_OIDC_OPERATOR_GROUP", operator)
+    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")                      # le groupe administrateur ne donne le rôle que si le réglage l'autorise (défaut : non)
     idp.setenv("KAJI_OIDC_AUTO_CREATE", "true" if auto else "false")
     get_settings.cache_clear()
 
@@ -242,31 +243,56 @@ def test_without_a_configured_group_sso_never_changes_a_role(idp):
 
 def test_the_last_administrator_is_not_demoted_by_sso(idp):
     _groups(idp)
+    with Session(get_engine()) as db:
+        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
+        db.commit()
     idp.claims = {"sub": "sub-admin", "preferred_username": "admin", "groups": []}
     assert go(idp)[0].headers["location"] == "/" and _role("admin") == "admin" and rows("role-sync") == []
 
 
-def test_an_existing_administrator_can_sign_in_through_sso_by_default(idp):
+def test_an_existing_administrator_is_refused_by_sso_by_default(idp):
+    """Revue #449 (M2) : défaut `KAJI_OIDC_ALLOW_ADMIN=false`."""
+    assert get_settings().kaji_oidc_allow_admin is False
     idp.claims = {"sub": "sub-admin", "preferred_username": "admin"}
-    back, b, _q = go(idp)
-    assert back.status_code == 303 and back.headers["location"] == "/" and "kaji_session" in back.headers["set-cookie"]
-    assert b.get("/api/auth/me").json()["role"] == "admin"
-
-
-def test_administrators_can_be_reserved_to_the_local_password_for_new_and_already_linked_accounts(idp):
-    idp.claims = {"sub": "sub-admin", "preferred_username": "admin"}
-    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "false")
-    get_settings.cache_clear()
-    back, _b, _q = go(idp)                                                                          # jamais relié : refusé par le nom
-    assert back.headers["location"] == "/?sso=erreur"
+    back, _b, _q = go(idp)
+    assert back.headers["location"] == "/?sso=erreur" and "kaji_session" not in back.headers.get("set-cookie", "")
     with Session(get_engine()) as db:
         assert db.scalars(select(UserIdentity)).all() == []
+
+
+def test_an_administrator_is_never_linked_by_name_alone_even_when_admins_are_allowed(idp):
     idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
     get_settings.cache_clear()
-    assert go(idp)[0].headers["location"] == "/"                                                    # relié
+    idp.claims = {"sub": "sub-intrus", "preferred_username": "admin"}                                # un tiers qui a choisi le nom `admin` chez le fournisseur
+    back, _b, _q = go(idp)
+    assert back.headers["location"] == "/?sso=erreur" and "kaji_session" not in back.headers.get("set-cookie", "")
+    with Session(get_engine()) as db:
+        assert db.scalars(select(UserIdentity)).all() == []
+        assert db.scalar(select(AdminUser).where(AdminUser.username == "admin")).role == "admin"
+
+
+def test_an_administrator_already_linked_can_sign_in_when_admins_are_allowed(idp):
+    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
+    get_settings.cache_clear()
+    with Session(get_engine()) as db:
+        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
+        db.commit()
+    idp.claims = {"sub": "sub-admin", "preferred_username": "autre-nom"}
+    back, b, _q = go(idp)
+    assert back.headers["location"] == "/" and b.get("/api/auth/me").json()["role"] == "admin"
+
+
+def test_administrators_can_be_reserved_to_the_local_password_even_when_already_linked(idp):
+    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
+    get_settings.cache_clear()
+    with Session(get_engine()) as db:
+        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
+        db.commit()
+    idp.claims = {"sub": "sub-admin", "preferred_username": "admin"}
+    assert go(idp)[0].headers["location"] == "/"
     idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "false")
     get_settings.cache_clear()
-    assert go(idp)[0].headers["location"] == "/?sso=erreur"                                         # déjà relié, mais le réglage le refuse maintenant
+    assert go(idp)[0].headers["location"] == "/?sso=erreur"                                         # déjà relié, mais le réglage le refuse
 
 
 def test_a_known_person_gets_a_session_and_is_linked(idp):
@@ -522,13 +548,12 @@ def test_five_refusals_block_the_address_before_any_call_to_the_provider(idp):
     assert TestClient(app).get("/api/auth/oidc/callback?code=x&state=y", follow_redirects=False).headers["location"] == "/?sso=trop"
 
 
-def test_a_success_clears_the_failure_counter(idp):
+def test_a_success_does_not_clear_the_failure_counter(idp):
     for _ in range(4):
         go(idp, _state="mauvais")
-    assert go(idp)[0].headers["location"] == "/"                                                     # un succès efface les échecs de cette adresse
-    for _ in range(4):
-        go(idp, _state="mauvais")                                                                    # 8 échecs au total : sans remise à zéro l'adresse serait bloquée
-    assert go(idp)[0].headers["location"] == "/" and not throttle.blocked("sso:testclient")
+    assert go(idp)[0].headers["location"] == "/"                                                     # un succès n'efface PAS les échecs de l'adresse (revue #449, M1)
+    go(idp, _state="mauvais")                                                                        # 5e échec
+    assert throttle.blocked("sso:testclient")
 
 
 def test_no_secret_code_or_token_reaches_the_audit_or_any_response(idp):

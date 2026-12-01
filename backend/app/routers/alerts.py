@@ -17,7 +17,7 @@ from ..alertspec import MAX_RULES_PER_CONNECTION, RuleBody, check_rule
 from ..config import get_settings
 from ..crypto import decrypt, encrypt
 from ..db import get_db
-from ..isospec import check_url
+from ..isospec import check_public_literal, check_url
 from ..models import AdminUser, AlertEvent, AlertRule
 from .auth import current_user
 from .connections import _get_or_404
@@ -51,7 +51,7 @@ def _validated(db, user, conn_id, action, body: RuleBody) -> str | None:
     if body.webhook_url is None:
         return None
     try:
-        check_url(body.webhook_url)
+        (check_url if get_settings().kaji_webhook_allow_private else check_public_literal)(body.webhook_url)
     except ValueError as e:
         _refuse(db, user, conn_id, action, body.name, f"Adresse du webhook refusée : {e}", status.HTTP_422_UNPROCESSABLE_CONTENT)
     return encrypt(get_settings().kaji_secret_key, body.webhook_url)
