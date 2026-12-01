@@ -136,6 +136,22 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"      # une NOUVELL
 
 **Un jeton personnel expire** : Kaji cesse de l'utiliser à la date retenue (au plus `KAJI_USER_TOKEN_MAX_DAYS` jours après l'enregistrement) et le dit clairement ; l'utilisateur en crée un nouveau dans Proxmox et l'enregistre.
 
+## Export de l'audit (fichier JSON, syslog)
+Désactivé par défaut : l'audit reste dans la base. Pour en envoyer aussi une copie à l'extérieur, ajoute à `.env` (format, garanties et limites : [api/audit-export.md](api/audit-export.md)) :
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `KAJI_AUDIT_FILE` | chemin **absolu** d'un fichier, une ligne JSON par événement, droits `600` ; dans Docker, mets-le dans le volume `/data` (`/data/audit.jsonl`), sinon il disparaît avec le conteneur | vide : pas de fichier |
+| `KAJI_AUDIT_FILE_MAX_MB` | taille à partir de laquelle le fichier tourne (1 à 1024) | `10` |
+| `KAJI_AUDIT_FILE_BACKUPS` | nombre d'anciens fichiers gardés (0 à 1000 ; **0 = pas de rotation, le fichier grossit sans limite**) | `10` |
+| `KAJI_AUDIT_SYSLOG` | `udp://hôte:port` ou `tcp://hôte:port`, **en clair** (réseau de confiance seulement) | vide : pas de syslog |
+| `KAJI_AUDIT_RETENTION_DAYS` | conservation **dans la base** (0 = indéfinie) | `365` |
+
+- Applique : `docker compose up -d --force-recreate backend` (avec le HTTPS de Caddy, garde les deux fichiers Compose). Retour arrière : retire les lignes et recrée de même.
+- Contrôle : `docker compose exec -T backend tail -n 3 /data/audit.jsonl`.
+- Une configuration invalide empêche Kaji de démarrer ; un serveur syslog injoignable, non.
+- Essayé avec le vrai Docker (`tools/essai_docker.sh audit` : collecteur rsyslog jetable). **Jamais vu** : un vrai SIEM.
+
 ## Proxmox lent ou injoignable, utilisateurs simultanés
 - Un Proxmox injoignable ou lent ne bloque ni la connexion à Kaji ni les pages qui n'en dépendent pas : le délai vers Proxmox est de 15 s, les erreurs sont lisibles (502 si la réponse n'est pas du JSON Proxmox).
 - `KAJI_MAX_CONCURRENT_REQUESTS` (défaut **100**, `0` = sans limite) : au-delà, Kaji répond **503 tout de suite** avec `Retry-After` au lieu de tout bloquer. Le pool de connexions à la base (50 + 100 de débordement) est fixe.

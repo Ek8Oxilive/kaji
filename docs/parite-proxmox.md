@@ -157,15 +157,15 @@ pas des fonctions de Proxmox VE. Kaji gère en revanche leur **intégration** da
 2. **L'ordre ci-dessus te convient-il ?** (en particulier : console avant le réseau).
 3. **Ceph : as-tu Ceph ou comptes-tu en utiliser ?** Sans Ceph sur ton cluster, M12 ne pourra se tester que sur le banc imbriqué.
 
-## Jalons J : mise en production (état au 2026-11-17)
+## Jalons J : mise en production (état au 2026-11-17 ; J2 au 2026-12-01)
 
 **Verdict : Kaji n'est pas prêt pour la production en entreprise.** Il est utilisable en lab (J1 en grande partie). La suite exige des preuves en réel et des relectures que ni cet agent ni les tests ne peuvent fournir.
 
 | Jalon | Contenu | Reste ouvert | État |
 |---|---|---|---|
 | **J1** lab | Guide d'installation, versions épinglées, `SECURITY.md`, `CHANGELOG.md` livrés | #428 installation par une autre personne ; #429 sauvegarde et restauration de bout en bout (essai Docker fait, voir `tools/essai_docker.sh`) | 🟡 |
-| **J2** pilote | Jeton par utilisateur, jeton de service, SSO, TOTP, audit exportable, limiteur, rôles par périmètre : codés et testés | #440 à #448 : preuve en réel (journal Proxmox nominatif, vue d'un compte restreint, SSO avec un vrai fournisseur) ; voir `docs/pilote-criteres-de-sortie.md` | 🟡 code livré, preuves en réel manquantes |
+| **J2** pilote | Jeton par utilisateur, jeton de service, SSO, TOTP, audit exportable, limiteur, rôles par périmètre : codés et testés | #441, #442, #445, #447, #448 : preuves en réel (jeton de service, formulaire de jeton, vrai collecteur, vue d'un compte restreint) ; Active Directory réel (VM 107, avec Enzo). #440 et #443 fermés le 2026-12-01 (journal Proxmox nominatif vu ; SSO vu avec un Keycloak de test) ; voir `docs/pilote-criteres-de-sortie.md` | 🟡 code livré, preuves en réel manquantes |
 | **J3** durcissement | Robustesse (#457) et mise à jour entre versions (#456) faites | #449 relecture de sécurité par un tiers ; #450 test d'intrusion ; #451 corrections ; #452 cluster de 3 nœuds et HA ; #453 ZFS ; #454 Ceph ; #455 PBS | 🟡 |
 | **J4** stable | Signature, SBOM, support, runbook | #458 version signée ; #459 SBOM ; #460 politique de support ; #461 runbook ; #462 installation par un exploitant tiers ; #463 décision « stable » | ⬜ |
 
-**Quand sera-t-il prêt ?** Quand J2 a ses preuves en réel, que J3 a sa relecture tierce et son test d'intrusion avec les constats corrigés, et que J4 est livré. Ces étapes dépendent du propriétaire (mots de passe, jetons, fournisseur SSO, tiers). Il n'y a pas de date : la décision revient au propriétaire (#463).
+**Quand sera-t-il prêt ?** Quand J2 a ses preuves en réel, que J3 a sa relecture tierce et son test d'intrusion avec les constats corrigés, et que J4 est livré. Ces étapes dépendent du propriétaire (mots de passe, jetons, tiers). Il n'y a pas de date : la décision revient au propriétaire (#463).
