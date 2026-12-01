@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     kaji_ldap_groups_attr: str = "memberOf"         # attribut de l'entrée qui liste les groupes (DN complets) ; Active Directory : memberOf (groupes DIRECTS seulement)
     kaji_ldap_admin_group: str = ""                 # DN du groupe dont les membres sont administrateurs de Kaji (vide : aucune correspondance, rôles inchangés) ; correspondance exacte
     kaji_ldap_operator_group: str = ""              # DN du groupe dont les membres sont opérateurs
+    kaji_webhook_allow_private: bool = False     # `false` (défaut, revue #449) : les webhooks d'alerte envoyés par Kaji ne partent que vers des adresses publiques (privées, CGNAT, ULA, boucle locale refusées, nom DNS résolu avant l'envoi) ; `true` : réseau local permis (Gotify, Mattermost internes…)
     kaji_ldap_allow_admin: bool = True           # idem SSO : un administrateur existant peut se connecter par l'annuaire ; `false` les réserve au mot de passe local
     kaji_ldap_label: str = "Annuaire"
     # Identifiants de machines que Kaji refuse de supprimer, quoi qu'il arrive (ex. "105,108")

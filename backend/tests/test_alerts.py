@@ -220,6 +220,24 @@ def test_one_broken_rule_does_not_stop_the_others(env, monkeypatch):
 
 
 # ------------------------------------------------------------------ envoi réel (HTTP simulé)
+PUBLIC_IP = "93.184.216.34"
+
+
+@pytest.fixture(autouse=True)
+def _dns(monkeypatch):
+    """Aucun vrai DNS dans les tests : `hooks.example.org` se résout vers une adresse publique ; `names` permet d'en faire pointer un autre ailleurs."""
+    names: dict[str, list[str]] = {}
+
+    async def fake(host):
+        import ipaddress as ip
+        try:
+            return [str(ip.ip_address(host))]
+        except ValueError:
+            return names.get(host, [PUBLIC_IP])
+    monkeypatch.setattr(AL, "_resolve", fake)
+    return names
+
+
 def _with_transport(monkeypatch, handler):
     real = httpx.AsyncClient
     monkeypatch.setattr(AL.httpx, "AsyncClient", lambda **kw: real(**kw, transport=httpx.MockTransport(handler)))
@@ -273,3 +291,38 @@ def test_hostile_resources_are_neutralised():
     assert m["nodes"]["ok "] == {"online": True, "cpu": None, "mem": None}
     assert m["nodes"]["n"] == {"online": True, "cpu": None, "mem": None} and m["nodes"]["big"]["cpu"] == 100 and m["nodes"]["big"]["mem"] == 100 and m["storages"] == {}
     assert S.read_measures(None) == {"nodes": {}, "storages": {}} and S.read_measures({"a": 1}) == {"nodes": {}, "storages": {}}
+
+
+@pytest.mark.parametrize("url", ["http://10.0.0.5/x", "http://100.64.0.1/x", "http://[fd00::1]/x", "http://192.168.1.9:8080/x", "http://172.16.0.1/x", "http://[::ffff:10.0.0.5]/x"])
+def test_private_addresses_are_never_called_by_default(monkeypatch, url):
+    """Revue #449 (F4) : privées, CGNAT et ULA refusées à l'envoi."""
+    calls = []
+    _with_transport(monkeypatch, lambda r: calls.append(r) or httpx.Response(200))
+    assert asyncio.run(AL.send_webhook(url, "t", {})) is False and not calls
+
+
+def test_a_name_pointing_to_a_local_address_is_refused_and_the_dns_is_resolved_before_sending(monkeypatch, _dns):
+    calls = []
+    _with_transport(monkeypatch, lambda r: calls.append(r) or httpx.Response(200))
+    for answer in (["127.0.0.1"], ["10.1.2.3"], [PUBLIC_IP, "127.0.0.1"], ["::1"]):
+        _dns["rebind.example.org"] = answer
+        assert asyncio.run(AL.send_webhook("https://rebind.example.org/hook", "t", {})) is False
+    assert not calls
+
+
+def test_the_connection_goes_to_the_validated_address_with_host_and_sni_kept(monkeypatch, _dns):
+    seen = []
+    _with_transport(monkeypatch, lambda r: seen.append(r) or httpx.Response(200))
+    _dns["hooks.example.org"] = [PUBLIC_IP]
+    assert asyncio.run(AL.send_webhook("https://hooks.example.org:8443/T0/x", "t", {})) is True
+    assert seen[0].url.host == PUBLIC_IP and seen[0].url.port == 8443 and seen[0].headers["host"] == "hooks.example.org:8443"
+    assert seen[0].extensions["sni_hostname"] == "hooks.example.org"
+
+
+def test_private_addresses_can_be_allowed_explicitly(monkeypatch, _dns):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "kaji_webhook_allow_private", True)
+    seen = []
+    _with_transport(monkeypatch, lambda r: seen.append(r) or httpx.Response(200))
+    assert asyncio.run(AL.send_webhook("http://10.0.0.5/x", "t", {})) is True
+    assert asyncio.run(AL.send_webhook("http://127.0.0.1/x", "t", {})) is False          # la boucle locale reste refusée (check_url)
