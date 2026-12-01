@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from . import pveidentity
 from .config import get_settings
 from .models import AuditLog
 
@@ -57,8 +58,10 @@ def record_refusal(db: Session, *, username: str, action: str, target: str, deta
 def record(db: Session, *, username: str, connection_id: int | None, action: str, target: str,
            status: str, upid: str | None = None, detail: str | None = None) -> None:
     global _last_purge
+    identity, kind = pveidentity.current()          # ce qui est réellement parti vers Proxmox pendant cette action ; (None, None) sinon
     row = AuditLog(username=clean(username), connection_id=connection_id, action=action, target=clean(target),
-                   status=status, upid=upid, detail=(detail or None) and clean(detail[:500]))
+                   status=status, upid=upid, detail=(detail or None) and clean(detail[:500]),
+                   pve_identity=identity and identity[:200], pve_identity_kind=kind)
     db.add(row)
     db.commit()
     from . import auditexport

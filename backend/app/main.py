@@ -10,6 +10,7 @@ from .crypto import SecretUnreadable
 from .db import init_db
 from .csrf import OriginGuard
 from .limits import ConcurrencyLimit
+from .pveidentity import IdentityScope
 from .routers import load_routers
 
 
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Kaji", lifespan=lifespan, redirect_slashes=False)      # pas de redirection de barre finale : elle était construite avec l'en-tête Host, en HTTP, sans port (pentest #450, F3)
 app.add_middleware(OriginGuard)         # écritures venues d'un autre site refusées (app/csrf.py)
 app.add_middleware(ConcurrencyLimit)       # lit KAJI_MAX_CONCURRENT_REQUESTS à chaque requête ; 503 tout de suite au-delà, au lieu de tout bloquer (app/limits.py)
+app.add_middleware(IdentityScope)          # une portée par requête : l'audit y lit l'identité Proxmox utilisée (app/pveidentity.py)
 for _router in load_routers():           # ordre déclaré par chaque module (voir routers/__init__.py)
     app.include_router(_router)
 

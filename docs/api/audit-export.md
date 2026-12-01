@@ -16,9 +16,29 @@ Dans Docker, mets le fichier dans un volume (`/data/audit.jsonl` : le volume `ka
 ## Format d'un événement
 Une ligne JSON, clés dans cet ordre, **stables** :
 ```json
-{"ts":"2026-11-15T12:00:00.123Z","service":"kaji","id":4821,"user":"alice","connection_id":1,"action":"vm-start","target":"qemu/100@enzo","status":"started","upid":"UPID:enzo:…","detail":"ok"}
+{"ts":"2026-11-15T12:00:00.123Z","service":"kaji","id":4821,"user":"alice","connection_id":1,"action":"vm-start","target":"qemu/100@enzo","status":"started","upid":"UPID:enzo:…","detail":"ok","pve_identity":"kaji@pve!kaji","pve_identity_kind":"shared"}
 ```
-`ts` est en UTC. `status` : `started` ou `error` (selon l'action). `upid` et `detail` valent `null` s'ils sont absents. Chaque champ libre est borné à 500 caractères.
+`ts` est en UTC. `status` : `started` ou `error` (selon l'action). `upid`, `detail`, `pve_identity` et `pve_identity_kind` valent `null` s'ils sont absents. Chaque champ libre est borné à 500 caractères.
+
+## Compte ou jeton Proxmox utilisé
+`user` dit **qui** a agi dans Kaji ; `pve_identity` dit **sous quelle identité Proxmox** : `utilisateur@realm!jeton`, ou `utilisateur@realm` pour une session par mot de passe (ticket). **Jamais le secret ni le ticket.**
+
+| `pve_identity_kind` | Identité |
+|---|---|
+| `personal` | jeton Proxmox personnel de l'utilisateur de Kaji (aussi pendant le contrôle d'un jeton qu'il enregistre) |
+| `shared` | jeton partagé de la connexion |
+| `service` | jeton de service (planificateur, alertes), ou contrôle d'un jeton de service qu'on enregistre |
+| `admin_session` | session administrateur : jeton collé, jeton de Kaji, ou compte connecté par mot de passe |
+| `entered` | identifiants saisis et non enregistrés (essai d'une connexion) |
+
+Règles :
+- L'identité est **relevée quand un appel part vers Proxmox**, pendant la requête, la planification ou l'évaluation des alertes d'une connexion. **Rien n'est déduit après coup** : une action ou un refus sans appel à Proxmox a `null` (compte de Kaji, réglages, confirmation manquante, jeton refusé avant contrôle…).
+- Un refus **après** une lecture chez Proxmox porte l'identité de cette lecture. S'il y a eu une écriture, c'est celle de la **dernière écriture** (une action n'a qu'une identité par ligne).
+- Proxmox injoignable : l'identité avec laquelle l'appel a été lancé, même sans réponse.
+- Les événements écrits **avant** cette fonction restent à `null`.
+- Les alertes (`alert-*`) portent l'identité qui a lu les mesures.
+
+Aussi dans `GET /api/audit` (mêmes noms). L'interface de Kaji n'a pas de page d'audit.
 
 **Syslog** : RFC 5424, facility `local0`, gravité `info`, étiquette `kaji`, identifiant de message `AUDIT` :
 `<134>1 2026-11-15T12:00:00.123Z hôte kaji - AUDIT - {json}`. En TCP, un message par ligne (séparateur `\n`).

@@ -21,7 +21,7 @@ OPERATOR_POST = (
 ADMIN_ONLY_PREFIXES = ("/api/kaji-users", "/api/auth-settings", "/api/audit")      # comptes de Kaji ; réglages du SSO et de l'annuaire (même la LECTURE : adresse de l'annuaire, DN du compte de lecture) ; journal d'audit (revue J3, décision du propriétaire 2026-11-17 : qui a fait quoi, adresses, noms de machines)
 ADMIN_ONLY_PATTERNS = (re.compile(r"^/api/connections/\d+/notifications/targets(/.*)?$"),)      # détail d'une cible de notification : l'adresse d'un webhook (Slack, Teams, Gotify…) contient souvent un secret (revue #449)
 ADMIN_ONLY_PREFIX = ADMIN_ONLY_PREFIXES[0]
-SELF_SERVICE_PREFIXES = ("/api/auth/", "/api/me/")        # déconnexion, changement de son propre mot de passe, SON jeton Proxmox personnel : tout rôle
+SELF_SERVICE_PREFIXES = ("/api/auth/", "/api/me/", "/api/dashboards")  # déconnexion, changement de son propre mot de passe, SON jeton Proxmox personnel, SES tableaux de bord : tout rôle
 
 
 def normalize(role) -> str:

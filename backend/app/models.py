@@ -64,6 +64,9 @@ class AuditLog(Base):
     status: Mapped[str] = mapped_column(String(20))  # started | error
     upid: Mapped[str | None] = mapped_column(String(300), nullable=True)
     detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Identité Proxmox réellement utilisée (`app/pveidentity.py`) : compte ou jeton, jamais un secret ; vide si l'action n'a rien envoyé à Proxmox.
+    pve_identity: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    pve_identity_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class UserSession(Base):
@@ -247,3 +250,17 @@ class UserIdentity(Base):
     issuer: Mapped[str] = mapped_column(String(255))
     sub: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class CustomDashboard(Base):
+    """Tableau de bord personnalisé et modulaire d'un utilisateur de Kaji (disposition et widgets en JSON validé)."""
+
+    __tablename__ = "custom_dashboards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    widgets_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

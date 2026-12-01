@@ -361,7 +361,7 @@ Vérifie : `https://<adresse>` s'ouvre sans avertissement ; sinon le certificat 
 ## 6. Vérifier
 - Le tableau de bord liste les nœuds et les machines ; « Tester » répond et le certificat est épinglé.
 - Page « Accès » : les fonctions voulues sont à `ok`.
-- Une écriture **réversible** sur une machine jetable (démarrer puis arrêter, droit `VM.PowerMgmt`), puis `https://<adresse>/api/audit` : l'action y figure, sans secret.
+- Une écriture **réversible** sur une machine jetable (démarrer puis arrêter, droit `VM.PowerMgmt`), puis `https://<adresse>/api/audit` : l'action y figure avec l'identité Proxmox utilisée (`pve_identity`), sans secret.
 
 ## 7. Sauvegarde : la base ET la clé, ensemble
 La base (volume Docker `kaji-data`) contient les **jetons Proxmox et les adresses de webhook chiffrés** avec `KAJI_SECRET_KEY`, les comptes de Kaji et leurs rôles, les actions planifiées, les règles d'alerte et l'audit. **L'une sans l'autre est inutilisable.** La clé est dans `.env`, pas dans la base : sauvegarde les deux, **séparément et en lieu sûr** (gestionnaire de mots de passe pour `.env`).

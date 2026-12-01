@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit
+from . import audit, pveidentity
 from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, read_measures
 from .config import get_settings
 from .crypto import decrypt
@@ -150,22 +150,23 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
     for r in rules:
         by_conn.setdefault(r.conn_id, []).append(r)
     for conn_id, group in by_conn.items():
-        try:
-            resources = await _px(db, factory, conn_id, "get", "/cluster/resources")
-            tasks = await _px(db, factory, conn_id, "get", "/cluster/tasks") if any(r.kind == "task_failed" for r in group) else None
-        except HTTPException:
-            continue                                            # connexion injoignable : rien n'est déclenché ni résolu à tort
-        except Exception:
-            log.exception("alertes: lecture")
-            continue
-        m = read_measures(resources)
-        for rule in group:
+        with pveidentity.scope():                           # une portée par connexion : les alertes portent l'identité qui a lu SES mesures
             try:
-                if rule.kind == "task_failed":
-                    await _task_rule(db, notifier, rule, tasks, now, out)
-                else:
-                    await _threshold_rule(db, notifier, rule, m, now, out)
+                resources = await _px(db, factory, conn_id, "get", "/cluster/resources")
+                tasks = await _px(db, factory, conn_id, "get", "/cluster/tasks") if any(r.kind == "task_failed" for r in group) else None
+            except HTTPException:
+                continue                                            # connexion injoignable : rien n'est déclenché ni résolu à tort
             except Exception:
-                db.rollback()
-                log.exception("alertes: règle %s", rule.id)
+                log.exception("alertes: lecture")
+                continue
+            m = read_measures(resources)
+            for rule in group:
+                try:
+                    if rule.kind == "task_failed":
+                        await _task_rule(db, notifier, rule, tasks, now, out)
+                    else:
+                        await _threshold_rule(db, notifier, rule, m, now, out)
+                except Exception:
+                    db.rollback()
+                    log.exception("alertes: règle %s", rule.id)
     return out
