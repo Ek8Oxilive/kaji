@@ -144,4 +144,10 @@ class LoginThrottle:
             db.commit()
 
 
+def account_key(prefix: str, name: str) -> str:
+    """Clé de limiteur « par compte » (indépendante de l'adresse). Le nom est haché : la table ne garde jamais un identifiant (ni, souvent, un mot de passe saisi dans le mauvais champ)."""
+    import hashlib
+    return f"{prefix}:{hashlib.sha256(name.strip().lower().encode()).hexdigest()[:16]}"
+
+
 throttle = LoginThrottle()

@@ -12,6 +12,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import AdminUser, UserSession
 from ..security import (
+    account_key,
     client_ip,
     create_session_token,
     decode_session,
@@ -134,11 +135,13 @@ def setup(body: SetupRequest, request: Request, response: Response, db: Session 
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = _ip(request)
-    if throttle.blocked(ip):
+    account = account_key("login", body.username)                  # échecs comptés aussi par compte : changer d'adresse ou intercaler un succès ne remet rien à zéro
+    if throttle.blocked(ip) or throttle.blocked(account):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Trop de tentatives, réessaie plus tard")
     user = db.scalar(select(AdminUser).where(AdminUser.username == body.username))
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         throttle.fail(ip)
+        throttle.fail(account)
         # Audité (et donc exporté vers le SIEM). Un nom qui n'est pas celui d'un compte n'est JAMAIS recopié : c'est souvent un mot de passe saisi dans le mauvais champ.
         # Pas de flot : au-delà de 5 échecs par 5 minutes l'adresse est bloquée avant d'arriver ici.
         audit.record(db, username=user.username if user else "(inconnu)", connection_id=None, action="login", target="kaji", status="error", detail="identifiants invalides")
@@ -147,7 +150,7 @@ def login(body: Credentials, request: Request, response: Response, db: Session =
     if totpstore.is_enabled(db, user.id):                    # double authentification (lot #444) : mot de passe correct, mais PAS de session avant le code
         from .totp import begin_totp_login
         return begin_totp_login(user)
-    throttle.reset(ip)
+    throttle.reset(account)                                        # jamais la clé de l'adresse : un succès (n'importe quel compte) ne doit pas effacer les essais faits sur un autre
     _start_session(db, response, user.id)
     audit.record(db, username=user.username, connection_id=None, action="login", target="kaji", status="started", detail="mot de passe")
     return {"username": user.username}

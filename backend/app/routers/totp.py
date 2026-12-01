@@ -72,7 +72,6 @@ def login_totp(body: LoginTotp, request: Request, response: Response, db: Sessio
         throttle.fail(account)
         _log(db, user.username, "login-totp", "error", "code invalide")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Code invalide")
-    throttle.reset(ip)
     throttle.reset(account)
     if kind == "recovery":
         _log(db, user.username, "totp-recovery-used", "started", f"{totpstore.remaining_recovery(db, user.id)} code(s) de secours restant(s)")
