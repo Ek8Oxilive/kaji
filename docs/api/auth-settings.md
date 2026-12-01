@@ -20,7 +20,7 @@ Le menu **Compte → Authentification…** (administrateurs) règle la connexion
 - Le test de connexion n'envoie **jamais le mot de passe d'une personne** ; ses réponses sont des textes courts et fixes.
 
 ## Limites connues
-- **Jamais essayé avec un vrai annuaire ni un vrai fournisseur** : annuaire simulé (`ldap3` MOCK) et faux fournisseur seulement.
+- **Cette fenêtre n'a pas été essayée avec un vrai annuaire ni un vrai fournisseur** (les essais réels, `docs/api/ldap.md` et `docs/api/sso.md`, ne passaient pas par elle ou ne le disent pas) : ses tests utilisent un annuaire simulé (`ldap3` MOCK) et un faux fournisseur.
 - Les messages de refus du serveur sont en français (comme les autres messages dynamiques).
 - Le test d'un annuaire ou d'un fournisseur est une requête sortante vers l'adresse saisie par l'administrateur (sonde réseau possible par un administrateur, qui peut déjà tout faire).
 - Les réglages de la base ne sont pas relus par `oidc.check_config()` au démarrage (ils sont validés à l'enregistrement).

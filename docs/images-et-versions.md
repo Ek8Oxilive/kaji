@@ -8,10 +8,10 @@ Par défaut, chaque installation **construit** Kaji (`docker compose up -d --bui
 
 | Image | Où | Rôle |
 |---|---|---|
-| `python:3.12-slim` | `backend/Dockerfile` | backend FastAPI |
-| `node:22-alpine` | `frontend/Dockerfile` (étage `build`) | construction du frontend |
-| `nginx:1.27-alpine` | `frontend/Dockerfile` | service des fichiers et relais de `/api` |
-| `caddy:2.8-alpine` | `docker-compose.tls.yml` | HTTPS facultatif |
+| `python:3.15-slim` | `backend/Dockerfile` | backend FastAPI |
+| `node:26-alpine` | `frontend/Dockerfile` (étage `build`) | construction du frontend |
+| `nginx:1.31-alpine` | `frontend/Dockerfile` | service des fichiers et relais de `/api` |
+| `caddy:2.11-alpine` | `docker-compose.tls.yml` | HTTPS facultatif |
 
 - **L'empreinte fait foi**, l'étiquette ne sert qu'à la lecture et à la mise à jour : quand les deux sont présentes, Docker ne regarde que l'empreinte.
 - Ce sont des **index multi-architectures** (amd64 et arm64 au moins) : l'épinglage ne bloque aucune machine.
