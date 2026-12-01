@@ -12,14 +12,14 @@ from ..models import AdminUser
 from ..vmspec import VmCreate, build_params
 from .actions import NODE
 from .auth import current_user
-from .cluster import Factory, _px
+from .cluster import Factory, _px, expect_int
 
 router = APIRouter(tags=["create"], dependencies=[Depends(current_user)])
 
 
 @router.get("/api/connections/{conn_id}/nextid")
 async def next_id(conn_id: int, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
-    return {"vmid": int(await _px(db, factory, conn_id, "get", "/cluster/nextid"))}
+    return {"vmid": expect_int(await _px(db, factory, conn_id, "get", "/cluster/nextid"))}
 
 
 @router.get("/api/connections/{conn_id}/pools")
