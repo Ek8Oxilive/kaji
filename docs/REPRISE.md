@@ -12,7 +12,8 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 **Agent seul** : appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
-- J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), export d'audit et vrai collecteur (#445), jetons personnel (#440, reste `KAJI_TOKEN_KEY_FILE` sous Docker), de service (#441), formulaire (#442) ; AD réel, VM 107 (#443) ; pilote (#448).
+- J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), export d'audit et vrai collecteur (#445), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
+- Essai Active Directory réel (VM 107, avec Enzo).
 - #460 délais de support ; #463 « stable » ; étiquette `v*` (images GHCR puis paquets publics, signature #458, SBOM joint #459) ; activer le signalement privé GitHub (désactivé).
 - Facultatif : entrée désactivée dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
 

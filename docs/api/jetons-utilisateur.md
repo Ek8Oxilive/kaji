@@ -48,8 +48,10 @@ Routes sous `/api/me/proxmox-tokens`, **ouvertes à tous les rôles** de Kaji (c
 - **Intersection des droits : validée.** Compte `PVEVMUser` + jeton `PVEAuditor` : démarrage refusé ; compte `PVEAuditor` + jeton `PVEVMUser` : refusé ; les deux `PVEVMUser` : accepté. Le droit effectif est le plus faible des deux.
 - **Interface** : la fenêtre « Mon jeton Proxmox » a été utilisée dans un navigateur sur le Kaji déployé (enregistrement, état « Actif », retrait). Constat non investigué : dans une fenêtre de 739 px de large, le bouton « Compte » de l'en-tête n'était pas visible pour l'automate de test (il l'était à 1400 px).
 
+**Essai avec le vrai Docker du 2026-11-30** (`tools/essai_docker.sh rotations`, PR #563 : installation jetable, faux Proxmox, pas le CT 116) : `KAJI_TOKEN_KEY_FILE` en **fichier monté**, rotation de la clé sur une base contenant un jeton personnel et un jeton de service (2 ré-chiffrés, relus avec la seule nouvelle clé).
+
 **Non validé en réel** :
-- le montage de `KAJI_TOKEN_KEY_FILE` dans Docker (pas de Docker sur le poste de l'agent, et le CT 116 est interdit aux agents) ;
+- le montage de `KAJI_TOKEN_KEY_FILE` sur le déploiement du propriétaire (CT 116) ;
 - une écriture autre que démarrer / arrêter (par exemple une modification de configuration) avec un jeton personnel ;
 - le comportement sur plusieurs connexions Proxmox.
 
