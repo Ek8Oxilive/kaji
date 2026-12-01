@@ -182,7 +182,6 @@
   "Adresses locales refusées": "Local addresses rejected",
   "Adresses séparées par « ; » pour plusieurs fonctions": "Addresses separated by \";\" for multiple functions",
   "Affichage": "Display",
-  "Affiche un logo personnalisé au-dessus du nom du cluster sur le tableau de bord.": "Display a custom logo above the cluster name on the dashboard.",
   "Afficher": "Show",
   "Afficher aussi les autres architectures (ce nœud est en {nodeArch})": "Also show other architectures (this node is {nodeArch})",
   "Afficher la barre de filtres rapides dans le widget": "Show quick filter bar in widget",
