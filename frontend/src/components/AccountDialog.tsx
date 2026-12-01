@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { AuthSettingsDialog } from "./AuthSettingsDialog";
+import { BrandingDialog } from "./BrandingDialog";
 import { KajiUsersDialog } from "./KajiUsersDialog";
 import { UserTokenDialog } from "./UserTokenDialog";
 import { TotpDialog } from "./TotpDialog";
@@ -27,6 +28,7 @@ export function AccountDialog({ onClose, onLoggedOut }: { onClose: () => void; o
   const [token, setToken] = useState(false);
   const [totpOpen, setTotpOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [brandingOpen, setBrandingOpen] = useState(false);
 
   const tooShort = next.length > 0 && next.length < 12;
   const mismatch = confirm.length > 0 && next !== confirm;
@@ -79,6 +81,12 @@ export function AccountDialog({ onClose, onLoggedOut }: { onClose: () => void; o
           <p className="text-sm text-muted">{tr("Régler la connexion à Kaji par le SSO (OpenID Connect) ou par un annuaire LDAP / Active Directory.")}</p>
           <Button type="button" variant="ghost" onClick={() => setAuthOpen(true)}>{tr("Authentification…")}</Button>
         </div>)}
+      {who.data?.role === "admin" && (
+        <div className="space-y-2 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold">{tr("Logo de l'entreprise")}</h3>
+          <p className="text-sm text-muted">{tr("Affiche un logo personnalisé au-dessus du nom du cluster sur le tableau de bord.")}</p>
+          <Button type="button" variant="ghost" onClick={() => setBrandingOpen(true)}>{tr("Logo de l'entreprise…")}</Button>
+        </div>)}
       {who.data && <p className="text-xs text-muted">{tr("Connecté en tant que {username}, rôle : {role}.", { username: who.data.username, role: ROLE_LABEL[who.data.role]() })}</p>}
 
       <div className="space-y-2 border-t border-line pt-4">
@@ -94,6 +102,7 @@ export function AccountDialog({ onClose, onLoggedOut }: { onClose: () => void; o
     {token && <UserTokenDialog onClose={() => setToken(false)} />}
     {totpOpen && <TotpDialog onClose={() => setTotpOpen(false)} />}
     {authOpen && <AuthSettingsDialog onClose={() => setAuthOpen(false)} />}
+    {brandingOpen && <BrandingDialog onClose={() => setBrandingOpen(false)} />}
     </>
   );
 }
