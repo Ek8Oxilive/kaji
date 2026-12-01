@@ -4,7 +4,8 @@ from collections.abc import Callable
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -157,13 +158,16 @@ def get_connection(conn_id: int, db: Session = Depends(get_db)):
 def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     c = _get_or_404(db, conn_id)
     changes = body.model_dump(exclude_unset=True)
-    if (("host" in changes and changes["host"] != c.host) or ("port" in changes and changes["port"] != c.port)) and not changes.get("token_secret"):
+    if any(k in changes and changes[k] != getattr(c, k) for k in ("host", "port", "user", "token_id")) and not changes.get("token_secret"):
         # Revue #449 (M3) : le jeton enregistré ne doit jamais partir vers un autre serveur sans que le secret soit ressaisi dans la même requête.
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Changer l'hôte ou le port exige de saisir de nouveau le secret du jeton")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Changer l'hôte, le port, le compte ou l'identifiant du jeton exige de saisir de nouveau le secret du jeton")
     changed = sorted(k for k in changes if k != "token_secret") + (["token_secret (défini)"] if "token_secret" in changes else [])
     if "token_secret" in changes:
         c.token_secret_enc = encrypt(get_settings().kaji_secret_key, changes.pop("token_secret"))
-    merged = ConnectionBase(**{**ConnectionOut.model_validate(c).model_dump(exclude={"id", "tls_pinned", "tls_fingerprint"}), **changes})
+    try:
+        merged = ConnectionBase(**{**ConnectionOut.model_validate(c).model_dump(exclude={"id", "tls_pinned", "tls_fingerprint"}), **changes})
+    except ValidationError as e:                                  # `{"host": ""}` : le modèle fusionné refuse, c'était un 500 (pentest #450, F2)
+        raise RequestValidationError([{**x, "loc": ("body", *x["loc"])} for x in e.errors(include_url=False, include_context=False, include_input=False)]) from None
     if c.tls_cert_pem and (merged.host != c.host or merged.port != c.port):
         c.tls_cert_pem = None                 # autre serveur : le certificat épinglé ne vaut plus rien, il faut l'épingler de nouveau
     for k, v in merged.model_dump().items():
