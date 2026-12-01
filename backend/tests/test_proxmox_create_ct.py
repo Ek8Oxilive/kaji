@@ -2,7 +2,7 @@
 
 Vérifié : l'ordre des commandes, les options du conteneur (non privilégié, nesting + keyctl), le refus d'un identifiant déjà pris, la destruction du SEUL conteneur créé
 quand la création échoue, la conservation du conteneur quand c'est l'installation de Kaji qui échoue, les validations avant toute commande. **Pas vérifié** : un vrai nœud
-(essai réel : voir `docs/REPRISE.md`).
+(essai réel : voir `docs/historique.md`).
 """
 import os
 import subprocess

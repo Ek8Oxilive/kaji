@@ -39,4 +39,4 @@ Le jeton InfluxDB et les en-têtes OpenTelemetry sont des `SecretStr` : **jamais
 `metrics-server-create|update|delete`, refus compris ; secrets jamais copiés.
 
 ## Validation
-Faux Proxmox strict (`backend/tests/test_metrics_servers.py`, fidèle au réel : `server` et `port` obligatoires au `PUT`, jeton jamais relu ; une option simule un jeton renvoyé en clair), 48 mutations. Essais réels : voir `docs/REPRISE.md`.
+Faux Proxmox strict (`backend/tests/test_metrics_servers.py`, fidèle au réel : `server` et `port` obligatoires au `PUT`, jeton jamais relu ; une option simule un jeton renvoyé en clair), 48 mutations. Essais réels : voir `docs/historique.md`.

@@ -30,4 +30,4 @@ Cycle (par nœud ou stockage) : seuil dépassé → `pending` ; encore dépassé
 
 ## Validation
 Faux Proxmox strict + faux webhook (`tests/test_alerts.py`, `test_alert_rules.py` : durée avant déclenchement, seuil inclusif, cycle complet, tâches sans rejeu ni historique, connexion injoignable, envoi réel simulé, redirection refusée, adresses locales, fuites, rôles, isolation), 49 tests, 34 mutations tuées.
-**Pas essayé en réel** : voir `docs/REPRISE.md`. **Limites** : pas d'e-mail (Kaji n'a pas de SMTP), pas d'acquittement (une alerte se résout quand la mesure revient sous le seuil), pas d'alerte par machine (nœuds, stockages et tâches seulement).
+**Pas essayé en réel** : voir `docs/historique.md`. **Limites** : pas d'e-mail (Kaji n'a pas de SMTP), pas d'acquittement (une alerte se résout quand la mesure revient sous le seuil), pas d'alerte par machine (nœuds, stockages et tâches seulement).

@@ -38,4 +38,4 @@ Toujours `confirm=true` (sauf `dry_run=true`). Le serveur relit l'état chez Pro
 - **Droit chez Proxmox : non documenté.** Le schéma officiel ne donne aucune clause `permissions` pour ces trois routes (probablement réservées à `root@pam`). Avec un jeton ordinaire, Proxmox répond 403, que Kaji traduit en « Droits insuffisants pour cette opération » ; **Kaji ne fabrique ni n'utilise de jeton root**, donc ces fonctions ne marcheront que si Enzo donne volontairement ce droit.
 
 ## Essais réels (2026-11-12)
-Le cluster réel est déjà un cluster de 2 nœuds : **aucune écriture n'y est faite** (créer / joindre y sont impossibles, retirer un nœud en ligne est refusé). Seuls des `dry_run`, sans effet, y sont essayés (voir `docs/REPRISE.md`).
+Le cluster réel est déjà un cluster de 2 nœuds : **aucune écriture n'y est faite** (créer / joindre y sont impossibles, retirer un nœud en ligne est refusé). Seuls des `dry_run`, sans effet, y sont essayés (voir `docs/historique.md`).

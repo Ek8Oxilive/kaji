@@ -10,4 +10,4 @@ Schéma lu sur `apidoc.js` de Proxmox 9 : `GET /cluster/log`, `allowtoken: 1`, s
 
 ## Validation
 Faux Proxmox strict (`backend/tests/test_cluster_log.py` : seul `max` accepté, tri, caractères de contrôle, entrées hostiles, erreur sans fuite, 401 sans connexion), 6 mutations tuées.
-**Format réel** : lu d'après la documentation de Proxmox (`uid`, `time`, `pri`, `tag`, `pid`, `node`, `user`, `msg`) ; vérifié en réel après déploiement (voir `docs/REPRISE.md`).
+**Format réel** : lu d'après la documentation de Proxmox (`uid`, `time`, `pri`, `tag`, `pid`, `node`, `user`, `msg`) ; vérifié en réel après déploiement (voir `docs/historique.md`).

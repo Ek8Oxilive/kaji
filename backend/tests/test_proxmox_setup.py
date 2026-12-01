@@ -1,7 +1,7 @@
 """`tools/proxmox-setup.sh` (installation express, jalon J1, ticket #540), essayé avec un FAUX `pveum` qui garde l'état (comptes, jetons, droits) dans des fichiers.
 
 Vérifié : ce qui est créé et avec quels droits (jamais Administrator), la séparation de privilèges, l'expiration, le refus de root@pam, l'absence d'écrasement d'un jeton existant,
-le retour en arrière si une étape échoue, le secret affiché une fois et jamais passé en argument. **Pas vérifié** : le vrai `pveum` sur un nœud (essai réel : voir `docs/REPRISE.md`).
+le retour en arrière si une étape échoue, le secret affiché une fois et jamais passé en argument. **Pas vérifié** : le vrai `pveum` sur un nœud (essai réel : voir `docs/historique.md`).
 """
 import os
 import re

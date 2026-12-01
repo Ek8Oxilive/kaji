@@ -1,5 +1,7 @@
 # Passation : lot I (étapes V1 manuelles) et restes de la journée du 2026-11-13
 
+> **Archive : lot I terminé (étapes A à D faites le 2026-11-13). Ne pas charger à la reprise** ; les règles à jour sont dans `AGENTS.md` §2.
+
 **À lire en premier par l'agent qui reprend** (PC A ou PC B), avec `AGENTS.md` et `docs/REPRISE.md`. Rédigé par PC B en fin de quota. Enzo accompagne : **il tape lui-même les commandes**, l'agent le guide et **vérifie en lecture seule après chaque étape**.
 
 ## Règles non négociables pour ce lot
