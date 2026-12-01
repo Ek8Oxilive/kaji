@@ -59,6 +59,8 @@ def event(row) -> dict:
         "status": scrub(row.status),
         "upid": scrub(row.upid) if row.upid else None,
         "detail": scrub(row.detail) if row.detail else None,
+        "pve_identity": scrub(row.pve_identity) if row.pve_identity else None,
+        "pve_identity_kind": row.pve_identity_kind or None,
     }
 
 

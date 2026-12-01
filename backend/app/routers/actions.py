@@ -119,4 +119,4 @@ def audit_log(limit: int = Query(default=50, ge=1, le=200), db: Session = Depend
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
     return [{"id": r.id, "ts": r.ts.isoformat(), "user": r.username, "connection_id": r.connection_id,
              "action": r.action, "target": r.target, "status": r.status, "upid": r.upid,
-             "detail": r.detail} for r in rows]
+             "detail": r.detail, "pve_identity": r.pve_identity, "pve_identity_kind": r.pve_identity_kind} for r in rows]

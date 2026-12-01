@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, tokenkey
+from .. import audit, pveidentity, tokenkey
 from ..config import get_settings
 from ..db import get_db
 from ..deps import Factory, get_base_client_factory
@@ -20,7 +20,7 @@ from ..models import AdminUser, Connection, ServiceToken
 from .auth import current_user
 from .cluster import http_error
 from .connections import _get_or_404
-from .user_tokens import TokenIn, _aware, _key_problem, _refuse, _state, validate_token
+from .user_tokens import TokenIn, _aware, _key_problem, _marked, _refuse, _state, validate_token
 
 router = APIRouter(prefix="/api/connections/{conn_id}/service-token", tags=["service-token"], dependencies=[Depends(current_user)])
 
@@ -78,6 +78,7 @@ async def set_service_token(body: TokenIn, conn_id: int = Path(ge=1), db: Sessio
     if problem:
         _refuse(db, user, conn_id, target, problem, status.HTTP_409_CONFLICT, ACTION)
     s = get_settings()
+    base = _marked(base, pveidentity.SERVICE)
     expires, verified = await validate_token(db, user, conn, body, base, s.kaji_service_token_max_days, action=ACTION, limit_name="KAJI_SERVICE_TOKEN_MAX_DAYS")
     privs = await _privileges(base, conn, body)
     if privs is None:

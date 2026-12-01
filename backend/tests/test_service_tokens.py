@@ -6,6 +6,7 @@ planificateur agit avec le jeton de service et non le jeton partagé, et que l'e
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -278,7 +279,7 @@ def test_service_refusal_message_differs_from_the_personal_one(env, pve):
 def test_typed_credentials_ticket_and_unknown_hosts_never_get_the_service_token(env, pve):
     put(env)
     seen = []
-    factory = service_factory(lambda **kw: seen.append(kw) or object())
+    factory = service_factory(lambda **kw: seen.append(kw) or SimpleNamespace())
     factory(**{**shared_params(), "token_secret": "secret-saisi-autre-0009"})                  # secret saisi : respecté
     factory(**shared_params(), ticket="T", csrf="C")
     factory(**{**shared_params(), "host": "10.9.9.9"})                                           # autre hôte : aucune connexion enregistrée
@@ -300,7 +301,7 @@ def test_the_real_scheduler_loop_is_started_with_the_service_aware_factory(env, 
         got["factory"] = factory
         await asyncio.sleep(3600)
     monkeypatch.setattr(scheduler, "loop", fake_loop)
-    monkeypatch.setattr(proxmox, "ProxmoxClient", lambda **kw: built.append(kw) or object())        # ce que main.py enveloppe au démarrage
+    monkeypatch.setattr(proxmox, "ProxmoxClient", lambda **kw: built.append(kw) or SimpleNamespace())        # ce que main.py enveloppe au démarrage
     monkeypatch.setattr(get_settings(), "kaji_scheduler", True)
     with TestClient(app):
         for _ in range(50):

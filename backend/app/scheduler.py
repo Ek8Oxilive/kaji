@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit
+from . import audit, pveidentity
 from .config import get_settings
 from .models import ScheduledAction
 from .routers.actions import UPID
@@ -91,11 +91,12 @@ async def run_due(db: Session, factory: Factory, now_utc: datetime | None = None
             continue
         s.last_key = key                                        # mémorisé AVANT d'agir : un plantage ne rejoue pas l'action
         db.commit()
-        status, detail = await _execute(db, factory, s, now_utc)
-        s.last_run_at, s.last_status, s.last_detail = now_utc, status, detail[:200]
-        db.commit()
-        audit.record(db, username=ACTOR, connection_id=s.conn_id, action=f"schedule-{s.action}", target=_target(s),
-                     status="started" if status in ("ok", "skipped") else "error", detail=f"#{s.id} {status} : {detail}"[:200])
+        with pveidentity.scope():                               # une portée par planification : jamais l'identité de la précédente
+            status, detail = await _execute(db, factory, s, now_utc)
+            s.last_run_at, s.last_status, s.last_detail = now_utc, status, detail[:200]
+            db.commit()
+            audit.record(db, username=ACTOR, connection_id=s.conn_id, action=f"schedule-{s.action}", target=_target(s),
+                         status="started" if status in ("ok", "skipped") else "error", detail=f"#{s.id} {status} : {detail}"[:200])
         done.append({"id": s.id, "status": status, "detail": detail})
     return done
 

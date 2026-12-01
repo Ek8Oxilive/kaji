@@ -5,6 +5,7 @@ avec le jeton partagé, que rien ne fuit, et que les garde-fous (privilèges sé
 """
 import json
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -310,7 +311,7 @@ def test_ticket_and_anonymous_clients_never_get_a_personal_token(env):
     put(env)
     uid = rows()[0].user_id
     seen = []
-    factory = personal_factory(lambda **kw: seen.append(kw) or object(), uid)
+    factory = personal_factory(lambda **kw: seen.append(kw) or SimpleNamespace(), uid)
     stored = dict(host="10.0.0.5", port=8006, user=SHARED[0], token_id=SHARED[1], token_secret=SHARED[2], verify_ssl=False)
     factory(**stored, ticket="T", csrf="C")
     factory(**stored, anonymous=True)

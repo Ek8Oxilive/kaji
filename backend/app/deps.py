@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.requests import HTTPConnection
 
-from . import tokenkey
+from . import pveidentity, tokenkey
 from .config import get_settings
 from .crypto import decrypt
 from .db import get_db, get_engine
@@ -86,11 +86,11 @@ def personal_factory(base: Factory, user_id: int) -> Factory:
             return base(**kw)
         conn, token = lookup(kw)
         if conn is None:
-            return base(**kw)
+            return pveidentity.mark(base(**kw), pveidentity.ENTERED)
         if token is None:
             if settings.kaji_require_user_token:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, NO_TOKEN_DETAIL)
-            return base(**kw)
+            return pveidentity.mark(base(**kw), pveidentity.SHARED)
         if _aware(token.expires_at) <= datetime.now(timezone.utc):          # l'échéance est celle que Kaji a retenue : on ne la dépasse jamais, même si Proxmox accepte encore
             raise HTTPException(status.HTTP_403_FORBIDDEN, EXPIRED_DETAIL)
         if token.refused_at is not None:
@@ -99,7 +99,7 @@ def personal_factory(base: Factory, user_id: int) -> Factory:
             secret = tokenkey.decrypt(token.secret_enc)
         except tokenkey.TokenKeyError:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, KEY_DETAIL)
-        client = base(**{**kw, "user": token.pve_user, "token_id": token.token_id, "token_secret": secret})
+        client = pveidentity.mark(base(**{**kw, "user": token.pve_user, "token_id": token.token_id, "token_secret": secret}), pveidentity.PERSONAL)
         if hasattr(client, "add_response_hook"):
             async def refused(response: httpx.Response) -> None:
                 if response.status_code == 401:
@@ -148,11 +148,11 @@ def service_factory(base: Factory) -> Factory:
             if token:
                 s.expunge(token)
         if conn is None:
-            return base(**kw)
+            return pveidentity.mark(base(**kw), pveidentity.ENTERED)
         if token is None:
             if settings.kaji_require_service_token:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, SERVICE_MISSING_DETAIL)
-            return base(**kw)
+            return pveidentity.mark(base(**kw), pveidentity.SHARED)
         if _aware(token.expires_at) <= datetime.now(timezone.utc):
             raise HTTPException(status.HTTP_403_FORBIDDEN, SERVICE_EXPIRED_DETAIL)
         if token.refused_at is not None:
@@ -161,7 +161,7 @@ def service_factory(base: Factory) -> Factory:
             secret = tokenkey.decrypt(token.secret_enc)
         except tokenkey.TokenKeyError:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, KEY_DETAIL)
-        client = base(**{**kw, "user": token.pve_user, "token_id": token.token_id, "token_secret": secret})
+        client = pveidentity.mark(base(**{**kw, "user": token.pve_user, "token_id": token.token_id, "token_secret": secret}), pveidentity.SERVICE)
         if hasattr(client, "add_response_hook"):
             async def refused(response: httpx.Response) -> None:
                 if response.status_code == 401:

@@ -45,10 +45,16 @@ def _v3_roles(conn: Connection) -> None:
     add_column(conn, "admin_users", "role VARCHAR(16) NOT NULL DEFAULT 'admin'")      # rôles des utilisateurs de Kaji : les comptes existants restent administrateurs
 
 
+def _v4_audit_identity(conn: Connection) -> None:
+    add_column(conn, "audit_log", "pve_identity VARCHAR(200)")            # identité Proxmox utilisée par l'action ; vide pour tout ce qui a été écrit avant
+    add_column(conn, "audit_log", "pve_identity_kind VARCHAR(20)")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "schéma initial"),
     Migration(2, "épinglage du certificat Proxmox", _v2_tls_pin),
     Migration(3, "rôles des utilisateurs de Kaji", _v3_roles),
+    Migration(4, "identité Proxmox dans l'audit", _v4_audit_identity),
 ]
 
 

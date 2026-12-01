@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, pveidentity
 from ..adminsession import SECRET, TOKEN_ID, USER, AdminSession, sessions
 from ..config import get_settings
 from ..db import get_db
@@ -82,10 +82,15 @@ def admin_client(db: Session, factory: Factory, conn_id: int, s: AdminSession):
     """Client Proxmox qui agit avec l'identité de la session administrateur (à fermer avec `aclose`)."""
     p = _params(_get_or_404(db, conn_id))
     if getattr(s, "kind", "token") == "ticket" and getattr(s, "ticket", None) is not None and getattr(s, "csrf", None) is not None:
-        return factory(host=p["host"], port=p["port"], user=s.user, token_id="", token_secret="", ticket=s.ticket.get_secret_value(), csrf=s.csrf.get_secret_value(),
-                       verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"))
-    return factory(host=p["host"], port=p["port"], user=s.user, token_id=s.token_id, token_secret=s.secret.get_secret_value(),
-                   verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"))
+        return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id="", token_secret="", ticket=s.ticket.get_secret_value(),
+                                 csrf=s.csrf.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+    return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id=s.token_id, token_secret=s.secret.get_secret_value(),
+                             verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+
+
+def _as_admin(client):
+    """Nature de l'identité pour l'audit. Si la fabrique a substitué le jeton PERSONNEL de l'utilisateur (identifiants demandés = jeton de Kaji), c'est lui qui part : on ne le déguise pas."""
+    return client if getattr(client, "identity_kind", None) == pveidentity.PERSONAL else pveidentity.mark(client, pveidentity.ADMIN_SESSION)
 
 
 def require_admin(conn_id: int, found: tuple[AdminUser, UserSession] = Depends(kaji_session)) -> tuple[AdminUser, AdminSession]:
@@ -129,8 +134,8 @@ async def open_session(body: OpenBody, conn_id: int, db: Session = Depends(get_d
     if body.user == conn.user and body.token_id == conn.token_id:
         c.refuse("Utilise un token distinct de celui de Kaji : le token permanent ne doit pas pouvoir écrire de droits", 422)
     p = _params(conn)
-    client = factory(host=p["host"], port=p["port"], user=body.user, token_id=body.token_id,
-                     token_secret=body.secret.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"))
+    client = _as_admin(factory(host=p["host"], port=p["port"], user=body.user, token_id=body.token_id,
+                               token_secret=body.secret.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
     try:
         perms = await client.get("/access/permissions")
     except httpx.HTTPError as e:
@@ -198,7 +203,8 @@ async def open_with_password(body: TicketBody, conn_id: int, db: Session = Depen
         await anon.aclose()
     if not (isinstance(ticket, str) and TICKET_RX.fullmatch(ticket) and not ticket.startswith("PVE:!tfa!") and isinstance(csrf, str) and CSRF_RX.fullmatch(csrf)):
         c.refuse("Réponse de connexion illisible : session non ouverte", status.HTTP_502_BAD_GATEWAY)
-    probe = factory(host=p["host"], port=p["port"], user=body.username, token_id="", token_secret="", ticket=ticket, csrf=csrf, verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"))
+    probe = _as_admin(factory(host=p["host"], port=p["port"], user=body.username, token_id="", token_secret="", ticket=ticket, csrf=csrf, verify_ssl=p["verify_ssl"],
+                              pinned_cert=p.get("pinned_cert")))
     try:
         perms = await probe.get("/access/permissions")
     except httpx.HTTPError as e:
@@ -233,7 +239,7 @@ async def open_with_kaji_token(conn_id: int, db: Session = Depends(get_db), fact
     if not sessions.allow_attempt(user.id):
         c.refuse("Trop d'essais : attends une minute", status.HTTP_429_TOO_MANY_REQUESTS)
     p = _params(conn)
-    client = factory(**p)
+    client = _as_admin(factory(**p))
     try:
         perms = await client.get("/access/permissions")
     except httpx.HTTPError as e:
