@@ -66,7 +66,7 @@ Essayé avec le vrai Docker et des données (2026-11-30, `tools/essai_docker.sh 
 ## 4. Restauration
 `docs/deploiement.md`, « Sauvegarde et restauration » : `tools/restore.sh FICHIER.db` après avoir remis **les mêmes clés**. Le script refuse une sauvegarde que les clés actuelles ne lisent pas, garde l'ancienne base à côté, puis contrôle.
 **À vérifier après** : connexion, page « Connexions » → « Tester », jetons personnels et de service « actifs », actions planifiées et alertes présentes.
-Essayé avec le vrai Docker, y compris après une rotation : une sauvegarde d'avant rotation est **refusée avec les nouvelles clés** et se restaure avec les anciennes (remets-les dans `.env` et le fichier de clé, `docker compose up -d --force-recreate backend`, puis `tools/restore.sh`). Pas par un tiers (ticket #429).
+Essayé avec le vrai Docker, y compris après une rotation : une sauvegarde d'avant rotation est **refusée avec les nouvelles clés** et se restaure avec les anciennes (remets-les dans `.env` et le fichier de clé, `docker compose up -d --force-recreate backend`, puis `tools/restore.sh`). Pas par un tiers (rejeu suivi par #461).
 
 ## 5. Mise à jour et retour arrière
 1. `tools/backup.sh` (et noter les clés).
