@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { COL_SPANS, newWidgetId } from "../lib/dashboardCatalog";
 import { tr } from "../lib/i18n";
-import type { ColSpan, CustomDashboard, DashboardWidget, WidgetAccent } from "../lib/types/dashboards";
+import type { ColSpan, CustomDashboard, DashboardWidget, WidgetAccent, WidgetType } from "../lib/types/dashboards";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { WidgetCatalogDialog, WidgetConfigDialog } from "./DashboardDialogs";
 import { RenderWidget, type WidgetContext } from "./DashboardWidgets";
@@ -23,6 +23,22 @@ const ACCENT_CLASS: Record<WidgetAccent, string> = {
   warn: "border-l-4 border-l-warn",
   danger: "border-l-4 border-l-danger",
 };
+
+const SELF_CONTAINED_TYPES = new Set<WidgetType>([
+  "cluster_summary",
+  "nodes_grid",
+  "guests_list",
+  "node_chart",
+  "guest_chart",
+  "section_header",
+]);
+
+function isFramed(w: DashboardWidget): boolean {
+  const f = w.frame ?? "auto";
+  if (f === "card") return true;
+  if (f === "none") return false;
+  return !SELF_CONTAINED_TYPES.has(w.type);
+}
 
 export function CustomDashboardView({
   dashboard,
@@ -175,7 +191,13 @@ export function CustomDashboardView({
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {widgets.map((w, idx) => {
-            const showHeader = editing || !w.hide_header;
+            const framed = isFramed(w);
+            const showHeader = editing || (!w.hide_header && w.type !== "section_header");
+            const shellClass = framed
+              ? `panel ${w.compact ? "gap-2 p-3" : "gap-3 p-4"}`
+              : editing
+                ? "rounded-2xl border border-dashed border-accent/40 gap-2 p-3"
+                : w.compact ? "gap-1.5" : "gap-2.5";
             return (
               <section
                 key={w.id}
@@ -185,10 +207,10 @@ export function CustomDashboardView({
                 onDragLeave={() => { if (dragOverId === w.id) setDragOverId(null); }}
                 onDrop={() => { setDragOverId(null); if (editing) dropOn(w.id); }}
                 onDragEnd={() => { setDragId(null); setDragOverId(null); }}
-                className={`panel col-span-1 flex flex-col ${w.compact ? "gap-2 p-3" : "gap-3 p-4"} ${SPAN_CLASS[w.col_span] ?? "lg:col-span-6"} ${ACCENT_CLASS[w.accent ?? "default"]} ${editing ? "ring-1 ring-accent/30" : ""} ${dragOverId === w.id && dragId !== w.id ? "ring-2 ring-accent" : ""} ${dragId === w.id ? "opacity-50" : ""}`}
+                className={`col-span-1 flex flex-col ${shellClass} ${SPAN_CLASS[w.col_span] ?? "lg:col-span-6"} ${ACCENT_CLASS[w.accent ?? "default"]} ${framed && editing ? "ring-1 ring-accent/30" : ""} ${dragOverId === w.id && dragId !== w.id ? "ring-2 ring-accent" : ""} ${dragId === w.id ? "opacity-50" : ""}`}
               >
                 {showHeader && (
-                  <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-line ${w.compact ? "pb-1.5" : "pb-2"}`}>
+                  <header className={`flex flex-wrap items-center justify-between gap-2 ${framed || editing ? `border-b border-line ${w.compact ? "pb-1.5" : "pb-2"}` : ""}`}>
                     <div className="flex items-center gap-2 min-w-0">
                       {editing && (
                         <span className="cursor-grab select-none text-muted" title={tr("Glisser pour réordonner")} aria-hidden>⋮⋮</span>

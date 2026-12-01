@@ -16,6 +16,7 @@ export type WidgetType =
 
 export type ColSpan = 3 | 4 | 6 | 8 | 12;
 export type WidgetAccent = "default" | "accent" | "ok" | "warn" | "danger";
+export type WidgetFrame = "auto" | "card" | "none";
 
 export type KpiStatMetric =
   | "nodes_online"
@@ -130,6 +131,7 @@ export type DashboardWidget<T extends WidgetType = WidgetType> = {
   title: string;
   col_span: ColSpan;
   accent?: WidgetAccent;
+  frame?: WidgetFrame;
   compact?: boolean;
   hide_header?: boolean;
   config: WidgetConfigMap[T];

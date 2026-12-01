@@ -26,6 +26,7 @@ WidgetType = Literal[
 
 ColSpan = Literal[3, 4, 6, 8, 12]
 WidgetAccent = Literal["default", "accent", "ok", "warn", "danger"]
+WidgetFrame = Literal["auto", "card", "none"]
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{0,64}$")
@@ -243,6 +244,7 @@ class WidgetIn(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     col_span: ColSpan = 6
     accent: WidgetAccent = "default"
+    frame: WidgetFrame = "auto"
     compact: StrictBool = False
     hide_header: StrictBool = False
     config: dict[str, Any] = Field(default_factory=dict)
@@ -294,6 +296,7 @@ def validate_widgets(widgets: list[WidgetIn]) -> list[dict[str, Any]]:
             "title": w.title,
             "col_span": w.col_span,
             "accent": w.accent,
+            "frame": w.frame,
             "compact": w.compact,
             "hide_header": w.hide_header,
             "config": cfg.model_dump(),

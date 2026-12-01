@@ -1,6 +1,6 @@
 /** Catalogue des widgets modulaires et modèles de tableaux de bord personnalisés. */
 import { T } from "./i18n";
-import type { ColSpan, DashboardWidget, WidgetAccent, WidgetConfigMap, WidgetType } from "./types/dashboards";
+import type { ColSpan, DashboardWidget, WidgetAccent, WidgetConfigMap, WidgetFrame, WidgetType } from "./types/dashboards";
 
 export type WidgetMeta<K extends WidgetType = WidgetType> = {
   type: K;
@@ -124,6 +124,12 @@ export const WIDGET_ACCENTS: { value: WidgetAccent; label: string }[] = [
   { value: "ok", label: T("Vert (OK)") },
   { value: "warn", label: T("Ambre (Attention)") },
   { value: "danger", label: T("Rouge (Critique)") },
+];
+
+export const WIDGET_FRAMES: { value: WidgetFrame; label: string }[] = [
+  { value: "auto", label: T("Automatique") },
+  { value: "none", label: T("Sans cadre (transparent)") },
+  { value: "card", label: T("Carte") },
 ];
 
 export const COL_SPANS: { value: ColSpan; label: string }[] = [

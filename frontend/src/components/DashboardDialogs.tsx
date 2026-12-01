@@ -1,7 +1,7 @@
 /** Fenêtres de création, ajout et configuration des tableaux de bord personnalisés. */
 import { useState } from "react";
 import type { Guest, NodeInfo } from "../lib/api";
-import { COL_SPANS, DASHBOARD_PRESETS, WIDGET_ACCENTS, WIDGET_CATALOG, createWidget, type DashboardPreset } from "../lib/dashboardCatalog";
+import { COL_SPANS, DASHBOARD_PRESETS, WIDGET_ACCENTS, WIDGET_CATALOG, WIDGET_FRAMES, createWidget, type DashboardPreset } from "../lib/dashboardCatalog";
 import { tr } from "../lib/i18n";
 import type {
   AlertsPanelConfig,
@@ -21,6 +21,7 @@ import type {
   SectionHeaderConfig,
   StorageUsageConfig,
   WidgetAccent,
+  WidgetFrame,
   WidgetType,
 } from "../lib/types/dashboards";
 import { Modal } from "./Modal";
@@ -181,6 +182,7 @@ export function WidgetConfigDialog({
   const [title, setTitle] = useState(widget.title);
   const [colSpan, setColSpan] = useState<ColSpan>(widget.col_span);
   const [accent, setAccent] = useState<WidgetAccent>(widget.accent ?? "default");
+  const [frame, setFrame] = useState<WidgetFrame>(widget.frame ?? "auto");
   const [compact, setCompact] = useState(Boolean(widget.compact));
   const [hideHeader, setHideHeader] = useState(Boolean(widget.hide_header));
   const [cfg, setCfg] = useState<Record<string, unknown>>(structuredClone(widget.config) as Record<string, unknown>);
@@ -197,6 +199,7 @@ export function WidgetConfigDialog({
       title: clean,
       col_span: colSpan,
       accent,
+      frame,
       compact,
       hide_header: hideHeader,
       config: cfg as DashboardWidget["config"],
@@ -223,6 +226,12 @@ export function WidgetConfigDialog({
           <span className="text-muted">{tr("Couleur")}</span>
           <select className="field" value={accent} onChange={(e) => setAccent(e.target.value as WidgetAccent)}>
             {WIDGET_ACCENTS.map((a) => <option key={a.value} value={a.value}>{tr(a.label)}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm sm:col-span-2">
+          <span className="text-muted">{tr("Cadre du widget")}</span>
+          <select className="field" value={frame} onChange={(e) => setFrame(e.target.value as WidgetFrame)}>
+            {WIDGET_FRAMES.map((f) => <option key={f.value} value={f.value}>{tr(f.label)}</option>)}
           </select>
         </label>
       </div>
@@ -370,7 +379,7 @@ export function WidgetConfigDialog({
             <label className="space-y-1">
               <span className="text-muted">{tr("Trier par")}</span>
               <select className="field" value={c.sort_by ?? "vmid"} onChange={(e) => setField("sort_by", e.target.value)}>
-                <option value="vmid">VMID</option>
+                <option value="vmid">{tr("VMID")}</option>
                 <option value="name">{tr("Nom")}</option>
                 <option value="cpu">{tr("CPU décroissant")}</option>
                 <option value="mem">{tr("RAM décroissante")}</option>
