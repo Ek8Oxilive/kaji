@@ -15,7 +15,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
 - J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
-- Collecteur de journaux : l'export d'audit (`KAJI_AUDIT_FILE` ou `KAJI_AUDIT_SYSLOG`, `docs/api/audit-export.md`) n'est **pas activé** sur le CT 116.
+- Collecteur de journaux : export d'audit **activé le 01/12** sur le CT 116 par fichier (`KAJI_AUDIT_FILE=/data/audit.jsonl`, 600, rotation 10 Mo × 10 ; hôte : `/var/lib/docker/volumes/kaji_kaji-data/_data/audit.jsonl`) ; **pas de syslog** (aucun collecteur) : Enzo doit brancher le sien (`docs/api/audit-export.md`).
 - Essai Active Directory réel (VM 107, avec Enzo).
 - #463 « stable » ; activer le signalement privé GitHub (désactivé).
 - Facultatif : entrée désactivée dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
