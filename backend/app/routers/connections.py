@@ -157,6 +157,9 @@ def get_connection(conn_id: int, db: Session = Depends(get_db)):
 def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     c = _get_or_404(db, conn_id)
     changes = body.model_dump(exclude_unset=True)
+    if (("host" in changes and changes["host"] != c.host) or ("port" in changes and changes["port"] != c.port)) and not changes.get("token_secret"):
+        # Revue #449 (M3) : le jeton enregistré ne doit jamais partir vers un autre serveur sans que le secret soit ressaisi dans la même requête.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Changer l'hôte ou le port exige de saisir de nouveau le secret du jeton")
     changed = sorted(k for k in changes if k != "token_secret") + (["token_secret (défini)"] if "token_secret" in changes else [])
     if "token_secret" in changes:
         c.token_secret_enc = encrypt(get_settings().kaji_secret_key, changes.pop("token_secret"))
