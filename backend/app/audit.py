@@ -1,4 +1,5 @@
 import time
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete
@@ -22,12 +23,44 @@ def purge_old(db: Session, days: int) -> int:
     return n or 0
 
 
+def clean(text):
+    """Neutralise les caractères de contrôle et de sens d'écriture (retour à la ligne, NUL, bidi `‮`…) : une valeur choisie par un utilisateur ne doit pas tromper la lecture du journal (pentest #450, F4)."""
+    if not isinstance(text, str):
+        return text
+    return "".join("?" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in text)
+
+
+_REFUSALS: dict[tuple, float] = {}
+_REFUSAL_USER: dict[str, list[float]] = {}
+REFUSAL_REPEAT_SECONDS = 60          # une même refus (compte, action, cible) : une ligne par minute
+REFUSAL_USER_MAX = 30                # et au plus 30 lignes de refus par compte et par minute, quelles que soient les cibles
+
+
+def record_refusal(db: Session, *, username: str, action: str, target: str, detail: str | None = None) -> None:
+    """Refus d'accès (rôle, périmètre) : dédupliqué et plafonné pour qu'un compte à faible privilège ne gonfle pas le journal, ni le collecteur (pentest #450, F5)."""
+    now = time.monotonic()
+    key = (username, action, target)
+    if now - _REFUSALS.get(key, float("-inf")) < REFUSAL_REPEAT_SECONDS:
+        return
+    recent = [t for t in _REFUSAL_USER.get(username, []) if now - t < 60]
+    if len(recent) >= REFUSAL_USER_MAX:
+        _REFUSAL_USER[username] = recent
+        return
+    if len(_REFUSALS) > 5000:
+        _REFUSALS.clear()
+    if len(_REFUSAL_USER) > 1000:
+        _REFUSAL_USER.clear()
+    _REFUSALS[key] = now
+    _REFUSAL_USER[username] = [*recent, now]
+    record(db, username=username, connection_id=None, action=action, target=target, status="error", detail=detail)
+
+
 def record(db: Session, *, username: str, connection_id: int | None, action: str, target: str,
            status: str, upid: str | None = None, detail: str | None = None) -> None:
     global _last_purge
     identity, kind = pveidentity.current()          # ce qui est réellement parti vers Proxmox pendant cette action ; (None, None) sinon
-    row = AuditLog(username=username, connection_id=connection_id, action=action, target=target,
-                   status=status, upid=upid, detail=(detail or None) and detail[:500],
+    row = AuditLog(username=clean(username), connection_id=connection_id, action=action, target=clean(target),
+                   status=status, upid=upid, detail=(detail or None) and clean(detail[:500]),
                    pve_identity=identity and identity[:200], pve_identity_kind=kind)
     db.add(row)
     db.commit()

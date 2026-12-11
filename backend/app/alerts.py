@@ -5,9 +5,13 @@ ou supprimée si elle n'avait jamais atteint `firing`. `task_failed` : une alert
 Notification : webhook facultatif de la règle (adresse chiffrée en base, jamais journalisée ni renvoyée) ; un échec d'envoi est noté dans l'alerte, sans l'adresse.
 Une connexion injoignable est ignorée (rien n'est résolu ni déclenché à tort) ; une erreur sur une règle n'arrête pas les autres.
 """
+import asyncio
+import ipaddress
 import logging
+import socket
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from fastapi import HTTPException
@@ -18,7 +22,7 @@ from . import audit, pveidentity
 from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, read_measures
 from .config import get_settings
 from .crypto import decrypt
-from .isospec import check_url
+from .isospec import check_url, is_public_ip
 from .models import AlertEvent, AlertRule
 from .routers.cluster import Factory, _px
 
@@ -28,12 +32,42 @@ Notifier = Callable[[str, str, dict], Awaitable[bool]]
 LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœud hors ligne", "task_failed": "tâche en échec"}
 
 
+async def _resolve(host: str) -> list[str]:
+    """Adresses d'un nom (ou l'adresse elle-même). Remplaçable dans les tests."""
+    try:
+        return [host] if ipaddress.ip_address(host) else []
+    except ValueError:
+        pass
+    infos = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(i[4][0] for i in infos))
+
+
+def _never_allowed(ip) -> bool:
+    """Adresses refusées même quand les adresses privées sont permises (rejeu du pentest #450 : un nom résolu vers 127.0.0.1 passait avec l'option)."""
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved
+
+
 async def send_webhook(url: str, text: str, payload: dict) -> bool:
-    """POST JSON `{text, kaji}` (compatible Slack / Mattermost / Teams), 5 s, sans suivre de redirection. Renvoie True si le serveur répond 2xx. Jamais d'exception."""
+    """POST JSON `{text, kaji}` (compatible Slack / Mattermost / Teams), 5 s, sans suivre de redirection. Renvoie True si le serveur répond 2xx. Jamais d'exception.
+    Revue #449 : le nom est résolu ICI, toutes les adresses doivent être publiques (sauf `KAJI_WEBHOOK_ALLOW_PRIVATE`), et la connexion se fait à l'adresse validée
+    (hôte remplacé par l'IP, `Host` et SNI conservés) : un changement de DNS entre le contrôle et l'envoi ne mène nulle part."""
     try:
         check_url(url)                                          # défense en profondeur : même contrôle qu'à l'enregistrement
+        parts = urlsplit(url)
+        host = (parts.hostname or "").rstrip(".")
+        ips = [ipaddress.ip_address(a.split("%")[0]) for a in await _resolve(host)]
+        if not ips or (not get_settings().kaji_webhook_allow_private and not all(is_public_ip(i) for i in ips)):
+            return False
+        if any(_never_allowed(i) for i in ips):                 # même avec KAJI_WEBHOOK_ALLOW_PRIVATE : jamais la boucle locale, le lien local (169.254.169.254) ni le réservé, qu'on les écrive ou qu'un nom y mène
+            return False
+        ip = ips[0]
+        netloc = f"[{ip}]" if ip.version == 6 else str(ip)
+        if parts.port:
+            netloc += f":{parts.port}"
+        headers = {"Host": parts.netloc}
         async with httpx.AsyncClient(timeout=5, follow_redirects=False) as c:
-            r = await c.post(url, json={"text": text, "kaji": payload})
+            r = await c.post(urlunsplit(parts._replace(netloc=netloc)), json={"text": text, "kaji": payload}, headers=headers, extensions={"sni_hostname": host})
         return 200 <= r.status_code < 300
     except Exception:
         return False

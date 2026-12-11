@@ -12,6 +12,11 @@ services:
     environment:
       KAJI_TLS_SITE: ${KAJI_TLS_SITE:-localhost}      # adresse SANS port (voir deploy/Caddyfile)
       KAJI_TLS_NAME: ${KAJI_TLS_NAME:-kaji.localhost}  # un nom en plus de l'adresse (ex. kaji.home) ; doit différer de KAJI_TLS_SITE
+    cap_drop: [ALL]                     # durcissement (revue #449) : seule la capacité d'écouter sur 80 et 443 reste
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data              # l'autorité interne et ses clés : à sauvegarder si tu veux garder la confiance des navigateurs

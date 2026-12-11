@@ -91,3 +91,28 @@ def test_caddy_reaches_nginx_by_a_fixed_ip_and_never_by_a_name_the_network_dns_c
     assert port == "80" and ip in subnet and ip != subnet.network_address and ip != subnet.network_address + 1 and ip != subnet.broadcast_address       # ni réseau, ni passerelle, ni diffusion
     web_block = TLS.split("\n  web:")[1].split("\n# ")[0]
     assert re.search(rf"networks:\s*\n\s*default:\s*\n\s*ipv4_address:\s*{re.escape(str(ip))}\b", web_block)             # le conteneur `web` porte bien cette adresse
+
+
+def _service(text: str, name: str) -> str:
+    m = re.search(rf"^  {name}:\n(.*?)(?=^  \w[\w-]*:\n|^\w|\Z)", text, re.S | re.M)
+    assert m, name
+    return m.group(1)
+
+
+def test_containers_are_hardened():
+    """Revue #449 (F5) : plus de capacités Linux ni d'élévation de privilèges ; backend en lecture seule."""
+    backend = _service(BASE, "backend")
+    assert "cap_drop: [ALL]" in backend and "no-new-privileges:true" in backend and "read_only: true" in backend and 'tmpfs: ["/tmp"]' in backend
+    assert "cap_add" not in backend
+    web = _service(BASE, "web")
+    assert "cap_drop: [ALL]" in web and "no-new-privileges:true" in web
+    assert set(re.search(r"cap_add: \[(.*?)\]", web).group(1).split(", ")) == {"CHOWN", "SETUID", "SETGID", "NET_BIND_SERVICE"}
+    assert all(re.search(r"pids_limit: \d+", t) and re.search(r"mem_limit: \d+[mg]", t) for t in (backend, web, _service(TLS, "tls")))
+    tls = _service(TLS, "tls")
+    assert "cap_drop: [ALL]" in tls and "cap_add: [NET_BIND_SERVICE]" in tls and "no-new-privileges:true" in tls
+
+
+def test_caddy_sends_hsts():
+    assert re.search(r'header Strict-Transport-Security "max-age=\d{7,}"', CADDY)
+    line = next(x for x in CADDY.splitlines() if x.strip().startswith("header Strict-Transport-Security"))
+    assert "preload" not in line and "includeSubDomains" not in line

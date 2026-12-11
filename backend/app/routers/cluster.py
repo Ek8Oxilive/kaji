@@ -59,6 +59,20 @@ async def _px(db: Session, factory: Factory, conn_id: int, method: str, path: st
         await client.aclose()
 
 
+def expect_dict(data) -> dict:
+    """Une réponse Proxmox qui n'est pas un objet (corps tronqué, version inattendue) donne un 502 net, jamais un 500 (pentest #450, F2)."""
+    if not isinstance(data, dict):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Réponse de Proxmox inattendue")
+    return data
+
+
+def expect_int(data) -> int:
+    try:
+        return int(data)
+    except (TypeError, ValueError):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Réponse de Proxmox inattendue") from None
+
+
 async def _px_get(db: Session, factory: Factory, conn_id: int, path: str, /, **params):
     return await _px(db, factory, conn_id, "get", path, **params)
 

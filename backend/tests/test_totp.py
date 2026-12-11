@@ -166,7 +166,8 @@ def test_a_code_cannot_be_used_twice(admin, clock):
     c2, ch2 = two_steps(secret, clock)
     assert c2.post("/api/auth/login/totp", json={"challenge": ch2, "code": used}).status_code == 401           # rejeu : même code, même pas
     clock["step"] += 1
-    assert c2.post("/api/auth/login/totp", json={"challenge": ch2, "code": code(secret, clock)}).status_code == 200
+    c3, ch3 = two_steps(secret, clock)                                                                          # le défi de la tentative ratée est consommé : nouveau mot de passe
+    assert c3.post("/api/auth/login/totp", json={"challenge": ch3, "code": code(secret, clock)}).status_code == 200
 
 
 def test_the_confirmation_code_cannot_be_replayed_to_log_in(admin, clock):
@@ -240,11 +241,42 @@ def test_the_account_is_blocked_independently_of_the_address(admin, clock):
 
 def test_a_good_second_step_clears_the_failure_counters(admin, clock):
     secret, _ = enroll(admin, clock)
-    c, ch = two_steps(secret, clock)
     for _ in range(3):
+        c, ch = two_steps(secret, clock)
         c.post("/api/auth/login/totp", json={"challenge": ch, "code": "000000"})
+    c, ch = two_steps(secret, clock)
     assert c.post("/api/auth/login/totp", json={"challenge": ch, "code": code(secret, clock)}).status_code == 200
     assert not throttle.blocked("testclient")
+
+
+def test_a_challenge_is_single_use_even_after_a_wrong_code(admin, clock):
+    """Revue #449 (F3) : un défi n'autorise qu'UNE tentative ; après un faux code, il faut ressaisir le mot de passe."""
+    secret, _ = enroll(admin, clock)
+    c, ch = two_steps(secret, clock)
+    assert c.post("/api/auth/login/totp", json={"challenge": ch, "code": "000000"}).status_code == 401
+    assert c.post("/api/auth/login/totp", json={"challenge": ch, "code": code(secret, clock)}).status_code == 401      # même le bon code, avec le même défi
+    assert c.get("/api/auth/me").status_code == 401
+
+
+def test_a_challenge_cannot_be_replayed_after_success(admin, clock):
+    secret, _ = enroll(admin, clock)
+    c, ch = two_steps(secret, clock)
+    assert c.post("/api/auth/login/totp", json={"challenge": ch, "code": code(secret, clock)}).status_code == 200
+    clock["step"] += 1
+    other = TestClient(app)
+    assert other.post("/api/auth/login/totp", json={"challenge": ch, "code": code(secret, clock)}).status_code == 401
+    assert other.get("/api/auth/me").status_code == 401
+
+
+def test_the_account_lock_grows_after_several_blocked_windows(admin, clock):
+    """Revue #449 (F3) : 5 faux codes bloquent 5 minutes ; au bout de 10 dans l'heure, effacer la fenêtre courte ne suffit plus."""
+    secret, _ = enroll(admin, clock)
+    for _ in range(10):
+        c, ch = two_steps(secret, clock)
+        c.post("/api/auth/login/totp", json={"challenge": ch, "code": "000000"})
+        throttle.reset()                                                                                        # comme si les 5 minutes étaient passées
+    c, ch = two_steps(secret, clock)
+    assert c.post("/api/auth/login/totp", json={"challenge": ch, "code": code(secret, clock)}).status_code == 429
 
 
 def test_recovery_codes_work_once_whatever_their_spelling(admin, clock):
