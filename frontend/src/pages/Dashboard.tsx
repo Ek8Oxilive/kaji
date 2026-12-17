@@ -23,9 +23,16 @@ import { tr, locale } from "../lib/i18n";
 const CONN_KEY = "kaji-connection";
 const readConn = () => { try { return Number(localStorage.getItem(CONN_KEY)) || null; } catch { return null; } };
 
+function DataAge({ updated }: { updated: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const age = updated ? Math.max(0, Math.round((now - updated) / 1000)) : null;
+  return <span className="text-xs text-muted" aria-live="off" title={tr("Flux temps réel indisponible : rafraîchissement toutes les 10 s")}>{age === null ? "" : age < 2 ? tr("À l'instant") : tr("Mis à jour il y a {age} s", { age })}</span>;
+}
+
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="panel rise p-4">
+    <div className="panel summary-tile rise p-4">
       <p className="text-xs text-muted">{label}</p>
       <p className="text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
@@ -93,7 +100,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
 
   const { status, nodes, guests, live, problem } = useCluster(id);
   const { setTheme } = useTheme();
-  const { run, busy, effectiveStatus } = useGuestActions(id);
+  const { run, busy, effectiveStatus } = useGuestActions(id, problem);
   const [pending, setPending] = useState<{ guest: Guest; action: Exclude<GuestAction, "start"> } | null>(null);
   const [palette, setPalette] = useState(false);
   const [wizard, setWizard] = useState<null | "choose" | "vm" | "lxc">(null);
@@ -101,8 +108,6 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
 
   const [q, setQ] = useState(""), [state, setState] = useState("all"), [kind, setKind] = useState("all"), [node, setNode] = useState("all");
   const [pool, setPool] = useState("all"), [tag, setTag] = useState("all"), [groupBy, setGroupBy] = useState<GroupBy>(readGroupBy);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,8 +121,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
     (state === "all" || effectiveStatus(g) === state) && (kind === "all" || g.type === kind) && (node === "all" || g.node === node) &&
     (pool === "all" || (pool === "none" ? !g.pool : g.pool === pool)) && (tag === "all" || (tag === "none" ? !(g.tags ?? []).length : (g.tags ?? []).includes(tag))) &&
     (!q || `${g.name ?? ""} ${g.vmid}`.toLowerCase().includes(q.toLowerCase()))),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [guests.data, state, kind, node, pool, tag, q, busy, now]);
+  [guests.data, state, kind, node, pool, tag, q, effectiveStatus]);
   const pools = useMemo(() => [...new Set((guests.data ?? []).map((g) => g.pool).filter((p): p is string => !!p))].sort(), [guests.data]);
   const tagList = useMemo(() => [...new Set((guests.data ?? []).flatMap((g) => g.tags ?? []))].sort(), [guests.data]);
   const gstore = useQuery({ queryKey: ["guest-storages", id], queryFn: () => api<GuestStorages>(`/api/connections/${id}/guest-storages`), enabled: id !== null && groupBy === "storage", staleTime: 30_000 });
@@ -141,10 +145,10 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   const running = real.filter((x) => effectiveStatus(x) === "running").length;
   const online = n.filter((x) => x.status === "online").length;
   const ramUsed = n.reduce((s, x) => s + (x.mem ?? 0), 0), ramMax = n.reduce((s, x) => s + (x.maxmem ?? 0), 0);
-  const age = guests.dataUpdatedAt ? Math.max(0, Math.round((now - guests.dataUpdatedAt) / 1000)) : null;
+
   const refreshing = guests.isFetching || nodes.isFetching;
   const sel = "field !w-auto !py-1.5 text-sm";
-  const commands: Command[] = [
+  const commands: Command[] = !palette ? [] : [
     ...real.flatMap((x): Command[] => {
       const name = x.name ?? String(x.vmid), st = effectiveStatus(x);
       const hint = `#${x.vmid} · ${x.type === "qemu" ? "VM" : "LXC"} · ${x.node}`;
@@ -190,11 +194,11 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
             </select>
           )}
           <Button onClick={() => setWizard("choose")} className="!px-3 !py-1.5">{tr("+ Nouvelle machine")}</Button>
-          <button onClick={() => setPalette(true)} className="hidden items-center gap-2 rounded-xl border border-line bg-surface2 px-3 py-1.5 text-sm text-muted transition hover:text-fg sm:flex" aria-label={tr("Ouvrir la palette de commandes")}>{tr("Rechercher")}{" "}<kbd className="rounded border border-line px-1.5 text-xs">{tr("Ctrl K")}</kbd>
+          <button onClick={() => setPalette(true)} className="action-button flex items-center gap-2 rounded-xl border border-line bg-surface2 px-3 py-1.5 text-sm text-muted transition hover:text-fg" aria-label={tr("Ouvrir la palette de commandes")}>{tr("Rechercher")}{" "}<kbd className="hidden sm:inline rounded border border-line px-1.5 text-xs">{tr("Ctrl K")}</kbd>
           </button>
-          {live
+          {live && !problem
             ? <span className="flex items-center gap-1.5 text-xs text-ok" title={tr("Mises à jour en temps réel")}><span className="size-2 rounded-full bg-ok dot-live" />{tr("En direct")}</span>
-            : <span className="text-xs text-muted" aria-live="off" title={tr("Flux temps réel indisponible : rafraîchissement toutes les 10 s")}>{age === null ? "" : age < 2 ? tr("À l'instant") : tr("Mis à jour il y a {age} s", { age })}</span>}
+            : <DataAge updated={guests.dataUpdatedAt} />}
           <Button variant="ghost" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }} disabled={refreshing} className="!px-3 !py-1.5">
             <span className={refreshing ? "inline-block animate-spin" : ""}>↻</span>{" "}{tr("Actualiser")}</Button>
         </div>
@@ -256,7 +260,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
               />
             ) : (
               <>
-                <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={tr("Résumé")}>
+                <section className="summary-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={tr("Résumé")}>
                   {status.isLoading || guests.isLoading ? <Skeleton n={4} h="h-24" /> : <>
                     <Tile label={tr("Nœuds en ligne")} value={`${online} / ${n.length}`} sub={status.data?.quorate == null ? undefined : status.data.quorate ? "Quorum OK" : tr("Quorum perdu")} />
                     <Tile label={tr("Machines actives")} value={`${running} / ${real.length}`} sub={`${real.filter((x) => x.type === "qemu").length} VM · ${real.filter((x) => x.type === "lxc").length} LXC`} />
@@ -268,7 +272,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                 <section className="space-y-3">
                   <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x, i) => <NodeCard key={x.node} node={x} index={i} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
+                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
                   </div>
                 </section>
 
@@ -295,8 +299,8 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                       <div key={grp.key} className="space-y-3">
                         {groupBy !== "none" && <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-sm font-semibold">{grp.label}<span className="font-normal text-muted">({grp.items.length})</span></h3>}
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                          {grp.items.map((x, i) => (
-                            <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={id} guest={x} index={i} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
+                          {grp.items.map((x) => (
+                            <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={id} guest={x} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
                               onOpen={() => onOpenGuest(x)} onClone={() => setClone(x)}
                               onAction={(a) => a === "start" ? run(x, "start") : setPending({ guest: x, action: a })} />
                           ))}

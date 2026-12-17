@@ -92,7 +92,7 @@ export function UploadDialog({ connId, node, storage, kinds, onClose }: Target) 
       <Checksum algo={algo} setAlgo={setAlgo} value={sum} setValue={setSum} />
       {sent !== null && file && (
         <div role="progressbar" aria-valuenow={Math.round((sent / file.size) * 100)} aria-valuemin={0} aria-valuemax={100} className="space-y-1">
-          <div className="h-2 overflow-hidden rounded-full bg-surface2"><div className="h-full bg-accent transition-all" style={{ width: `${(sent / file.size) * 100}%` }} /></div>
+          <div className="h-2 overflow-hidden rounded-full bg-surface2"><div className="h-full bg-accent transition-[width]" style={{ width: `${(sent / file.size) * 100}%` }} /></div>
           <p className="text-xs text-muted">{bytes(sent)} / {bytes(file.size)}</p>
         </div>
       )}

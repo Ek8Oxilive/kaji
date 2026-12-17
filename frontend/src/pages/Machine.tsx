@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BackupsTab } from "../components/BackupsTab";
 import { CloneDialog } from "../components/CloneDialog";
 import { GuestCharts } from "../components/charts/MetricsPanels";
@@ -20,7 +20,7 @@ import { ReplicationTab } from "../components/ReplicationTab";
 import { PermissionsTab } from "../components/PermissionsTab";
 import { FirewallTab } from "../components/FirewallTab";
 import { TemplateDangerZone } from "../components/TemplateDangerZone";
-import { Button, Notice, ProxmoxProblem } from "../components/ui";
+import { Button, Notice, ProxmoxProblem, StatusDot } from "../components/ui";
 import type { GuestAction } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
 import { bytes, pct, uptime } from "../lib/format";
@@ -40,14 +40,24 @@ const parse = ([node, type, vmid, tab]: string[]) => {
 };
 
 export function Machine({ params, go, onGoConnections }: { params: string[]; go: (hash: string, o?: { replace?: boolean }) => void; onGoConnections: () => void }) {
-  const ref = parse(params);
   const { active, id, conns } = useActiveConnection();
   const { guests, nodes, problem } = useCluster(id);
-  const { run, busy, effectiveStatus } = useGuestActions(id);
+  const ref = parse(params);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabsRef.current;
+    const selected = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !selected) return;
+    const center = () => { row.scrollLeft = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2; };
+    const observer = new ResizeObserver(center);
+    observer.observe(row);
+    center();
+    return () => observer.disconnect();
+  }, [ref?.tab, guests.data !== undefined]);
+
+  const { run, busy, effectiveStatus } = useGuestActions(id, problem);
   const [pending, setPending] = useState<Exclude<GuestAction, "start"> | null>(null);
   const [clone, setClone] = useState(false);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   const list = guests.data;
   const guest = ref && list ? list.find((g) => g.node === ref.node && g.type === ref.type && g.vmid === ref.vmid) : undefined;
@@ -68,11 +78,10 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
   const paused = status === "paused", alive = running || paused;
   const busyLabel = busy[`${guest.node}/${guest.type}/${guest.vmid}`], off = !!busyLabel;
   const name = guest.name ?? String(guest.vmid);
-  const dot = busyLabel ? "bg-warn animate-pulse" : running ? "bg-ok dot-live" : stopped ? "bg-muted" : "bg-warn";
+  const dot = busyLabel ? "bg-warn animate-pulse" : running ? "bg-ok" : stopped ? "bg-muted" : "bg-warn";
   const text = busyLabel ?? (running ? tr("En marche") : paused ? tr("En pause") : stopped ? tr("Arrêtée") : (status ?? tr("Inconnu")));
   const tabs = TABS.filter(([t]) => (t !== "cloudinit" && t !== "devices" && t !== "monitor") || guest.type === "qemu");
   const tab = tabs.some(([t]) => t === ref.tab) ? ref.tab : "hardware";
-  void now;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -86,7 +95,7 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
             <p className="text-sm text-muted">#{guest.vmid} · {guest.template ? tr("Modèle") : guest.type === "qemu" ? "VM" : "LXC"} · {guest.node}</p>
             <div className="mt-2"><GuestTags connId={connId} guest={guest} /></div>
           </div>
-          <span className="flex items-center gap-1.5 text-sm"><span className={`size-2 rounded-full ${dot}`} />{text}</span>
+          <span className="flex items-center gap-1.5 text-sm"><StatusDot tone={dot} />{text}</span>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -117,7 +126,7 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
           <TemplateDangerZone connId={connId} guest={guest} onDeleted={() => go("#/")} />
         </>
         : <>
-          <div role="tablist" className="flex flex-wrap gap-1 border-b border-line">
+          <div ref={tabsRef} role="tablist" className="relative flex overflow-x-auto gap-1 border-b border-line">
             {tabs.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => go(guestHash(guest, id === "hardware" ? undefined : id), { replace: true })}
                 className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm transition ${tab === id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}>{tr(label)}</button>

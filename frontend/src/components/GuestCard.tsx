@@ -3,11 +3,11 @@ import { bytes, pct, uptime } from "../lib/format";
 import { guestHash } from "../lib/route";
 import { Gauge } from "./Gauge";
 import { PowerActions } from "./PowerActions";
-import { Button } from "./ui";
+import { Button, StatusDot } from "./ui";
 
 import { tr } from "../lib/i18n";
-export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone, index, connId }: {
-  connId?: number | null; guest: Guest; status: string | null; busyLabel?: string; onAction: (a: GuestAction) => void; onOpen: () => void; onClone: () => void; index: number;
+export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone, connId }: {
+  connId?: number | null; guest: Guest; status: string | null; busyLabel?: string; onAction: (a: GuestAction) => void; onOpen: () => void; onClone: () => void;
 }) {
   const running = status === "running";
   const stopped = status === "stopped";
@@ -15,12 +15,12 @@ export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone,
   const alive = running || paused;
   // Juste après un clonage ou une création, Proxmox met sa liste à jour avec retard : nom absent et état inconnu pendant quelques secondes.
   const creating = !guest.template && guest.name === null && (status === null || status === "unknown");
-  const dot = creating ? "bg-muted animate-pulse" : busyLabel ? "bg-warn animate-pulse" : running ? "bg-ok dot-live" : stopped ? "bg-muted" : "bg-warn";
+  const dot = creating ? "bg-muted animate-pulse" : busyLabel ? "bg-warn animate-pulse" : running ? "bg-ok" : stopped ? "bg-muted" : "bg-warn";
   const text = creating ? tr("Création en cours") : busyLabel ?? (running ? tr("En marche") : paused ? tr("En pause") : stopped ? tr("Arrêtée") : (status ?? tr("Inconnu")));
   const off = !!busyLabel;
   return (
     // Un clic n'importe où sur la carte (hors boutons et liens) ouvre la page de la machine ; le nom est un vrai lien, pour le clavier.
-    <article className="panel card-hover rise flex cursor-pointer flex-col gap-4 p-5" style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}
+    <article className="panel card-hover flex cursor-pointer flex-col gap-4 p-5"
       onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, summary")) onOpen(); }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -31,7 +31,7 @@ export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone,
           <span className="rounded-md border border-line px-1.5 py-0.5 text-[0.7rem] font-medium uppercase tracking-wide text-muted">
             {guest.template ? tr("Modèle") : guest.type === "qemu" ? "VM" : "LXC"}
           </span>
-          <span className="flex items-center gap-1.5 text-xs"><span className={`size-2 rounded-full ${dot}`} />{text}</span>
+          <span className="flex items-center gap-1.5 text-xs"><StatusDot tone={dot} />{text}</span>
         </div>
       </div>
 
@@ -50,7 +50,7 @@ export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone,
               <Button variant="ghost" onClick={() => onAction("reboot")} disabled={off} className="!px-3 !py-1.5" title={tr("Redémarrage propre : le système s'arrête puis redémarre")}>{tr("Redémarrer")}</Button>
               <Button variant="ghost" onClick={() => onAction("shutdown")} disabled={off} className="!px-3 !py-1.5" title={tr("Extinction propre : demande au système de s'arrêter")}>{tr("Éteindre")}</Button>
             </>}
-            {alive && <Button variant="danger" onClick={() => onAction("stop")} disabled={off} className="!px-3 !py-1.5" title={tr("Coupure brutale : arrête la machine sans la prévenir (risque de perte de données)")}>{tr("Forcer")}</Button>}
+            {alive && <Button variant="danger" className="ms-auto !px-3 !py-1.5" onClick={() => onAction("stop")} disabled={off} title={tr("Coupure brutale : arrête la machine sans la prévenir (risque de perte de données)")}>{tr("Forcer")}</Button>}
           </>}
         </div>
         {/* Suspendre, hiberner, réinitialiser, reprendre (VM) et convertir en modèle : mêmes fenêtres et garde-fous que sur la page de la machine ; l'état vient de la liste (aucune lecture de plus). */}

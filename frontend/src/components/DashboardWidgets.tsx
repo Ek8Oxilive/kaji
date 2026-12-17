@@ -187,8 +187,8 @@ function NodesGridWidget({ cfg, ctx }: { cfg: NodesGridConfig; ctx: WidgetContex
   const cols = NODES_COLS[cfg.columns ?? 3] ?? NODES_COLS[3];
   return (
     <div className={`grid gap-4 ${cols}`}>
-      {list.map((x, i) => (
-        <NodeCard key={x.node} node={x} index={i} onOpen={() => ctx.onOpenNode(x.node)}
+      {list.map((x) => (
+        <NodeCard key={x.node} node={x} onOpen={() => ctx.onOpenNode(x.node)}
           ip={ctx.clusterStatus?.nodes.find((s) => s.name === x.node)?.ip} />
       ))}
     </div>
@@ -262,8 +262,8 @@ function GuestsListWidget({ cfg, ctx }: { cfg: GuestsListConfig; ctx: WidgetCont
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((x, i) => (
-            <GuestCard key={guestKey(x)} connId={ctx.connId} guest={x} index={i}
+          {filtered.map((x) => (
+            <GuestCard key={guestKey(x)} connId={ctx.connId} guest={x}
               status={ctx.effectiveStatus(x)} busyLabel={ctx.busy[guestKey(x)]}
               onOpen={() => ctx.onOpenGuest(x)} onClone={() => ctx.onCloneGuest(x)}
               onAction={(a) => ctx.onGuestAction(x, a)} />
