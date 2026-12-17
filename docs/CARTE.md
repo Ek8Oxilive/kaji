@@ -241,7 +241,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/components/ClusterLog.tsx` — Journal du cluster (Datacenter → Journal du cluster) : les dernières entrées, filtrables…
 - `frontend/src/components/ClusterSettings.tsx` — Datacenter → Options : haute disponibilité (arrêt d'un nœud), fencing, ordonnancement des…
 - `frontend/src/components/CommandPalette.tsx` — exporte Command, matches, CommandPalette
-- `frontend/src/components/ConfirmDialog.tsx` — exporte ConfirmDialog
+- `frontend/src/components/ConfirmDialog.tsx` — Le dialogue natif confine le focus et le rend au déclencheur à la fermeture
 - `frontend/src/components/ConsoleTab.tsx` — Onglet « Console » d'une machine : noVNC (VM et conteneur) ou xterm.js (conteneur, ou por…
 - `frontend/src/components/CreateLxcWizard.tsx` — exporte CreateLxcWizard
 - `frontend/src/components/CreateVmWizard.tsx` — exporte CreateVmWizard
@@ -266,6 +266,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/components/HardwareDialogs.tsx` — exporte Save, useSubmit, MemoryDialog, CpuDialog, SwapDialog, NetDialog, CdromDialog, Res…
 - `frontend/src/components/HardwareTab.tsx` — Onglet « Matériel » de la page Machine. `onDeleted` / `onMigrated` : la machine n'existe…
 - `frontend/src/components/HwOptionsDialogs.tsx` — Options fines d'un disque, d'une carte réseau et du CPU (lot #377). Chaque champ part de…
+- `frontend/src/components/InstallApp.tsx` — Invitation native si disponible, instructions du navigateur sinon
 - `frontend/src/components/KajiUsersDialog.tsx` — Utilisateurs de Kaji et leurs rôles (administrateurs seulement ; le serveur revérifie tou…
 - `frontend/src/components/Layout.tsx` — exporte Page, NAV, NAV_BOTTOM, Layout
 - `frontend/src/components/Logo.tsx` — exporte Helm, Logo
@@ -323,11 +324,12 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/components/TotpDialog.tsx` — Double authentification de MA connexion à Kaji : activer (secret à saisir dans une applic…
 - `frontend/src/components/UserTokenDialog.tsx` — « Mon jeton Proxmox » : chaque utilisateur enregistre SON jeton par connexion (privilèges…
 - `frontend/src/components/UserWriteDialog.tsx` — Écrire des utilisateurs (realm pve), des groupes et des appartenances. Une écriture à la…
+- `frontend/src/components/VncKeyboard.tsx` — Clavier logiciel pour la session VNC active. Le champ est vidé à chaque saisie validée
 - `frontend/src/components/VolumeDialogs.tsx` — exporte FILE_KINDS, FileKind, isFileKind, BACKUP_FILE, DeleteFileDialog, PruneDialog
 - `frontend/src/components/WebauthnSettings.tsx` — Datacenter → Options → WebAuthn (lot #381). « Appliquer » demande d'abord l'aperçu ; chan…
 - `frontend/src/components/charts/MetricsPanels.tsx` — exporte NodeCharts, GuestCharts
 - `frontend/src/components/charts/TimeChart.tsx` — Une courbe. `slot` : emplacement de couleur (1 bleu, 2 orange), attribué dans l'ordre, ja…
-- `frontend/src/components/ui.tsx` — exporte Button, Field, Notice, FORBIDDEN_PROBLEM, ProxmoxProblem
+- `frontend/src/components/ui.tsx` — exporte Button, Field, Notice, FORBIDDEN_PROBLEM, ProxmoxProblem, StatusDot
 
 ## Frontend : lib
 - `frontend/src/lib/accent.ts` — Couleur d'accentuation (boutons, éléments actifs) choisie en plus du thème. Module PUR (a…
@@ -384,6 +386,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/lib/types/totp.ts` — exporte TotpStatus, TotpSetup, LoginStep
 - `frontend/src/lib/useBackups.ts` — exporte BackupData, useBackupData
 - `frontend/src/lib/useCluster.ts` — Données du cluster. Le flux temps réel (SSE) alimente le cache dès qu'il est connecté ; s…
+- `frontend/src/lib/vncKeys.ts` — Traduction immédiate du clavier logiciel vers les touches noVNC. Aucune file de saisie
 
 ## Installation, déploiement, outils, CI, entrée du frontend
 - `.github/workflows/ci.yml` — CI : tests backend, build frontend, Docker et essais
@@ -396,6 +399,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docker-compose.tls.yml` — Option : HTTPS devant Kaji (Caddy, certificat interne). À ajouter au fichier principal :
 - `docker-compose.yml` — Kaji : backend FastAPI + frontend (nginx). Voir docs/deploiement.md
 - `frontend/scripts/check-accent.mjs` — Vérifie la couleur d'accentuation : `npm run check:accent` (Node 22.6+ avec --experimenta…
+- `frontend/scripts/check-mobile.mjs` — Tests sans réseau de la saisie noVNC, du manifeste et du secours hors ligne
 - `frontend/src/App.tsx` — Racine de l'application : session, pages, navigation
 - `frontend/src/main.tsx` — Remonte l'application quand la langue change : tous les textes sont relus avec la nouvell…
 - `frontend/src/novnc.d.ts` — noVNC ne fournit pas de types : seule la partie de l'API que Kaji utilise est déclarée
@@ -457,6 +461,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/api/acces.md` — Accès : droits de Kaji, utilisateurs, rôles, ACL (lecture seule)
 - `docs/api/acl-ecriture.md` — Écrire une entrée d'ACL (ajouter, retirer)
 - `docs/api/actions-groupees.md` — Actions groupées d'un nœud et Wake-on-LAN (M15, lot #230)
+- `docs/api/actions-machine.md` — Marche et arrêt individuels des VM et CT
 - `docs/api/actions-planifiees.md` — Actions planifiées (M13, lot #411)
 - `docs/api/admin-session.md` — Session administrateur (socle de l'écriture des droits)
 - `docs/api/alertes.md` — Alertes (M13, lot #413)

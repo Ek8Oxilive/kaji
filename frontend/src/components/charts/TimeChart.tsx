@@ -99,6 +99,13 @@ export function TimeChart({ title, subtitle, times, series, format, domainMax, b
   }).join(". "), [series, format]);
 
   const single = series.length === 1;
+  // Déplacer le curseur ne change ni les séries ni la projection.
+  const paths = useMemo(() => <>
+    {single && series[0] && <AreaFill uid={uid} times={times} values={series[0].values} sx={sx} sy={sy} base={sy(0)} slot={series[0].slot} />}
+    {series.map((s) => (
+      <path key={s.id} d={pathOf(times, s.values, sx, sy)} fill="none" stroke={`var(--series-${s.slot})`} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+    ))}
+  </>, [uid, series, times, ml, pw, yMax, t0, t1, single]);
   const h = hover !== null && hover < n ? hover : null;
   const tipLeft = h !== null ? Math.min(Math.max(sx(times[h]) + 12, 4), width - 190) : 0;
 
@@ -126,8 +133,8 @@ export function TimeChart({ title, subtitle, times, series, format, domainMax, b
           : (
             <>
               <svg width={width} height={M.t + H + X_BAND} role="img" aria-label={`${title}. ${summary}`} tabIndex={0} onKeyDown={onKey} onBlur={() => setHover(null)}
-                className="block touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                onPointerMove={(e) => setHover(nearest(e.clientX))} onPointerLeave={() => setHover(null)}>
+                className="block touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                onPointerDown={(e) => setHover(nearest(e.clientX))} onPointerMove={(e) => setHover(nearest(e.clientX))} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
                 {ticks.map((v, i) => (
                   <g key={i}>
                     <line x1={ml} x2={width - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--line)" strokeWidth={1} />
@@ -137,10 +144,7 @@ export function TimeChart({ title, subtitle, times, series, format, domainMax, b
                 {xticks.map((t, i) => (
                   <text key={i} x={Math.min(Math.max(sx(t), ml + 14), width - M.r - 14)} y={M.t + H + 17} textAnchor="middle" fontSize={11} fill="var(--muted)">{timeLabel(t, timeframe)}</text>
                 ))}
-                {single && series[0] && <AreaFill uid={uid} times={times} values={series[0].values} sx={sx} sy={sy} base={sy(0)} slot={series[0].slot} />}
-                {series.map((s) => (
-                  <path key={s.id} d={pathOf(times, s.values, sx, sy)} fill="none" stroke={`var(--series-${s.slot})`} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                ))}
+                {paths}
                 {h !== null && (
                   <g pointerEvents="none">
                     <line x1={sx(times[h])} x2={sx(times[h])} y1={M.t} y2={M.t + H} stroke="var(--muted)" strokeWidth={1} />
