@@ -126,10 +126,10 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
           <TemplateDangerZone connId={connId} guest={guest} onDeleted={() => go("#/")} />
         </>
         : <>
-          <div ref={tabsRef} role="tablist" className="relative flex overflow-x-auto gap-1 border-b border-line">
+          <div ref={tabsRef} role="tablist" className="tab-scroll relative flex gap-1 overflow-x-auto border-b border-line">
             {tabs.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => go(guestHash(guest, id === "hardware" ? undefined : id), { replace: true })}
-                className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm transition ${tab === id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}>{tr(label)}</button>
+                className={`-mb-px shrink-0 snap-start whitespace-nowrap border-b-2 px-4 py-2 text-sm transition ${tab === id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}>{tr(label)}</button>
             ))}
           </div>
           {tab === "hardware" && <HardwareTab connId={connId} guest={guest} onDeleted={() => go("#/")} onMigrated={(target) => go(guestHash({ ...guest, node: target }), { replace: true })} />}
