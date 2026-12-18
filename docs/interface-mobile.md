@@ -14,18 +14,18 @@ Frontend seul, aucune route. Points de rupture Tailwind : `sm` 640 px, `md` 768 
 - **Fenêtres** (`Modal`) : marges réduites, hauteur `94dvh`, boutons qui passent à la ligne ; leurs grilles de champs s'empilent sous 640 px.
 - **Écrans tactiles** (`pointer: coarse`) : champs de 2,75 rem de haut, texte de 16 px (pas de zoom automatique sur iOS).
 - **Lignes de l'onglet Matériel** (`Row`) : sous 640 px, libellé, valeur (pleine largeur, retour à la ligne n'importe où) puis boutons s'empilent ; dès 640 px, une seule ligne.
-- **Onglets d'une fiche machine** : une seule ligne défilable, onglets à largeur fixe (`shrink-0`), onglet actif centré.
+- **Onglets d'une fiche machine** (`TabBar`) : **aucune barre de défilement**, ni sur PC ni sur téléphone. Les onglets qui tiennent dans la largeur disponible sont affichés ; les autres passent dans un menu « Plus ▾ » (l'onglet actif, s'il y est, donne son nom au bouton). Sous 560 px de large, un seul sélecteur « onglet actuel ▾ » ouvre la liste complète. Clavier : flèches, Début/Fin, Échap, clic extérieur ; cibles de 44 px au toucher. Même composant pour les VM et les LXC.
 - **Barres flottantes** : `scroll-padding` haut et bas sous 768 px et marge de sécurité (`safe-area`) en bas, pour que le dernier contenu et un champ pris au clavier restent visibles.
 - **Tableaux** : défilement horizontal dans leur cadre (déjà le cas) ; la page elle-même ne défile jamais horizontalement (`overflow-x: clip`).
 
-Le navigateur et l’application installée utilisent les mêmes pages, les mêmes API et les mêmes droits. Le menu donne accès à toutes les destinations autorisées. Sur une fiche machine, faire défiler les onglets horizontalement. Pour classer les widgets, utiliser les flèches de déplacement. Les tableaux larges défilent à l’intérieur de leur panneau.
+Le navigateur et l’application installée utilisent les mêmes pages, les mêmes API et les mêmes droits. Le menu donne accès à toutes les destinations autorisées. Sur une fiche machine, les onglets qui ne tiennent pas sont dans le menu « Plus » ou dans le sélecteur d’onglet. Pour classer les widgets, utiliser les flèches de déplacement. Les tableaux larges défilent à l’intérieur de leur panneau.
 
 ## Installer
 
 Ouvrir Kaji depuis son adresse HTTPS habituelle, reconnue sans avertissement par le téléphone. Il faut pouvoir joindre cette adresse sur le réseau privé ou le VPN autorisé. L’installation ne crée aucun accès réseau. En cas d’alerte sur le certificat, arrêter et consulter l’administrateur.
 
 - Sur iPhone, dans Safari, utiliser Partager puis Sur l’écran d’accueil et choisir l’ouverture en app web si proposée.
-- Sur Android, utiliser Installer Kaji dans le menu de Kaji ou l’action d’installation du navigateur. La disponibilité dépend du navigateur et de son profil.
+- Sur Android, utiliser Installer Kaji dans le menu de Kaji (bouton visible seulement sous 768 px de large et hors mode installé ; à largeur PC, l’installation reste possible par le navigateur) ou l’action d’installation du navigateur. La disponibilité dépend du navigateur et de son profil.
 
 Le manifeste suppose une publication à la racine du site. L’icône lance l’accueil. Les liens internes utilisent le routage existant par fragment. Vérifier le cluster actif et la cible avant une intervention.
 

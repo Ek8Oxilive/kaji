@@ -20,7 +20,8 @@ export function useInstallation() {
     };
   }, []);
   if (installed) return null;
-  return <div>
+  // Bouton réservé au petit écran (< 768 px, seuil `md` de Layout) : à largeur PC il est masqué, l'événement d'installation du navigateur reste écouté plus haut.
+  return <div className="md:hidden">
     <Button variant="ghost" className="w-full" onClick={() => {
       if (!invite) return setHelp(!help);
       void invite.prompt().catch(() => setHelp(true));

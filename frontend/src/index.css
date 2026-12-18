@@ -199,7 +199,7 @@ button:enabled { cursor: pointer; }
 }
 @media (min-width: 360px) and (max-width: 639px) { .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (pointer: coarse) {
-  :is(.action-button, .side-item, [role="tab"], footer button, header button, #menu-tiroir button, .appearance-pop button, .palette-open [role="option"]) {
+  :is(.action-button, .side-item, [role="tab"], [aria-haspopup="menu"], [role^="menuitem"], footer button, header button, #menu-tiroir button, .appearance-pop button, .palette-open [role="option"]) {
     min-height: 44px; min-width: 44px;
   }
   summary { padding-block: .65rem; }
@@ -275,12 +275,8 @@ body:has(.vnc-stage) { overflow: hidden; }
     background-attachment: local, local, scroll, scroll;
   }
   .overflow-x-auto table button { min-height: 44px; }
-  main [role="tablist"] { scroll-padding-inline: 1rem; }
   main [role="tab"][aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .65rem .65rem 0 0; }
 }
-
-/* Onglets d'une fiche machine : une seule ligne qui défile au doigt ; les onglets gardent leur largeur (`shrink-0`). Barre de défilement NON masquée (règle d'Enzo, `test_side_menu.py` : seul le menu latéral la cache). */
-.tab-scroll { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 
 /* Barre du haut et barre de tâches flottantes (petit écran) : ni le dernier contenu ni un champ pris au clavier ne restent dessous. */
 @media (max-width: 767px) {
