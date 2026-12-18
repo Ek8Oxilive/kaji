@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { BackupsTab } from "../components/BackupsTab";
 import { CloneDialog } from "../components/CloneDialog";
 import { GuestCharts } from "../components/charts/MetricsPanels";
@@ -14,6 +14,7 @@ import { DevicesTab } from "../components/DevicesTab";
 import { PowerActions } from "../components/PowerActions";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Gauge } from "../components/Gauge";
+import { TabBar } from "../components/TabBar";
 import { HardwareTab } from "../components/HardwareTab";
 import { SnapshotsTab } from "../components/SnapshotsTab";
 import { ReplicationTab } from "../components/ReplicationTab";
@@ -43,17 +44,6 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
   const { active, id, conns } = useActiveConnection();
   const { guests, nodes, problem } = useCluster(id);
   const ref = parse(params);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = tabsRef.current;
-    const selected = row?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!row || !selected) return;
-    const center = () => { row.scrollLeft = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2; };
-    const observer = new ResizeObserver(center);
-    observer.observe(row);
-    center();
-    return () => observer.disconnect();
-  }, [ref?.tab, guests.data !== undefined]);
 
   const { run, busy, effectiveStatus } = useGuestActions(id, problem);
   const [pending, setPending] = useState<Exclude<GuestAction, "start"> | null>(null);
@@ -126,12 +116,8 @@ export function Machine({ params, go, onGoConnections }: { params: string[]; go:
           <TemplateDangerZone connId={connId} guest={guest} onDeleted={() => go("#/")} />
         </>
         : <>
-          <div ref={tabsRef} role="tablist" className="tab-scroll relative flex gap-1 overflow-x-auto border-b border-line">
-            {tabs.map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={tab === id} onClick={() => go(guestHash(guest, id === "hardware" ? undefined : id), { replace: true })}
-                className={`-mb-px shrink-0 snap-start whitespace-nowrap border-b-2 px-4 py-2 text-sm transition ${tab === id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}>{tr(label)}</button>
-            ))}
-          </div>
+          <TabBar tabs={tabs.map(([id, label]) => ({ id, label: tr(label) }))} active={tab} label={tr("Onglets")}
+            onSelect={(id) => go(guestHash(guest, id === "hardware" ? undefined : id), { replace: true })} />
           {tab === "hardware" && <HardwareTab connId={connId} guest={guest} onDeleted={() => go("#/")} onMigrated={(target) => go(guestHash({ ...guest, node: target }), { replace: true })} />}
           {tab === "options" && (guest.type === "qemu" ? <OptionsTab connId={connId} guest={guest} /> : <LxcOptionsTab connId={connId} guest={guest} />)}
           {tab === "metrics" && <GuestCharts connId={connId} node={guest.node} type={guest.type} vmid={guest.vmid} />}
