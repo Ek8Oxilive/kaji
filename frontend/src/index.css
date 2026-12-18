@@ -278,3 +278,13 @@ body:has(.vnc-stage) { overflow: hidden; }
   main [role="tablist"] { scroll-padding-inline: 1rem; }
   main [role="tab"][aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .65rem .65rem 0 0; }
 }
+
+/* Onglets d'une fiche machine : une seule ligne qui défile au doigt ; les onglets gardent leur largeur (`shrink-0`). Barre de défilement NON masquée (règle d'Enzo, `test_side_menu.py` : seul le menu latéral la cache). */
+.tab-scroll { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+
+/* Barre du haut et barre de tâches flottantes (petit écran) : ni le dernier contenu ni un champ pris au clavier ne restent dessous. */
+@media (max-width: 767px) {
+  html { scroll-padding-top: 5rem; scroll-padding-bottom: 6rem; }
+  main { padding-bottom: 1.5rem; }
+}
+#root { padding-bottom: env(safe-area-inset-bottom); }
