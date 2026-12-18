@@ -14,7 +14,7 @@ Frontend seul, aucune route. Points de rupture Tailwind : `sm` 640 px, `md` 768 
 - **Fenêtres** (`Modal`) : marges réduites, hauteur `94dvh`, boutons qui passent à la ligne ; leurs grilles de champs s'empilent sous 640 px.
 - **Écrans tactiles** (`pointer: coarse`) : champs de 2,75 rem de haut, texte de 16 px (pas de zoom automatique sur iOS).
 - **Lignes de l'onglet Matériel** (`Row`) : sous 640 px, libellé, valeur (pleine largeur, retour à la ligne n'importe où) puis boutons s'empilent ; dès 640 px, une seule ligne.
-- **Onglets d'une fiche machine** : une seule ligne défilable, onglets à largeur fixe (`shrink-0`), barre masquée, onglet actif centré.
+- **Onglets d'une fiche machine** : une seule ligne défilable, onglets à largeur fixe (`shrink-0`), onglet actif centré.
 - **Barres flottantes** : `scroll-padding` haut et bas sous 768 px et marge de sécurité (`safe-area`) en bas, pour que le dernier contenu et un champ pris au clavier restent visibles.
 - **Tableaux** : défilement horizontal dans leur cadre (déjà le cas) ; la page elle-même ne défile jamais horizontalement (`overflow-x: clip`).
 
