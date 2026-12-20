@@ -10,7 +10,7 @@ import { CreateDashboardDialog } from "../components/DashboardDialogs";
 import { GuestCard } from "../components/GuestCard";
 import { NewMachineChooser } from "../components/NewMachineChooser";
 import { NodeCard } from "../components/NodeCard";
-import { Helm } from "../components/Logo";
+import { KajiMark } from "../components/Logo";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
 import type { CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
@@ -131,7 +131,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   if (!active) return (
     <div className="mx-auto grid max-w-3xl place-items-center py-24 text-center">
       <div className="panel space-y-4 p-10">
-        <Helm className="mx-auto size-10 text-accent" />
+        <KajiMark className="mx-auto size-10" />
         <h1 className="text-2xl font-semibold tracking-tight">{tr("Aucun cluster connecté")}</h1>
         <p className="text-muted">{tr("Ajoute ton cluster Proxmox pour voir tes nœuds et tes machines.")}</p>
         <Button onClick={onGoConnections}>{tr("Ajouter un cluster")}</Button>
