@@ -6,6 +6,11 @@ bord affiche un avis (nœud, nombre de paquets, lien) dès qu'au moins un paquet
 ## Utilisation
 1. « Actualiser la liste » (`apt update`, droit `Sys.Modify` sur `/nodes`).
 2. Migrer ou arrêter **toutes** les VM et tous les conteneurs du nœud (le conteneur de Kaji aussi : migre-le d'abord).
+   Le message rouge les liste avec un bouton « Migrer » par machine (fenêtre de la page Machine) et « Migrer toutes les machines… » (migration
+   groupée du nœud, `POST …/bulk` : destination, mode de chaque machine, confirmation, nom du nœud retapé). VM en marche : à chaud ;
+   conteneur en marche : redémarrage. Les machines non migrables sont nommées avec la raison (CD/DVD local, dossier de l'hôte monté,
+   périphérique transmis à une VM en marche, destination refusée par Proxmox, aucun autre nœud). Les machines de `KAJI_PROTECTED_VMIDS`
+   (dont le conteneur de Kaji) ne partent jamais en groupe : à migrer en dernier avec leur bouton.
 3. « Mettre à jour le nœud… » puis « Ouvrir une session root@pam… » (mot de passe, et code TOTP si le compte en a un).
 4. Retaper le nom du nœud, « Lancer la mise à jour », répondre aux questions d'apt dans le terminal, puis `exit`.
 5. Si Kaji l'indique, redémarrer le nœud soi-même (page du nœud). Kaji ne redémarre jamais automatiquement.
@@ -19,7 +24,7 @@ Attention : `pveupgrade` laisse un shell root à la fin de la mise à jour.
 ## API
 - `GET /api/connections/{id}/updates` : par nœud `{node, online, state, packages, reboot_advised}` (`state` : `ok`, `forbidden`, `error`,
   `offline` ; `reboot_advised` : noyau installé plus récent que le noyau en marche, `null` si indéterminable).
-- `GET /api/connections/{id}/nodes/{node}/upgrade` : `{blockers, root_session}`, aucune écriture.
+- `GET /api/connections/{id}/nodes/{node}/upgrade` : `{blockers, root_session}` (chaque machine : `protected`), aucune écriture.
 - `POST /api/connections/{id}/nodes/{node}/upgrade` (administrateurs de Kaji) :
   - `{"confirm": true, "type_name": "<nœud>"}` : `{session}` à ouvrir sur `/api/console/{session}`.
   - Refus : 400 (confirmation), 403 (pas de session root@pam), 409 (machine non arrêtée, nœud hors ligne), 502 (liste illisible).

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from app.deps import get_client_factory
 from app.main import app
 from app.proxmox import ProxmoxClient
-from app.routers.migrate import MigrateBody, shape_preflight
+from app.routers.migrate import MigrateBody, lxc_local, shape_preflight
 
 # ---------- vérifications préalables ----------
 
@@ -88,6 +88,35 @@ def u(cid, gtype="qemu", vmid=115):
 
 def posts():
     return [x for x in CALLS if x[0] == "POST"]
+
+
+def test_local_cdroms_block_but_not_cloudinit():
+    disks = [{"volid": "local:iso/x.iso", "cdrom": 1}, {"volid": "local-lvm:vm-115-cloudinit", "cdrom": 1}, {"volid": "local-lvm:vm-115-disk-0"}]
+    p = shape_preflight({"allowed_nodes": ["enzo2"], "local_disks": disks}, "enzo", ["enzo2"])
+    assert p["local_cdroms"] == ["local:iso/x.iso"]
+
+
+def test_lxc_local_mounts_and_devices():
+    cfg = {"rootfs": "local-lvm:subvol", "mp0": "/srv/data,mp=/data", "mp1": "/mnt/nfs,mp=/nfs,shared=1", "mp2": "local-lvm:vm-105-disk-1,mp=/x",
+           "mp3": "volume=/srv/x,mp=/y", "dev0": "/dev/ttyUSB0", "net0": "name=eth0"}
+    assert lxc_local(cfg) == {"bind_mounts": ["mp0", "mp3"], "devices": ["dev0"]}
+    assert lxc_local(None) == {"bind_mounts": [], "devices": []}
+
+
+def test_preflight_route_reads_the_container_config(api, monkeypatch):
+    c, cid = api
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path.endswith("/lxc/105/config"):
+            return httpx.Response(200, json={"data": {"mp0": "/srv,mp=/srv"}})
+        return _handler(request)
+
+    app.dependency_overrides[get_client_factory] = lambda: (lambda **kw: ProxmoxClient(**kw, transport=httpx.MockTransport(handler)))
+    assert c.get(u(cid, "lxc", 105)).json()["bind_mounts"] == ["mp0"]
+    seen.clear()
+    assert c.get(u(cid)).json()["bind_mounts"] == [] and not [p for p in seen if p.endswith("/config")]
 
 
 def test_requires_auth(client):

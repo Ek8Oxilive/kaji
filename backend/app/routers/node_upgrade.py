@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..adminsession import sessions as admin_sessions
+from ..config import get_settings
 from ..consolespec import SESSION_TTL, Target, valid_proxy_reply
 from ..db import get_db
 from ..deps import get_client_factory
@@ -99,7 +100,9 @@ async def upgrade_check(request: Request, conn_id: int, node: str = Path(pattern
     adm = admin_sessions.get(found[1].id if found else "", conn_id)
     client = _client(db, factory, conn_id, adm)
     try:
-        return {"node": node, "blockers": await _blocking(client, node), "root_session": is_root_session(adm)}
+        kept = get_settings().protected_vmids                        # dont le conteneur de Kaji : migré à part, jamais en groupe
+        found = [{**g, "protected": g["vmid"] in kept} for g in await _blocking(client, node)]
+        return {"node": node, "blockers": found, "root_session": is_root_session(adm)}
     finally:
         await client.aclose()
 

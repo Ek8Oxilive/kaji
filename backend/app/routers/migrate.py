@@ -45,7 +45,8 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
     """Vérifications préalables de Proxmox, ou repli (tous les autres nœuds en ligne) si elles sont indisponibles."""
     if not isinstance(raw, dict) or "allowed_nodes" not in raw:
         return {"preflight": False, "running": None, "allowed_nodes": [n for n in online_nodes if n != source],
-                "not_allowed": [], "local_disks": [], "local_resources": []}
+                "not_allowed": [], "local_disks": [], "local_resources": [],
+                "local_cdroms": [], "bind_mounts": [], "devices": []}
     def reasons_of(v: dict | None) -> list[str]:
         v = v or {}
         out = [f"stockage indisponible : {st}" for st in v.get("unavailable_storages", []) or []]
@@ -62,7 +63,18 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
     return {"preflight": True, "running": bool(raw.get("running")),
             "allowed_nodes": allowed, "not_allowed": not_allowed,
             "local_disks": [{"volid": d.get("volid"), "size": d.get("size")} for d in raw.get("local_disks", []) if not d.get("cdrom")],
-            "local_resources": list(raw.get("local_resources", []))}
+            "local_resources": list(raw.get("local_resources", [])),
+            # Comme l'interface de Proxmox : un CD/DVD local (ISO, lecteur physique) empêche la migration, pas un disque cloud-init.
+            "local_cdroms": [str(d.get("volid")) for d in raw.get("local_disks", []) if d.get("cdrom") and "cloudinit" not in str(d.get("volid"))],
+            "bind_mounts": [], "devices": []}
+
+
+def lxc_local(config) -> dict:
+    """Ce que la configuration d'un conteneur lie à son nœud : montages de dossiers de l'hôte non partagés, périphériques transmis."""
+    cfg = config if isinstance(config, dict) else {}
+    binds = [k for k, v in cfg.items() if re.fullmatch(r"mp\d+", k) and str(v).removeprefix("volume=").startswith("/")
+             and "shared=1" not in str(v).split(",")]
+    return {"bind_mounts": sorted(binds), "devices": sorted(k for k in cfg if re.fullmatch(r"dev\d+", k))}
 
 
 @router.get(BASE)
@@ -75,7 +87,13 @@ async def preflight(conn_id: int, node: str = Path(pattern=NODE), gtype: Literal
     except HTTPException:
         raw = None                                  # vérifications indisponibles (version, droits) : repli
     nodes = await _px(db, factory, conn_id, "get", "/nodes")
-    return shape_preflight(raw, node, [n["node"] for n in nodes if n.get("status") == "online"])
+    out = shape_preflight(raw, node, [n["node"] for n in nodes if n.get("status") == "online"])
+    if gtype == "lxc":
+        try:
+            out.update(lxc_local(await _px(db, factory, conn_id, "get", f"/nodes/{node}/lxc/{vmid}/config")))
+        except HTTPException:
+            pass                                    # configuration illisible : Proxmox refusera lui-même à la migration
+    return out
 
 
 @router.post(BASE, status_code=status.HTTP_202_ACCEPTED)
