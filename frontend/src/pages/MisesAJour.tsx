@@ -2,11 +2,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AdminTicketDialog } from "../components/AdminTicketDialog";
+import { BlockerMigration } from "../components/BlockerMigration";
 import { UpgradeConsole } from "../components/ConsoleTab";
 import { Button, Notice } from "../components/ui";
 import { api } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
-import { guestHash } from "../lib/route";
 import { runTask } from "../lib/tasks";
 import type { NodeUpdates, UpgradeCheck } from "../lib/types/mises-a-jour";
 import { useNodeUpdates } from "../lib/updates";
@@ -28,12 +28,8 @@ function Upgrade({ connId, node, onClose }: { connId: number; node: string; onCl
       {!running && <>
         {check.isLoading && <p className="text-muted">{tr("Vérification des machines du nœud…")}</p>}
         {check.error && <Notice kind="error">{(check.error as Error).message}</Notice>}
-        {c && (c.blockers.length === 0
-          ? <p className="text-ok">{c.root_session ? tr("Aucune machine en marche sur ce nœud.") : tr("Aucune machine en marche parmi celles que le jeton de Kaji voit : la vérification complète se fait avec root@pam.")}</p>
-          : <Notice kind="error">
-            <p>{tr("Mise à jour impossible : {count} machine(s) à migrer ou arrêter d'abord.", { count: c.blockers.length })}</p>
-            <ul className="mt-1">{c.blockers.map((g) => <li key={g.vmid}><a className="underline" href={guestHash({ node, type: g.type, vmid: g.vmid })}>{g.name ?? `#${g.vmid}`}</a>{" "}<span className="text-muted">#{g.vmid} · {g.type === "qemu" ? "VM" : "LXC"} · {g.status === "running" ? tr("En marche") : g.status}</span></li>)}</ul>
-          </Notice>)}
+        {c && c.blockers.length === 0 && <p className="text-ok">{c.root_session ? tr("Aucune machine en marche sur ce nœud.") : tr("Aucune machine en marche parmi celles que le jeton de Kaji voit : la vérification complète se fait avec root@pam.")}</p>}
+        {c && <BlockerMigration connId={connId} node={node} blockers={c.blockers} onChanged={() => void check.refetch()} />}
         {c && !c.root_session && <div className="space-y-2">
           <p className="text-muted">{tr("Proxmox réserve la mise à jour d'un nœud au compte root@pam, par mot de passe (un jeton d'API ne suffit pas). Kaji ne garde pas le mot de passe.")}</p>
           <Button className="!px-3 !py-1.5" onClick={() => setLogin(true)}>{tr("Ouvrir une session root@pam…")}</Button>

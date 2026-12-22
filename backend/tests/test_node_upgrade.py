@@ -6,6 +6,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from app.adminsession import sessions as admin_sessions
+from app.config import get_settings
 from app.deps import get_client_factory
 from app.main import app
 from app.proxmox import ProxmoxClient
@@ -177,6 +178,13 @@ def test_refused_if_proxmox_opens_the_terminal_for_someone_else(api):
     _root(c, cid)
     STATE["term_user"] = "root@pam!kaji"
     assert _up(c, cid).status_code == 502
+
+
+def test_check_marks_protected_guests(api, monkeypatch):
+    c, cid = api
+    monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "116")
+    STATE["lxc"] = [{"vmid": "116", "name": "kaji", "status": "running"}, {"vmid": "102", "name": "a", "status": "running"}]
+    assert {g["vmid"]: g["protected"] for g in _check(c, cid).json()["blockers"]} == {102: False, 116: True}
 
 
 def test_check_writes_nothing_and_no_audit(api):
