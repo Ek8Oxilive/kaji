@@ -50,7 +50,8 @@ class ProxmoxClient:
             auth_headers = {"Cookie": f"PVEAuthCookie={quote(ticket, safe='')}", **({"CSRFPreventionToken": csrf} if csrf else {})}
         else:
             auth_headers = {"Authorization": f"PVEAPIToken={user}!{token_id}={token_secret}"}
-        self._ws = (host, port, verify_ssl, auth_headers.get("Authorization", ""))
+        # WebSocket : la même identité que les appels REST (jeton : `Authorization` ; ticket : cookie `PVEAuthCookie`).
+        self._ws = (host, port, verify_ssl, {k: v for k, v in auth_headers.items() if k in ("Authorization", "Cookie")})
         # Nom de l'identité (jamais le secret ni le ticket) pour l'audit ; sa nature est dite par qui construit le client (`pveidentity.mark`).
         self.identity_account: str | None = None if anonymous else user if ticket is not None else f"{user}!{token_id}"
         self.identity_kind: str | None = None
@@ -79,7 +80,7 @@ class ProxmoxClient:
             if not verify:
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
-        return f"wss://{host}:{port}/api2/json{path}?{query}", {"Authorization": auth}, ctx
+        return f"wss://{host}:{port}/api2/json{path}?{query}", dict(auth), ctx
 
     async def get(self, path: str, /, **params):
         r = await self._client.get(path, params=params)

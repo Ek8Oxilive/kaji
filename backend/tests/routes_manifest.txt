@@ -1,4 +1,5 @@
 DELETE /api/auth-settings/{provider}
+DELETE /api/branding
 DELETE /api/connections/{conn_id}
 DELETE /api/connections/{conn_id}/access/groups/{groupid}
 DELETE /api/connections/{conn_id}/access/realms/{realm}
@@ -56,6 +57,7 @@ DELETE /api/connections/{conn_id}/service-token
 DELETE /api/connections/{conn_id}/storage-config/{storage}
 DELETE /api/connections/{conn_id}/tasks/{node}/{upid}
 DELETE /api/connections/{conn_id}/tls
+DELETE /api/dashboards/{dash_id}
 DELETE /api/kaji-users/{user_id}
 DELETE /api/kaji-users/{user_id}/scope
 DELETE /api/kaji-users/{user_id}/totp
@@ -69,6 +71,7 @@ GET /api/auth/oidc/login
 GET /api/auth/oidc/status
 GET /api/auth/status
 GET /api/auth/totp
+GET /api/branding
 GET /api/connections
 GET /api/connections/{conn_id}
 GET /api/connections/{conn_id}/access/acl
@@ -154,6 +157,7 @@ GET /api/connections/{conn_id}/nodes/{node}/storages
 GET /api/connections/{conn_id}/nodes/{node}/syslog
 GET /api/connections/{conn_id}/nodes/{node}/system
 GET /api/connections/{conn_id}/nodes/{node}/templates
+GET /api/connections/{conn_id}/nodes/{node}/upgrade
 GET /api/connections/{conn_id}/nodes/{node}/url-metadata
 GET /api/connections/{conn_id}/notifications
 GET /api/connections/{conn_id}/notifications/field-values
@@ -180,6 +184,8 @@ GET /api/connections/{conn_id}/tasks
 GET /api/connections/{conn_id}/tasks/{node}/{upid}
 GET /api/connections/{conn_id}/tasks/{node}/{upid}/log
 GET /api/connections/{conn_id}/tls
+GET /api/connections/{conn_id}/updates
+GET /api/dashboards
 GET /api/health
 GET /api/kaji-users
 GET /api/kaji-users/{user_id}/scope
@@ -308,6 +314,7 @@ POST /api/connections/{conn_id}/nodes/{node}/storage/{storage}/oci-pull
 POST /api/connections/{conn_id}/nodes/{node}/storage/{storage}/prune
 POST /api/connections/{conn_id}/nodes/{node}/storage/{storage}/prune/preview
 POST /api/connections/{conn_id}/nodes/{node}/storage/{storage}/upload
+POST /api/connections/{conn_id}/nodes/{node}/upgrade
 POST /api/connections/{conn_id}/nodes/{node}/wakeonlan
 POST /api/connections/{conn_id}/notifications/matchers
 POST /api/connections/{conn_id}/notifications/targets/{name}/test
@@ -328,8 +335,10 @@ POST /api/connections/{conn_id}/sdn/vnets/{vnet}/subnets
 POST /api/connections/{conn_id}/sdn/zones
 POST /api/connections/{conn_id}/storage-config
 POST /api/connections/{conn_id}/test
+POST /api/dashboards
 POST /api/kaji-users
 PUT /api/auth-settings/{provider}
+PUT /api/branding
 PUT /api/connections/{conn_id}/access/acl
 PUT /api/connections/{conn_id}/access/realms/{realm}
 PUT /api/connections/{conn_id}/access/tfa/{userid}/{entry}
@@ -385,6 +394,7 @@ PUT /api/connections/{conn_id}/sdn/zones/{zone}
 PUT /api/connections/{conn_id}/service-token
 PUT /api/connections/{conn_id}/storage-config/{storage}
 PUT /api/connections/{conn_id}/tls
+PUT /api/dashboards/{dash_id}
 PUT /api/kaji-users/{user_id}
 PUT /api/kaji-users/{user_id}/scope
 PUT /api/me/proxmox-tokens/{conn_id}

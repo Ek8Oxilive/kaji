@@ -11,6 +11,7 @@ import { GuestCard } from "../components/GuestCard";
 import { NewMachineChooser } from "../components/NewMachineChooser";
 import { NodeCard } from "../components/NodeCard";
 import { KajiMark } from "../components/Logo";
+import { UpdatesNotice } from "../components/UpdatesNotice";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
 import type { CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
@@ -205,6 +206,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
       </header>
 
       {problem && <ProxmoxProblem problem={problem} resume />}
+      <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 
       {(() => {

@@ -40,7 +40,7 @@ export function NodeSystem({ connId, node, online }: { connId: number; node: str
   const d = q.data;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted">{tr("Les services se pilotent ici (droit Sys.Modify) ; mises à jour, disques et le reste se modifient pour l'instant dans Proxmox.")}</p>
+      <p className="text-xs text-muted">{tr("Les services se pilotent ici (droit Sys.Modify) ; les mises à jour se lancent depuis la page « Mises à jour ».")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Block title={tr("Version")} section={d?.status}>{(s) => (
           <dl className="space-y-1 text-sm"><div>{s.pveversion ?? "–"}</div><div className="text-muted">{tr("Noyau {p} · démarrage {p2}", { p: s.kernel ?? "–", p2: s.boot_mode ?? "–" })}</div><div className="text-muted">{tr("Actif depuis {p}", { p: s.uptime != null ? uptime(s.uptime) : "–" })}</div></dl>)}</Block>
@@ -157,13 +157,10 @@ function Services({ connId, node, list, setMsg }: { connId: number; node: string
   );
 }
 
-const UPGRADE_CMD = "apt update && apt dist-upgrade";
-
 function Updates({ connId, node, list }: { connId: number; node: string; list: NonNullable<Sys["updates"]["data"]> }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const refresh = async () => {
     setBusy(true); setMsg(null);
     try {
@@ -173,7 +170,6 @@ function Updates({ connId, node, list }: { connId: number; node: string; list: N
     setBusy(false);
     qc.invalidateQueries({ queryKey: ["node-system", connId, node] });
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(UPGRADE_CMD); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers indisponible */ } };
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -184,11 +180,7 @@ function Updates({ connId, node, list }: { connId: number; node: string; list: N
       {list.length > 0 && <>
         <div className="max-h-64 overflow-auto"><table className="w-full text-sm"><tbody>{list.map((p) => (
           <tr key={p.package} className="border-b border-line/60 last:border-0"><td className="py-1 pr-3 font-medium">{p.package}</td><td className="py-1 pr-3 text-muted">{p.from ?? "–"} → {p.to ?? "–"}</td><td className="py-1 text-muted">{p.title}</td></tr>))}</tbody></table></div>
-        <div className="rounded-xl border border-line bg-surface2 p-3 text-xs text-muted">
-          <p>{tr("Proxmox n'installe pas les mises à jour par son API : elles se lancent dans un terminal. Kaji ne le fait pas à ta place. Ouvre la console du nœud (section plus haut) et lance :")}</p>
-          <div className="mt-2 flex items-center gap-2"><code className="flex-1 rounded bg-surface px-2 py-1 text-fg">{UPGRADE_CMD}</code><Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={copy}>{copied ? tr("Copié") : tr("Copier")}</Button></div>
-          <p className="mt-2">{tr("Après une mise à jour du noyau, redémarre le nœud (boutons en haut de la section Système).")}</p>
-        </div>
+        <p className="text-xs text-muted"><a className="underline" href="#/updates">{tr("La mise à jour du nœud se lance depuis la page « Mises à jour ».")}</a></p>
       </>}
     </div>
   );
