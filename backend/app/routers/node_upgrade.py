@@ -23,7 +23,7 @@ from .actions import NODE
 from .admin_session import admin_client
 from .auth import _session_of, current_user
 from .cluster import Factory, _get_or_404, _params, http_error, shape_status
-from .console import SESSIONS
+from . import console
 
 router = APIRouter(prefix="/api/connections/{conn_id}", tags=["node-upgrade"], dependencies=[Depends(current_user)])
 
@@ -143,7 +143,7 @@ async def upgrade(body: UpgradeBody, request: Request, conn_id: int, node: str =
     if ok is None or ok[2] != ROOT:
         fail(502, "Réponse inattendue de Proxmox pour le terminal de mise à jour")
     port, ticket, pve_user = ok
-    sid = SESSIONS.create(owner, Target(conn_id, node, "node", 0, "term", port, ticket, pve_user, upgrade=True))
+    sid = console.SESSIONS.create(owner, Target(conn_id, node, "node", 0, "term", port, ticket, pve_user, upgrade=True))
     if sid is None:
         fail(429, "Trop de consoles demandées sans être ouvertes : réessaie dans quelques secondes")
     audit.record(db, username=user.username, connection_id=conn_id, action="node-upgrade", target=f"node/{node}", status="started",
