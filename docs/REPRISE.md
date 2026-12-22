@@ -3,10 +3,10 @@
 Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perdre aucune fonction de l'interface Proxmox**. Détail et preuves : `grep -i mot docs/historique.md`. **Une session neuve par lot.**
 
 ## État (2026-12-01)
-- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. Derniers lots : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel.
+- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). Lots précédents : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel.
 - Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
-- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `30a2011` (#575 à #578), 01/12, base en schéma 4 ; avant : `/root/sauvegardes/kaji-20261201-191944.db`. #574 (sécurité) et #579 (tableaux de bord) : ouvertes, **non déployées**.
+- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574 (sécurité) : ouverte, **non déployée**.
 
 ## Reste, et qui peut le faire
 **Aucune fonctionnalité planifiée** : un agent qui a une idée intéressante la propose à Enzo et ne la développe qu'avec son accord.
