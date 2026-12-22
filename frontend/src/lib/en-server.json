@@ -594,5 +594,11 @@
  "flags : la machine peut ne plus démarrer ou ne plus migrer si le processeur d'un nœud ne les propose pas": "flags: the machine may no longer start or migrate if a node's processor does not offer them",
  "trunks d'un conteneur : des numéros de VLAN seulement, pas de plage": "Container trunks: VLAN numbers only, no ranges",
  "Limite existante illisible : modifie ce disque dans Proxmox": "Existing limit unreadable: edit this disk in Proxmox",
- "Option de montage en double": "Duplicate mount option"
+ "Option de montage en double": "Duplicate mount option",
+ "Ouvre une session administrateur par mot de passe avec root@pam : Proxmox réserve la mise à jour d'un nœud à ce compte": "Open an administrator session with the root@pam password: Proxmox reserves node upgrades for this account",
+ "Confirme la mise à jour et retape le nom exact du nœud": "Confirm the upgrade and type the exact node name",
+ "Nœud inconnu ou hors ligne : mise à jour refusée": "Unknown or offline node: upgrade refused",
+ "Machines du nœud illisibles : mise à jour refusée par précaution": "Node guests unreadable: upgrade refused as a precaution",
+ "Des machines ne sont pas arrêtées sur ce nœud : migre-les ou arrête-les d'abord": "Some guests are not stopped on this node: migrate or stop them first",
+ "Réponse inattendue de Proxmox pour le terminal de mise à jour": "Unexpected Proxmox response for the upgrade terminal"
 }

@@ -26,6 +26,7 @@ const Datacenter = lazy(() => import("./pages/Datacenter").then(m => ({ default:
 const HA = lazy(() => import("./pages/HA").then(m => ({ default: m.HA }), unavailable));
 const Reseau = lazy(() => import("./pages/Reseau").then(m => ({ default: m.Reseau }), unavailable));
 const Stockage = lazy(() => import("./pages/Stockage").then(m => ({ default: m.Stockage }), unavailable));
+const MisesAJour = lazy(() => import("./pages/MisesAJour").then(m => ({ default: m.MisesAJour }), unavailable));
 const Taches = lazy(() => import("./pages/Taches").then(m => ({ default: m.Taches }), unavailable));
 
 type Identity = { username: string; role: string; restricted?: boolean };
@@ -153,6 +154,7 @@ export default function App() {
             : page === "access" ? <Acces onGoConnections={goConnections} />
             : page === "ceph" ? <CephPage onGoConnections={goConnections} />
             : page === "tasks" ? <Taches onGoConnections={goConnections} />
+            : page === "updates" ? <MisesAJour onGoConnections={goConnections} />
             : page === "network" ? <Reseau onGoConnections={goConnections} />
             : page === "ha" ? <HA onGoConnections={goConnections} />
             : page === "cluster" ? <Cluster onGoConnections={goConnections} />

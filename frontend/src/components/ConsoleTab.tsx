@@ -230,3 +230,15 @@ export function NodeConsole({ connId, node, online }: { connId: number; node: st
     </div>
   );
 }
+
+/** Terminal de mise à jour d'un nœud (`pveupgrade` de Proxmox). `ready` : le serveur dit que tout est arrêté et le nom a été retapé (il revérifie). */
+export function UpgradeConsole({ connId, node, ready, onRunning }: { connId: number; node: string; ready: boolean; onRunning: (running: boolean) => void }) {
+  const c = useConsole(`/api/connections/${connId}/nodes/${encodeURIComponent(node)}/upgrade`, () => ({ confirm: true, type_name: node }));
+  const live = c.state === "open" || c.state === "connecting";
+  useEffect(() => { onRunning(live); }, [live, onRunning]);
+  return (
+    <Screen c={c}>
+      <Button variant="danger" onClick={() => c.start("term")} disabled={!ready} className="!px-3 !py-1.5">{tr("Lancer la mise à jour")}</Button>
+    </Screen>
+  );
+}

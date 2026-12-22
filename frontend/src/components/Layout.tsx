@@ -8,7 +8,7 @@ import { TaskBar } from "./TaskBar";
 import { Button } from "./ui";
 
 import { tr } from "../lib/i18n";
-export type Page = "dashboard" | "connections" | "storage" | "backups" | "access" | "ceph" | "tasks" | "network" | "ha" | "cluster" | "datacenter";
+export type Page = "dashboard" | "connections" | "storage" | "backups" | "access" | "ceph" | "tasks" | "network" | "ha" | "cluster" | "datacenter" | "updates";
 // Pictogrammes au trait communs au tiroir tactile et à la navigation bureau.
 const icons: Record<Page, string> = {
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -20,6 +20,7 @@ const icons: Record<Page, string> = {
   ha: "M2 12h5l3-8 4 16 3-8h5",
   cluster: "M3 3h18v7H3z M3 14h18v7H3z M7 6.5h2 M7 17.5h2",
   datacenter: "M4 21V3h12v18 M2 21h20 M16 9h4v12 M8 8h4 M8 12h4 M8 16h4",
+  updates: "M12 3v11 M7 10l5 5 5-5 M4 20h16",
   access: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6",
   connections: "M9 15l6-6 M8 10l-3 3a4 4 0 0 0 6 6l3-3 M16 14l3-3a4 4 0 0 0-6-6l-3 3",
 };
@@ -35,6 +36,7 @@ export const NAV: NavItem[] = [
   { id: "ha", label: "HA" },
   { id: "cluster", get label() { return tr("Cluster"); } },
   { id: "datacenter", get label() { return tr("Datacenter"); } },
+  { id: "updates", get label() { return tr("Mises à jour"); } },
 ];
 // Réglages rarement utilisés : en bas de la barre, au-dessus de « Compte » et « Déconnexion ».
 export const NAV_BOTTOM: NavItem[] = [

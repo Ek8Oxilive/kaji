@@ -97,7 +97,8 @@ Stack : FastAPI (backend, `httpx` async) + React/Vite/Tailwind (frontend) + Dock
 - [ ] Création, jonction de nœuds, corosync. Nécessaire pour la parité avec Proxmox ; à tester uniquement sur le banc d'essai imbriqué (une erreur peut casser le quorum).
 
 ### M11 : Système des nœuds
-- [ ] Mises à jour (apt) et dépôts, firmware, certificats (personnalisés, ACME), DNS, hôtes, fuseau horaire, heure
+- [ ] Mises à jour (apt) : **page « Mises à jour », avis au tableau de bord et mise à jour d'un nœud (terminal `pveupgrade`, session `root@pam`) livrés** (#599), mise à jour jamais essayée en réel
+- [ ] Dépôts, firmware, certificats (personnalisés, ACME), DNS, hôtes, fuseau horaire, heure
 - [ ] Journal système, services, redémarrer / éteindre un nœud
 - [ ] Disques : liste, SMART, initialiser GPT, effacer, LVM, LVM-thin, répertoire, ZFS
 

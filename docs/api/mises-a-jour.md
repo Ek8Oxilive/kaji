@@ -1,0 +1,31 @@
+# Mises à jour des nœuds
+
+Menu « Mises à jour » (`#/updates`) : paquets à mettre à jour par nœud, actualisation de la liste, mise à jour vérifiée. Le tableau de
+bord affiche un avis (nœud, nombre de paquets, lien) dès qu'au moins un paquet est disponible.
+
+## Utilisation
+1. « Actualiser la liste » (`apt update`, droit `Sys.Modify` sur `/nodes`).
+2. Migrer ou arrêter **toutes** les VM et tous les conteneurs du nœud (le conteneur de Kaji aussi : migre-le d'abord).
+3. « Mettre à jour le nœud… » puis « Ouvrir une session root@pam… » (mot de passe, et code TOTP si le compte en a un).
+4. Retaper le nom du nœud, « Lancer la mise à jour », répondre aux questions d'apt dans le terminal, puis `exit`.
+5. Si Kaji l'indique, redémarrer le nœud soi-même (page du nœud). Kaji ne redémarre jamais automatiquement.
+
+## Pourquoi root@pam
+L'API de Proxmox n'installe rien. Son interface ouvre `POST /nodes/{node}/termproxy` avec `cmd=upgrade` (`pveupgrade --shell`), que
+Proxmox n'honore que pour l'utilisateur `root@pam` : un jeton d'API ou un autre compte reçoit un simple `login:`. Kaji exige donc la
+session administrateur par ticket avec `root@pam`. Le mot de passe n'est jamais gardé ; le ticket reste en mémoire 30 minutes.
+Attention : `pveupgrade` laisse un shell root à la fin de la mise à jour.
+
+## API
+- `GET /api/connections/{id}/updates` : par nœud `{node, online, state, packages, reboot_advised}` (`state` : `ok`, `forbidden`, `error`,
+  `offline` ; `reboot_advised` : noyau installé plus récent que le noyau en marche, `null` si indéterminable).
+- `GET /api/connections/{id}/nodes/{node}/upgrade` : `{blockers, root_session}`, aucune écriture.
+- `POST /api/connections/{id}/nodes/{node}/upgrade` (administrateurs de Kaji) :
+  - `{"confirm": true, "type_name": "<nœud>"}` : `{session}` à ouvrir sur `/api/console/{session}`.
+  - Refus : 400 (confirmation), 403 (pas de session root@pam), 409 (machine non arrêtée, nœud hors ligne), 502 (liste illisible).
+- Audit : `node-upgrade` (demande ou refus, avec les identifiants des machines bloquantes), puis `console-close` à la fermeture.
+
+## Limites
+- La vérification a lieu à la demande du terminal : rien n'empêche ensuite de démarrer une machine (ou la HA d'en ramener une) pendant la mise à jour.
+- Fermer la page interrompt le terminal, donc éventuellement `apt` (comme dans l'interface de Proxmox). Coupure après 30 min sans un octet, ou 4 h.
+- Jamais essayé sur un vrai nœud : validé avec un faux Proxmox et sur le code source de `pve-manager`.

@@ -14,6 +14,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 **Agent seul** : appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
+- Essai réel de la mise à jour d'un nœud (#599, session `root@pam`, `docs/api/mises-a-jour.md`) : jamais fait par un agent.
 - J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
 - Collecteur de journaux : export d'audit **activé le 01/12** sur le CT 116 par fichier (`KAJI_AUDIT_FILE=/data/audit.jsonl`, 600, rotation 10 Mo × 10 ; hôte : `/var/lib/docker/volumes/kaji_kaji-data/_data/audit.jsonl`) ; **pas de syslog** (aucun collecteur) : Enzo doit brancher le sien (`docs/api/audit-export.md`).
 - Essai Active Directory réel (VM 107, avec Enzo).

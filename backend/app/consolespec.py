@@ -20,6 +20,8 @@ MAX_DURATION = 8 * 3600.0   # durée maximale d'une console
 MAX_MESSAGE = 1024 * 1024   # octets par message
 NODE_IDLE_TIMEOUT = 600.0   # shell d'un nœud : plus court (accès au système de l'hôte)
 NODE_MAX_DURATION = 3600.0
+UPGRADE_IDLE_TIMEOUT = 1800.0  # mise à jour d'un nœud : une coupure interromprait `apt` en plein travail
+UPGRADE_MAX_DURATION = 4 * 3600.0
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class Target:
     port: int
     ticket: str
     pve_user: str
+    upgrade: bool = False                      # mise à jour d'un nœud : relais avec le ticket de la session administrateur, pas avec le jeton
 
 
 @dataclass
