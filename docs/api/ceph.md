@@ -53,6 +53,10 @@ sinon Kaji essaie les **nœuds en ligne**, par ordre alphabétique, et garde le 
 sur tous). Un nœud choisi explicitement qui n'a pas Ceph donne « non installé », **sans** repli. Aucun nœud en ligne : 503. La
 réponse indique le nœud interrogé dans `node`.
 
+**Nœud coupé du réseau Ceph** : un nœud qui répond par une erreur 5xx (« got timeout », 595, 596) ou fait attendre est passé au profit
+du suivant, et listé dans `skipped` (la page l'affiche). Un refus (401, 403) ne déclenche aucun repli. Si tous échouent, ou si le nœud
+demandé par `?node=` échoue : 502 (ou 504) avec un message qui dit quoi vérifier.
+
 ## Formes des réponses
 
 Toute valeur absente ou d'un type inattendu devient `null` (ou une liste vide) : elle n'est jamais devinée ni ne fait échouer la
@@ -92,8 +96,11 @@ Un réglage absent ne déclenche **aucun** avertissement.
 base de configuration est illisible alors que `ceph.conf` l'est, `entries` est vide et `unavailable` vaut `["db"]` : l'absence est
 **signalée**, pas cachée. Si `ceph.conf` est illisible, c'est une erreur 502.
 
-**`log`** : `lines[]` (`n`, `text`). `limit` de 1 à 500 (100 par défaut), `start` de 0 à 1 000 000 000 ; hors de ces bornes : 422, et
-rien n'est envoyé à Proxmox.
+**`log`** : `lines[]` (`n`, `text`) et `start`. `limit` de 1 à 500 (100 par défaut), `start` de 0 à 1 000 000 000 ; hors de ces bornes : 422, et
+rien n'est envoyé à Proxmox. **Sans `start`, ce sont les dernières lignes** : Proxmox lit le journal depuis son début, Kaji lui demande
+d'abord le `total` (schéma de `PVE/API2/Ceph.pm`, non rejoué sur un vrai Ceph).
+
+La page Ceph affiche la configuration et le journal (lecture seule), lus seulement quand on les ouvre.
 
 ## Secrets
 

@@ -37,6 +37,9 @@ def shape_task(row, node_hint: str, conn_user: str | None, conn_token: str | Non
     start, end = _int(row.get("starttime")), _int(row.get("endtime"))
     state = task_state(status, end is not None and end > 0)
     user, token = _str(row.get("user")), _str(row.get("tokenid"))
+    # Une tâche EN COURS sort de Proxmox sans découpage (`user` = « compte!jeton », pas de `tokenid`) : seules les archivées sont découpées.
+    if not token and user and "!" in user:
+        user, token = user.split("!", 1)
     text = None if state in ("ok", "running") else (status[:MAX_STATUS_TEXT] if status else None)
     return {
         "upid": upid, "node": _str(row.get("node")) or node_hint, "type": _str(row.get("type")), "id": _str(row.get("id")) or (
