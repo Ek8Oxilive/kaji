@@ -25,7 +25,9 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Un tiers** : #428 et #462 installation, #461 runbook, #458 vérification d'une signature, #449 relecture, #450 intrusion, puis #451.
 
-**Matériel absent** : #452 (3 nœuds, HA), #453 ZFS, #454 Ceph, #455 PBS ; M10 en écriture (banc d'essai imbriqué, pas assez de RAM) ; vrai téléphone, Safari.
+**Ceph (#454)** : lecture vue en réel le 23/12 (#607) ; écritures jamais essayées (Ceph jetable requis) ; restent #606 (configuration et journal non affichés) et la liste des OSD en 502 sur un nœud (#608).
+
+**Matériel absent** : #452 (3 nœuds, HA), #453 ZFS, #454 Ceph jetable, #455 PBS ; M10 en écriture (banc d'essai imbriqué, pas assez de RAM) ; vrai téléphone, Safari.
 
 Décision produit (Enzo) : écritures dangereuses permises mais **verrouillées** (`dry_run`, déverrouillage, phrase `COUPURE POSSIBLE`), jamais d'interdit absolu dans l'interface.
 

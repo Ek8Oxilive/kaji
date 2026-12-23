@@ -148,7 +148,8 @@ def shape_osds(data) -> dict:
                 "in": _bool(node.get("in")), "device_class": _str(node.get("device_class")),
                 "crush_weight": _num(node.get("crush_weight")), "reweight": _num(node.get("reweight")),
                 "percent_used": _num(node.get("percent_used")), "used": _int(node.get("bytes_used")),
-                "total": _int(node.get("total_space")), "pgs": _int(node.get("pgs")), "version": _str(node.get("version")),
+                "total": _int(node.get("total_space")), "pgs": _int(node.get("pgs")),
+                "version": _str(node.get("ceph_version_short")) or _str(node.get("version")),     # Proxmox : `ceph_version_short` sur un OSD, `version` sur un hôte
             })
             continue
         child_host = _str(node.get("name")) if kind == "host" else host
