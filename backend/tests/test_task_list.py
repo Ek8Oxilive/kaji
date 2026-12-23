@@ -237,3 +237,11 @@ def test_by_kaji_requires_both_user_and_token_to_match_the_connection():
 def test_a_task_reported_as_running_by_proxmox_is_running_with_no_status_text():
     t = shape_task({"upid": upid(), "status": "RUNNING", "starttime": 1700000500}, "pve1", None, None)
     assert (t["state"], t["status_text"], t["end"], t["duration"]) == ("running", None, None, None)
+
+
+@pytest.mark.parametrize("raw_user,user,token,mine", [("kaji@pve!kaji", "kaji@pve", "kaji", True), ("kaji@pve!autre", "kaji@pve", "autre", False),
+                                                      ("root@pam", "root@pam", None, False)])
+def test_running_task_has_its_token_glued_to_the_user(raw_user, user, token, mine):
+    """Proxmox ne découpe pas « compte!jeton » pour les tâches actives (pas de `tokenid`, état « RUNNING »)."""
+    t = shape_task({"upid": upid(user=raw_user), "user": raw_user, "status": "RUNNING", "starttime": 1700000000}, "pve1", "kaji@pve", "kaji")
+    assert (t["state"], t["user"], t["token"], t["by_kaji"]) == ("running", user, token, mine)
