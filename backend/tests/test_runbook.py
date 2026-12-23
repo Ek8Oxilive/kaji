@@ -30,7 +30,7 @@ def test_every_file_and_script_cited_by_the_runbook_exists():
 
 
 def test_the_runbook_is_honest_about_what_was_not_proven():
-    assert "jamais été rejoué" in RUNBOOK and "#461" in RUNBOOK and "#462" in RUNBOOK
+    assert "sans compte rendu joint" in RUNBOOK and "#461" in RUNBOOK and "#462" in RUNBOOK
     assert "Rien n'avertit tout seul" in RUNBOOK and "n'expose **pas** de métriques" in RUNBOOK
     assert "pas par un tiers" in RUNBOOK and "tools/essai_docker.sh rotations" in RUNBOOK and "Jamais rejoués" in RUNBOOK
 

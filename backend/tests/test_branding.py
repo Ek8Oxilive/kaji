@@ -1,12 +1,12 @@
 """Tests du logo d'entreprise optionnel (`/api/branding`)."""
 
 
-def _setup_admin(client, username="admin", password="Password123!"):
+def _setup_admin(client, username="admin", password="Phrase-Kaji-7412!"):
     r = client.post("/api/auth/setup", json={"username": username, "password": password})
     assert r.status_code in (200, 201), r.text
 
 
-def _create_user_and_login(client, username, role="operator", password="Password123!"):
+def _create_user_and_login(client, username, role="operator", password="Phrase-Kaji-7412!"):
     r = client.post("/api/kaji-users", json={"username": username, "password": password, "role": role})
     assert r.status_code in (200, 201), r.text
     client.post("/api/auth/logout")

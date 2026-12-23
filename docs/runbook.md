@@ -114,5 +114,5 @@ Pendant une reconstruction, si l'amont de Caddy est un **nom** (`web:80`), il pe
 
 ## 7. Ce qui manque (et qui reste à faire)
 - Aucune alerte automatique sur : échéance d'un jeton, échec de sauvegarde, image périmée.
-- Aucune procédure ci-dessus n'a été rejouée par un tiers (critère de sortie de J4).
+- Rejeu des procédures par un tiers (critère de sortie de J4) : déclaré validé par le propriétaire, sans compte rendu joint ; aucune trace de ce qui a été rejoué.
 - Jamais rejoués, même par un agent : § 3 « jeton personnel / de service » chez un vrai Proxmox, §§ 6.1, 6.2, 6.6 et 6.7.

@@ -4,7 +4,7 @@ Pour un cluster Proxmox VE **de test ou de lab** : réseau local ou VPN, **jamai
 
 > **Pas la production.** Kaji est une « V1 candidate » (`docs/cadrage-prod-entreprise.md`) : jeton Proxmox partagé tant que chacun n'a pas enregistré le sien, SSO et double authentification peu ou pas éprouvés, **aucune relecture de sécurité par un tiers** (`docs/statut-fonctions.md`).
 
-> Guide écrit à partir du code et de l'installation du propriétaire, #428 et #462 (installation par une autre personne) sont déclarés validés par le propriétaire le 2026-12-23, sans compte rendu joint. Une étape ne marche pas ? Ouvre un ticket avec la commande et le message (jamais un secret).
+> Guide écrit à partir du code et de l'installation du propriétaire. #428 et #462 (installation par une autre personne) sont déclarés validés par le propriétaire le 2026-12-23, sans compte rendu joint. Une étape ne marche pas ? Ouvre un ticket avec la commande et le message (jamais un secret).
 
 ## Version rapide
 Sur un nœud Proxmox, en root (télécharge, **relis**, lance) :
@@ -377,7 +377,7 @@ tools/restore.sh /chemin/sûr/sauvegardes/kaji-AAAAMMJJ-HHMMSS.db      # demande
 ```
 Le script contrôle ensuite la base (`verify`) ; termine par un essai à la main : connexion à Kaji, page « Connexions » → « Tester », webhooks d'alerte présents. Détails, contrôle d'une sauvegarde et méthode de secours (copie du volume) : `docs/deploiement.md`.
 
-> **Rejeu par un tiers** déclaré validé par le propriétaire (#461, 2026-12-23), sans compte rendu joint ( #429, sauvegarde et restauration, fermé le 2026-12-01). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
+> **Rejeu par un tiers** déclaré validé par le propriétaire (#461, 2026-12-23), sans compte rendu joint (#429, sauvegarde et restauration, fermé le 2026-12-01). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
 
 ## 8. Mettre à jour
 **Sauvegarde d'abord** (§ 7), puis relance le script ; `.env` et données sont gardés :
