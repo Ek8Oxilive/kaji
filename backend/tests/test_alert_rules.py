@@ -65,7 +65,7 @@ def test_create_list_update_delete_and_history_cleanup(api):
 @pytest.mark.parametrize("over", [
     {"kind": "inconnu"}, {"kind": "cpu", "threshold": 0}, {"kind": "mem", "threshold": 101}, {"kind": "storage", "threshold": -1}, {"kind": "node_offline", "threshold": 50},
     {"kind": "task_failed", "threshold": 10}, {"minutes": 0}, {"minutes": 121}, {"minutes": "5"}, {"threshold": "80"}, {"threshold": True}, {"name": "ab"}, {"name": "x" * 81},
-    {"name": "a\nb c"}, {"enabled": "oui"}, {"webhook_url": "x" * 600}, {"webhook_url": "http://127.0.0.1/x"}, {"webhook_url": "http://localhost/x"}, {"webhook_url": "ftp://example.org/x"},
+    {"name": "a\nb c"}, {"enabled": "oui"}, {"webhook_url": "x" * 600}, {"webhook_url": "http://127.0.0.1/x"}, {"webhook_url": "http://10.0.0.5/x"}, {"webhook_url": "http://100.64.0.1/x"}, {"webhook_url": "http://[fd00::1]/x"}, {"webhook_url": "http://localhost/x"}, {"webhook_url": "ftp://example.org/x"},
     {"webhook_url": "pas une url"}, {"webhook_url": "https://u:p@example.org/x"}, {"webhook_url": HOOK, "clear_webhook": True},
 ])
 def test_invalid_rules_are_refused_and_never_echo_the_url(api, over):

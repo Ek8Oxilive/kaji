@@ -68,7 +68,7 @@ export function Connections() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="truncate font-medium">{c.name}</h2>
-                <p className="truncate text-sm text-muted">{c.host}:{c.port} · {c.user}!{c.token_id}</p>
+                {c.host && <p className="truncate text-sm text-muted">{c.host}:{c.port} · {c.user}!{c.token_id}</p>}
               </div>
               {c.tls_pinned ? <span className="shrink-0 rounded-full border border-ok/40 bg-ok/10 px-2 py-0.5 text-xs text-ok">{tr("Certificat épinglé")}</span>
                 : !c.verify_ssl && <span className="shrink-0 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs text-warn">{tr("SSL non vérifié")}</span>}

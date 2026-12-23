@@ -13,7 +13,7 @@ from ..hwopts import with_cpu_type
 from ..models import AdminUser
 from .actions import NODE
 from .auth import current_user
-from .cluster import Factory, _px
+from .cluster import Factory, _px, expect_dict
 
 router = APIRouter(tags=["hardware"], dependencies=[Depends(current_user)])
 BASE = "/api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}"
@@ -79,7 +79,7 @@ async def get_config(conn_id: int, node: str = Path(pattern=NODE), gtype: Litera
                      factory: Factory = Depends(get_client_factory)):
     """Matériel d'une machine, décomposé en champs, avec les changements en attente."""
     path, _ = _target(conn_id, node, gtype, vmid)
-    cfg = await _px(db, factory, conn_id, "get", f"{path}/config", current=1)
+    cfg = expect_dict(await _px(db, factory, conn_id, "get", f"{path}/config", current=1))
     pending = await _px(db, factory, conn_id, "get", f"{path}/pending")
     return normalize(gtype, cfg, pending if isinstance(pending, list) else [])
 

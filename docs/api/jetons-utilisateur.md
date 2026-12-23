@@ -22,6 +22,8 @@ Routes sous `/api/me/proxmox-tokens`, **ouvertes à tous les rôles** de Kaji (c
 - Kaji appelle Proxmox **avec le jeton lui-même** : `GET /version` (401 → « Proxmox refuse ce jeton ») puis `GET /access/users/{userid}/token/{tokenid}`. Si Proxmox répond : `privsep` doit valoir 1 et `expire` doit être non nul (**un jeton sans expiration est refusé**) ; l'entrée est marquée `verified: true`. Si Proxmox ne laisse pas le jeton se décrire (403…) ou répond de façon inattendue : `expires_at` est **obligatoire**, le jeton est accepté avec `verified: false` (« déclaré, non contrôlé »).
 - Expiration : future, et **au plus `KAJI_USER_TOKEN_MAX_DAYS` jours** (90 par défaut) ; la plus proche des dates (déclarée, Proxmox) l'emporte. **Kaji cesse d'utiliser le jeton à cette date**, même si Proxmox l'accepte encore (403 « a expiré »).
 
+**Connexion déplacée** : changer l'hôte ou le port d'une connexion retire tous ses jetons personnels (ils ne doivent pas partir vers un autre serveur) : chacun ressaisit le sien.
+
 ## Jeton refusé ou clé changée
 - Proxmox répond **401** à un jeton personnel : message dédié (« Proxmox refuse ton jeton personnel… », 502), le jeton est marqué `refused`, **les appels suivants sont bloqués (403) sans toucher à Proxmox** jusqu'à ce qu'il soit enregistré de nouveau.
 - `KAJI_TOKEN_KEY` absente ou changée : 503 « Les jetons personnels sont illisibles… » (pas de repli silencieux sur le jeton partagé).

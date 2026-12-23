@@ -4,7 +4,7 @@ Pour un cluster Proxmox VE **de test ou de lab** : réseau local ou VPN, **jamai
 
 > **Pas la production.** Kaji est une « V1 candidate » (`docs/cadrage-prod-entreprise.md`) : jeton Proxmox partagé tant que chacun n'a pas enregistré le sien, SSO et double authentification peu ou pas éprouvés, **aucune relecture de sécurité par un tiers** (`docs/statut-fonctions.md`).
 
-> Guide écrit à partir du code et de l'installation du propriétaire, **jamais rejoué de zéro par quelqu'un d'autre** (ticket #428). Une étape ne marche pas ? Ouvre un ticket avec la commande et le message (jamais un secret).
+> Guide écrit à partir du code et de l'installation du propriétaire. #428 et #462 (installation par une autre personne) sont déclarés validés par le propriétaire le 2026-12-23, sans compte rendu joint. Une étape ne marche pas ? Ouvre un ticket avec la commande et le message (jamais un secret).
 
 ## Version rapide
 Sur un nœud Proxmox, en root (télécharge, **relis**, lance) :
@@ -220,8 +220,8 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_OIDC_SCOPES` | `openid profile` | Périmètres demandés (`openid` est toujours ajouté). |
 | `KAJI_OIDC_USERNAME_CLAIM` | `preferred_username` | Champ du jeton qui désigne le compte de Kaji (lettres, chiffres, `.`, `_`, `-`, 3 à 64 caractères). |
 | `KAJI_OIDC_AUTO_CREATE` | `false` | `true` : crée un compte neuf à la première connexion SSO ; sinon la personne doit déjà avoir un compte de Kaji. |
-| `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, jamais administrateur (seulement par un groupe). |
-| `KAJI_OIDC_ALLOW_ADMIN` | `true` | `false` : les administrateurs ne se connectent pas par le SSO (mot de passe local seulement). |
+| `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, **jamais** administrateur. |
+| `KAJI_OIDC_ALLOW_ADMIN` | `false` | `true` : les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. |
 | `KAJI_OIDC_GROUPS_CLAIM` | `groups` | Champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur). |
 | `KAJI_OIDC_ADMIN_GROUP` | vide | Nom **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_OIDC_OPERATOR_GROUP` | vide | Nom exact du groupe dont les membres sont opérateurs. |
@@ -242,6 +242,7 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_LDAP_ADMIN_GROUP` | vide | DN **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_LDAP_OPERATOR_GROUP` | vide | DN exact du groupe dont les membres sont opérateurs. |
 | `KAJI_LDAP_LABEL` | `Annuaire` | Texte de la case de l'écran de connexion. |
+| `KAJI_WEBHOOK_ALLOW_PRIVATE` | `false` | Webhooks d'alerte envoyés par Kaji : `false` = adresses publiques seulement (privées, CGNAT, ULA, boucle locale refusées ; nom DNS résolu avant l'envoi) ; `true` = réseau local permis (boucle locale toujours refusée). |
 | `KAJI_TOKEN_CREATE_MAX_DAYS` | `365` (défaut) | Jetons Proxmox créés par l'administrateur depuis Kaji (page « Accès ») : **l'expiration est obligatoire** et au plus ce nombre de jours (`0` = facultative, déconseillé). |
 | `KAJI_MAX_CONCURRENT_REQUESTS` | `100` (défaut) | Requêtes simultanées au plus ; au-delà, **503** immédiat au lieu d'un blocage (`docs/robustesse.md`). |
 | `KAJI_SCHEDULER` | `true` (défaut) | Planificateur d'actions et alertes. **Une seule instance de Kaji** doit tourner, sinon actions et alertes sont doublées. |
@@ -376,7 +377,7 @@ tools/restore.sh /chemin/sûr/sauvegardes/kaji-AAAAMMJJ-HHMMSS.db      # demande
 ```
 Le script contrôle ensuite la base (`verify`) ; termine par un essai à la main : connexion à Kaji, page « Connexions » → « Tester », webhooks d'alerte présents. Détails, contrôle d'une sauvegarde et méthode de secours (copie du volume) : `docs/deploiement.md`.
 
-> **Pas encore éprouvé par un tiers** (rejeu suivi par #461 ; #429, sauvegarde et restauration, fermé le 2026-12-01). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
+> **Rejeu par un tiers** déclaré validé par le propriétaire (#461, 2026-12-23), sans compte rendu joint (#429, sauvegarde et restauration, fermé le 2026-12-01). La sauvegarde, la restauration et le refus avec la mauvaise clé ont été **essayés avec le vrai Docker** (`tools/essai_docker.sh`). Si une étape échoue chez toi, ouvre un ticket avec le message obtenu.
 
 ## 8. Mettre à jour
 **Sauvegarde d'abord** (§ 7), puis relance le script ; `.env` et données sont gardés :

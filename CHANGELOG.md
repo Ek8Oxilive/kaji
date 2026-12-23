@@ -6,6 +6,20 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Sécurité
+- **Corrections de la relecture de sécurité #449** (un commit et un test de non-régression par constat) :
+  - **Limiteur de connexions** : un succès ne remet plus à zéro les échecs de l'adresse (avant, 20 mots de passe faux sur `admin` passaient sans blocage avec une connexion valide intercalée) ; les échecs sont aussi comptés **par compte** (nom haché, jamais écrit en clair), pour le mot de passe local et l'annuaire. Même changement pour le SSO et le TOTP.
+  - **SSO** : `KAJI_OIDC_ALLOW_ADMIN` vaut **`false` par défaut** (changement de comportement : avec `true`, un compte administrateur existant doit déjà avoir un lien `(émetteur, sub)`) ; un compte administrateur n'est **jamais relié par son nom seul** (`preferred_username`).
+  - **Connexions Proxmox** : changer l'hôte ou le port exige de ressaisir le secret du jeton (422 sinon) ; l'ancien jeton ne peut plus partir vers un autre serveur.
+  - **Notifications** : le détail d'une cible (adresse d'un webhook) est réservé aux administrateurs ; la liste ne montre aux autres que le serveur.
+  - **TOTP** : défi à usage unique (une seule tentative, même fausse) et verrous croissants par compte (5 faux codes : 5 min ; 10 dans l'heure : 1 h ; 25 dans la journée : 1 jour).
+  - **Webhooks d'alerte** : adresses privées, CGNAT (100.64/10) et ULA refusées ; nom DNS résolu avant l'envoi, connexion à l'adresse validée. Nouveau réglage `KAJI_WEBHOOK_ALLOW_PRIVATE` (`false` par défaut ; **un webhook vers le réseau local cesse de partir tant qu'il n'est pas mis à `true`**).
+  - **Test d'intrusion local #450** : le secret du jeton est aussi exigé si le compte ou l'identifiant du jeton change ; `PATCH` invalide en 422 et réponse Proxmox inattendue en 502 (plus de 500) ; plus de redirection de barre finale (`redirect_slashes=False`) ; nom de connexion sans caractère de contrôle ni bidi, et journal d'audit qui neutralise ces caractères ; refus d'accès dédupliqués (1 ligne par minute et par cible, 30 par compte et par minute) ; mots de passe : répétitions, suites et mots courants refusés ; un compte non administrateur ne voit que `id` et `name` des connexions ; écritures venues d'un autre site refusées (`Origin` / `Sec-Fetch-Site`) ; adresses 6to4 et NAT64 refusées pour les webhooks ; limites mémoire et processus des conteneurs.
+  - **Déploiement** : en-tête HSTS dans Caddy ; `cap_drop`, `no-new-privileges` et (backend) système de fichiers en lecture seule. Essayé avec Docker en local et en CI (`docker-essai`), pas par un tiers.
+- **Une connexion Proxmox déplacée (hôte ou port) perd ses jetons personnels et son jeton de service** (#451) : il suffisait à un administrateur de saisir un secret quelconque pour que les jetons des autres utilisateurs partent vers son serveur. **Chaque utilisateur doit ressaisir son jeton** après un changement d'adresse.
+- **Changement de mot de passe et activation TOTP** (#451) : les mots de passe actuels faux sont comptés par compte, plus par adresse ; le succès d'un autre compte ne remet rien à zéro.
+- **Relecture (#449) et test d'intrusion (#450)** : déclarés validés par le propriétaire le 2026-12-23 ; les rapports disponibles viennent d'agents IA, aucun compte rendu d'un tiers humain n'est joint.
+
 ### Ajouté
 - **L'audit dit quel compte ou jeton Proxmox a servi** (`pve_identity`, `pve_identity_kind` : personnel, partagé, de service, session administrateur, saisi), dans la base, le fichier JSON, syslog et `/api/audit` ; vide quand l'action n'a rien envoyé à Proxmox, jamais un secret (`docs/api/audit-export.md`). **Migration de la base n° 4** : sauvegarde avant la mise à jour, on ne redescend de version qu'en restaurant.
 
