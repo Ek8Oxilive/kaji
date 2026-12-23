@@ -450,7 +450,7 @@
   "Autorité de certification (chemin dans le conteneur)": "Certificate authority (path inside the container)",
   "Autre": "Other",
   "Autre cluster…": "Other cluster…",
-  "Toute écriture HA est d'abord prévisualisée, et exige ici la phrase COUPURE POSSIBLE.": "Every HA change is previewed first, and here requires the phrase COUPURE POSSIBLE.",
+  "Toute écriture HA est d'abord prévisualisée, puis confirmée.": "Every HA write is previewed first, then confirmed.",
   "Avec deux nœuds, la HA est risquée : si un nœud tombe, l'autre perd le quorum et peut redémarrer de lui-même (watchdog). Toute écriture HA est d'abord prévisualisée, et exige ici la phrase COUPURE POSSIBLE.": "With two nodes, HA is risky: if a node goes down, the other loses quorum and may reboot itself (watchdog). Every HA write is previewed first, and here requires the phrase COUPURE POSSIBLE.",
   "Avec le masque": "With the mask",
   "Avec mémoire": "With memory",
