@@ -53,10 +53,14 @@ async def node_syslog(conn_id: int, node: str = Path(pattern=NODE), limit: int =
                       since: str | None = Query(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), db: Session = Depends(get_db),
                       factory: Factory = Depends(get_client_factory)):
     """Dernières lignes du journal système (droit `Sys.Syslog`). Lecture seule."""
-    # Proxmox lit le journal depuis son début : on demande d'abord le total (1 ligne), puis la fin.
-    extra = {"since": since} if since else {}
     client = factory(**_params(_get_or_404(db, conn_id)))
     try:
+        if not since:
+            # `/syslog` lit le journal depuis son début (504 sur un nœud ancien) : `/journal` le lit par la fin.
+            raw = await client.get(f"/nodes/{node}/journal", lastentries=limit)
+            return {"lines": S.shape_journal(raw, limit), "total": None}
+        extra = {"since": since}
+        # Avec une date : on demande d'abord le total (1 ligne), puis la fin.
         _, total = await client.get_with_total(f"/nodes/{node}/syslog", limit=1, **extra)
         start = max(0, total - limit) if total is not None else 0
         rows = await client.get(f"/nodes/{node}/syslog", limit=limit, start=start, **extra)

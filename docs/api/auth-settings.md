@@ -1,6 +1,6 @@
 # Réglages du SSO et de l'annuaire depuis l'interface (#443, jalon J2)
 
-Le menu **Compte → Authentification…** (administrateurs) règle la connexion à Kaji par le SSO (OpenID Connect, `docs/api/sso.md`) ou par un annuaire LDAP / Active Directory (`docs/api/ldap.md`) **sans toucher au `.env`**.
+La page **Compte → Authentification…** (administrateurs) règle la connexion à Kaji par le SSO (OpenID Connect, `docs/api/sso.md`) ou par un annuaire LDAP / Active Directory (`docs/api/ldap.md`) **sans toucher au `.env`**.
 
 | Route | Rôle |
 |---|---|

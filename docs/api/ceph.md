@@ -233,7 +233,9 @@ ces lectures, la création du premier moniteur est refusée par Kaji (502) ; il 
 **Validé en réel** (par PC A, sur le cluster de test, en lecture seule) : **un seul fait**. Sans Ceph, `/cluster/ceph/status`
 répond 500 `binary not installed: /usr/bin/ceph-mon`.
 
-**Non validé en réel, faute de Ceph :**
+**Vu ensuite sur un vrai Ceph** (2026-12-23, lecture seule, aucune écriture) : les formes de `status`, moniteurs, gestionnaires, arbre des OSD, pools, règles, configuration et journal ; deux écarts corrigés (total des moniteurs, version des OSD).
+
+**Non validé en réel** (les points ci-dessous datent d'avant : ceux des formes de réponse ne valent plus que pour CephFS, MDS et un Ceph dégradé) :
 - **toutes les formes de réponse** ci-dessus (`status`, moniteurs, gestionnaires, arbre des OSD, pools, CephFS, MDS,
   configuration, journal) et les noms des champs de Proxmox (par exemple `ceph_version_short`, `pg_autoscale_mode`,
   `application_metadata`) ;

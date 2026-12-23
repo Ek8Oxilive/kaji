@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -27,6 +28,7 @@ export function ReplDialog({ connId, mode, presetGuest, onClose }: { connId: num
   useEffect(() => { setPreview(null); setAckLive(false); setErr(null); }, [guest, target, schedule, rate, comment, disable, keep]);   // retaper le nom du job ne réinitialise pas l'aperçu
 
   const base = `/api/connections/${connId}/replication`;
+  const witness = useWitness(connId);
   const chosen = (guests.data ?? []).find((g) => String(g.vmid) === guest);
   const num = (s: string) => (s.trim() === "" ? undefined : Number(s));
 
@@ -63,7 +65,7 @@ export function ReplDialog({ connId, mode, presetGuest, onClose }: { connId: num
       submitLabel={k === "delete" ? tr("Supprimer") : k === "now" ? tr("Lancer") : tr("Appliquer")} danger={live || k === "delete"} busy={busy} error={err} canSubmit={ready} wide>
       {k === "new" && <>
         {presetGuest !== undefined ? <p className="text-sm"><span className="text-muted">{tr("Machine à répliquer")}</span> <b>{chosen ? `${chosen.name ?? chosen.vmid} (#${presetGuest})` : `#${presetGuest}`}</b></p> : select(tr("Machine à répliquer"), guest, (s) => { setGuest(s); setTarget(""); }, [["", guests.isLoading ? tr("Chargement…") : tr("Choisir une machine")], ...(guests.data ?? []).filter((g) => !g.template && g.vmid !== null).map((g) => [String(g.vmid), `${g.type === "lxc" ? "ct" : "vm"}:${g.vmid} · ${g.name ?? ""} (${g.node})`] as [string, string])])}
-        {select(tr("Nœud cible"), target, setTarget, [["", tr("Choisir un nœud")], ...(cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== chosen?.node).map((n) => [n.name, n.name] as [string, string])])}
+        {select(tr("Nœud cible"), target, setTarget, [["", tr("Choisir un nœud")], ...(cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== chosen?.node && !witness.has(n.name)).map((n) => [n.name, n.name] as [string, string])])}
       </>}
       {(k === "new" || k === "edit") && <>
         <Field label={tr("Planification")} value={schedule} maxLength={128} onChange={(e) => setSchedule(e.target.value)} hint={tr("Calendrier systemd : */15, mon..fri 02:00… Vide = défaut de Proxmox (*/15)")} />

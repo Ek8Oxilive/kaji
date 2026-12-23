@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ClusterDialog } from "../components/ClusterDialog";
 import { Button, Notice } from "../components/ui";
+import { WitnessBadge } from "../components/WitnessBadge";
+import { WitnessButton, WitnessHelp } from "../components/WitnessSettings";
+import { useWitness } from "../lib/useWitness";
 import { api } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
 import type { ClusterConfig, ClusterMode } from "../lib/types/cluster";
@@ -29,6 +32,7 @@ function Cmd({ label, cmd, where }: { label: string; cmd: string; where: string 
 export function Cluster({ onGoConnections }: { onGoConnections: () => void }) {
   const { active, id } = useActiveConnection();
   const [mode, setMode] = useState<ClusterMode | null>(null);
+  const witness = useWitness(id);
   const q = useQuery({ queryKey: ["cluster-config", id], queryFn: () => api<ClusterConfig>(`/api/connections/${id}/cluster/config`), enabled: id !== null, staleTime: 10_000 });
   if (!active) return (
     <div className="mx-auto grid max-w-3xl place-items-center py-24 text-center"><div className="panel space-y-4 p-10">
@@ -60,7 +64,8 @@ export function Cluster({ onGoConnections }: { onGoConnections: () => void }) {
           <Table head={["ID", tr("Nœud"), tr("Votes"), tr("État"), tr("Adresse"), tr("Liens corosync"), tr("Empreinte du certificat"), ""]}>{d.nodes.map((n) => (
             <tr key={n.name} className="border-b border-line/60 last:border-0 align-top">
               <td className="px-4 py-2 text-muted">{n.nodeid ?? "–"}</td>
-              <td className="px-4 py-2 font-mono">{n.name}{n.local && <span className="ml-2 rounded bg-surface2 px-1.5 py-0.5 font-sans text-xs text-muted">{tr("nœud interrogé")}</span>}</td>
+              <td className="px-4 py-2 font-mono">{n.name}{witness.has(n.name) && <WitnessBadge />}{n.local && <span className="ml-2 rounded bg-surface2 px-1.5 py-0.5 font-sans text-xs text-muted">{tr("nœud interrogé")}</span>}
+                {d.cluster.clustered && id !== null && <div className="mt-1.5 font-sans"><WitnessButton connId={id} node={n.name} witness={witness.has(n.name)} /></div>}</td>
               <td className="px-4 py-2 text-muted">{n.votes ?? "–"}</td>
               <td className={`px-4 py-2 ${n.online === false ? "text-danger" : "text-muted"}`}>{n.online === null ? "–" : n.online ? tr("en ligne") : "hors ligne"}</td>
               <td className="px-4 py-2 font-mono text-muted">{n.ip ?? "–"}</td>
@@ -68,6 +73,7 @@ export function Cluster({ onGoConnections }: { onGoConnections: () => void }) {
               <td className="max-w-[14rem] px-4 py-2 font-mono text-xs text-muted"><span className="block truncate" title={n.fingerprint ?? undefined}>{n.fingerprint ?? "–"}</span></td>
               <td className="px-4 py-2 text-right">{d.cluster.clustered && !n.local && n.online === false && <Button variant="ghost" onClick={() => setMode({ kind: "remove", node: n.name })}>{tr("Retirer…")}</Button>}</td>
             </tr>))}</Table>)}
+        {d?.cluster.clustered && <WitnessHelp />}
       </section>
 
       <section className="space-y-3"><h2 className="text-lg font-semibold">{tr("QDevice")}</h2>

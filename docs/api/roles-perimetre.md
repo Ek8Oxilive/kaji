@@ -30,7 +30,7 @@ Un compte restreint reçoit **son propre canal**, jamais le flux commun : chaque
 
 Un opérateur ne peut pas modifier son propre périmètre (403). Promouvoir un compte en administrateur efface son périmètre (sinon il réapparaîtrait à la rétrogradation) ; supprimer un compte efface le sien. Audit : `kaji-user-scope`, `kaji-user-scope-clear`, `scope-refused`. `GET /api/auth/me` renvoie `restricted`, et `GET /api/kaji-users` renvoie `scoped` par compte.
 
-Interface : « Compte » → « Gérer les utilisateurs… » → **« Périmètre… »** (cases à cocher par connexion). « Ajouter les machines du pool » ajoute d'un coup celles que le pool contient **maintenant** : le périmètre garde des machines, **pas le pool** (un pool modifié ensuite ne le change pas : résoudre un pool à chaque requête exigerait un appel à Proxmox par requête, donc une authentification asynchrone). Un compte restreint n'a que le tableau de bord et les pages de ses machines : menu réduit, pas de barre de tâches, pas de page Nœud.
+Interface : page « Compte » → « Gérer les utilisateurs… » → **« Périmètre… »** (cases à cocher par connexion). « Ajouter les machines du pool » ajoute d'un coup celles que le pool contient **maintenant** : le périmètre garde des machines, **pas le pool** (un pool modifié ensuite ne le change pas : résoudre un pool à chaque requête exigerait un appel à Proxmox par requête, donc une authentification asynchrone). Un compte restreint n'a que le tableau de bord et les pages de ses machines : menu réduit, pas de barre de tâches, pas de page Nœud.
 
 ## Limites connues
 - **Pas de pool dynamique** (voir plus haut) : un groupe de machines explicite.

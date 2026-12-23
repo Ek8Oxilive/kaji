@@ -1,6 +1,5 @@
 import { useInstallation } from "./InstallApp";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccountDialog } from "./AccountDialog";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { Logo } from "./Logo";
 import { ScrollFade } from "./ScrollFade";
@@ -8,7 +7,7 @@ import { TaskBar } from "./TaskBar";
 import { Button } from "./ui";
 
 import { tr } from "../lib/i18n";
-export type Page = "dashboard" | "connections" | "storage" | "backups" | "access" | "ceph" | "tasks" | "network" | "ha" | "cluster" | "datacenter";
+export type Page = "dashboard" | "connections" | "storage" | "backups" | "access" | "ceph" | "tasks" | "network" | "ha" | "cluster" | "datacenter" | "updates" | "account";
 // Pictogrammes au trait communs au tiroir tactile et à la navigation bureau.
 const icons: Record<Page, string> = {
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -20,7 +19,9 @@ const icons: Record<Page, string> = {
   ha: "M2 12h5l3-8 4 16 3-8h5",
   cluster: "M3 3h18v7H3z M3 14h18v7H3z M7 6.5h2 M7 17.5h2",
   datacenter: "M4 21V3h12v18 M2 21h20 M16 9h4v12 M8 8h4 M8 12h4 M8 16h4",
+  updates: "M12 3v11 M7 10l5 5 5-5 M4 20h16",
   access: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6",
+  account: "M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
   connections: "M9 15l6-6 M8 10l-3 3a4 4 0 0 0 6 6l3-3 M16 14l3-3a4 4 0 0 0-6-6l-3 3",
 };
 type NavItem = { id: Page; label: string };
@@ -35,17 +36,18 @@ export const NAV: NavItem[] = [
   { id: "ha", label: "HA" },
   { id: "cluster", get label() { return tr("Cluster"); } },
   { id: "datacenter", get label() { return tr("Datacenter"); } },
+  { id: "updates", get label() { return tr("Mises à jour"); } },
 ];
-// Réglages rarement utilisés : en bas de la barre, au-dessus de « Compte » et « Déconnexion ».
+// Réglages rarement utilisés : en bas de la barre, au-dessus de « Apparence » et « Déconnexion ».
 export const NAV_BOTTOM: NavItem[] = [
   { id: "access", get label() { return tr("Accès"); } },
   { id: "connections", get label() { return tr("Connexions"); } },
+  { id: "account", get label() { return tr("Compte"); } },
 ];
 
 export function Layout({ page, onNavigate, onLogout, restricted = false, children }: { page: Page; onNavigate: (p: Page) => void; onLogout: () => void; restricted?: boolean; children: ReactNode }) {
   const install = useInstallation();
   const opener = useRef<HTMLButtonElement>(null);
-  const [account, setAccount] = useState(false);
   const [menu, setMenu] = useState(false);                       // tiroir de navigation (petits écrans seulement)
   const go = (p: Page) => { setMenu(false); onNavigate(p); };
   useEffect(() => {
@@ -70,14 +72,14 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
   );
   const nav = (
     <>
-      {/* Seules les pages défilent (barre masquée) ; « Compte », « Apparence » et « Déconnexion » restent toujours visibles en bas. */}
+      {/* Seules les pages défilent (barre masquée) ; « Apparence » et « Déconnexion » restent toujours visibles en bas. */}
       <ScrollFade current={page} className="-m-1 flex flex-1 flex-col gap-2 p-1">
         <nav className="side-stack flex flex-1 flex-col gap-1" aria-label={tr("Navigation principale")}>{(restricted ? NAV.filter((n) => n.id === "dashboard") : NAV).map(item)}</nav>
-        {!restricted && <div className="side-stack flex flex-col gap-2">{NAV_BOTTOM.map(item)}</div>}
+        {/* « Compte » concerne tout le monde, comptes restreints compris. */}
+        <div className="side-stack flex flex-col gap-2">{(restricted ? NAV_BOTTOM.filter((n) => n.id === "account") : NAV_BOTTOM).map(item)}</div>
         {install}
       </ScrollFade>
       <div className="side-actions flex shrink-0 flex-col gap-3">
-        <Button variant="ghost" onClick={() => { setMenu(false); setAccount(true); }}>{tr("Compte")}</Button>
         <AppearanceMenu variant="sidebar" />
         <Button variant="ghost" onClick={() => { setMenu(false); onLogout(); }}>{tr("Déconnexion")}</Button>
       </div>
@@ -112,7 +114,6 @@ export function Layout({ page, onNavigate, onLogout, restricted = false, childre
         <main className="flex-1 p-3 pt-1 sm:p-4 sm:pt-2 md:px-6">{children}</main>
         {page !== "tasks" && !restricted && <TaskBar onOpenTasks={() => onNavigate("tasks")} />}
       </div>
-      {account && <AccountDialog onClose={() => setAccount(false)} onLoggedOut={onLogout} />}
     </div>
   );
 }

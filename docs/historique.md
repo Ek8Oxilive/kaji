@@ -222,3 +222,30 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - **Identité Proxmox dans l'audit (2026-12-01, Kaji S ; accord d'Enzo)** : `app/pveidentity.py` relève l'identité quand un appel part (`ProxmoxClient`), portée par requête / planification / connexion d'alertes ; migration 4 (`audit_log.pve_identity`, `pve_identity_kind`) ; export et `/api/audit`. Aucune page d'audit dans l'interface : rien à y afficher. **Constat sans correctif** : « ouvrir la session administrateur avec le jeton de Kaji » par un compte qui a un jeton personnel envoie le jeton personnel (la fabrique le substitue) ; l'audit l'écrit `personal`. Suite complète et 35 mutations (toutes tuées) avant fusion ; le limiteur d'essais de session administrateur est global : les tests qui ouvrent des sessions le vident.
 - **#572 déployée et essayée (2026-12-01, Kaji S)** : CT 116 de `e79d390` (#562) à `016c0f0` (donc #563 à #573), sauvegarde avant (1620 événements, schéma 3). Vu : migration 4 ; anciennes lignes vides ; consoles du CT 116 et start / stop de la VM 115 en `kaji@pve!kaji` `shared`, même compte que l'UPID ; session administrateur (jeton de Kaji) `admin_session` ; arrêt sans confirmation et fermeture de session vides ; VM 115 remise arrêtée ; pages principales sans erreur. Non vus : jetons personnels et de service, mot de passe, planificateur, alertes, export (non activé), interface de #573.
 - **#578 déployée et essayée (2026-12-01, Kaji S)** : bug : l'option « jeton de Kaji » de la session administrateur partait avec le jeton PERSONNEL (fabrique `personal_factory`), à l'ouverture et aux écritures ; corrigé (`AdminSession.kaji_token`, `factory.unsubstituted`), refus avec `KAJI_REQUIRE_USER_TOKEN`, `require_admin` refuse un compte rétrogradé. 10 mutations tuées. CT 116 `016c0f0` → `30a2011` (donc #575 à #578), sauvegarde avant `kaji-20261201-191944.db` (schéma 4, jetons 1/1). Vu : 12 pages sans erreur d'API ; tableau de bord jetable créé (201) puis supprimé (200), plus d'erreur « valid dictionary » (#575) ; session par jeton de Kaji ouverte (`kaji@pve!kaji` `admin_session`, `whoami` 200) puis fermée. Non vu : le cas « compte avec jeton personnel » en réel (le compte `admin` n'en a pas ; couvert par test seulement). #574 non fusionnée.
+- **#601 / #602 déployées (2026-12-22, Kaji S)** : boutons « Migrer » (unitaire et groupé) dans « Mises à jour ». CT 116 de `6b7c1db` à `14fc4bb`, sauvegarde vérifiée avant, images gardées en `:avant-602`. Lecture seule en réel : `KAJI_PROTECTED_VMIDS` marque 105 et 116 ; la VM 109 (ISO locale montée) est bien signalée non migrable. Aucune migration lancée.
+
+## 2026-12-23 : passe de tests V1 en lecture seule (#604)
+- Toutes les pages, les onglets hors console et moniteur, à 390, 768 et 1400 px, écritures et WebSocket bloqués par le navigateur : aucune erreur HTTP ni console ; sans session, les routes d'API essayées répondent 401.
+- Corrigés : onglet actif illisible sous 768 px (Sauvegardes), total des moniteurs Ceph vide (`mon dump`), avertissement « deux nœuds » de la page HA, débordements (Connexions à 390 px, graphiques à 768 px).
+- Non couvert : toute écriture, les consoles, les essais qui exigent un mot de passe ou un jeton (J2), la relecture et l'intrusion par un tiers (J3).
+
+## 2026-12-23 : Ceph en lecture seule (#454, #607)
+- Formes de `status`, moniteurs, gestionnaires, OSD, pools, règles, configuration et journal confirmées sur un vrai Ceph ; corrigés : total des moniteurs (#605), version des OSD (#607).
+- Barrières de destruction rejouées hors ligne sur les réponses lues (aucune requête d'écriture) : pool avec volumes refusé, OSD actif refusé, moniteur permis avec l'alerte « 2 restants ».
+- Non couvert : écritures, CephFS, MDS, Ceph dégradé, aperçu de destruction par l'interface.
+
+## 2026-12-23 : #451, PR #574 (correctifs de sécurité)
+Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés : connexion déplacée = jetons personnels et de service retirés ; mot de passe actuel compté par compte. Mutations : 10/10 tuées (limiteur, SSO, jeton, les deux restes). #428, #449, #450, #461, #462 : déclarés validés par le propriétaire, sans compte rendu.
+## 2026-12-23 : passe sur un cluster de 3 nœuds (#452, #609)
+- Le troisième nœud est un vrai membre votant (pas un QDevice). HA déjà en service sur le cluster : aucune écriture HA (condition « au moindre doute, non »).
+- VM jetable : création, démarrage, snapshot, migration à chaud 1↔2 ; vers le nœud 3 la migration reste sur « starting VM on remote node » (arrêt de la tâche depuis Kaji : nettoyage propre la première fois).
+- Corrigés (#609) : pré-vérification des conteneurs (clés à tirets chez Proxmox), raisons de refus en clair, bandeau HA à 3 nœuds, journal système sans date (504) lu par `/journal`.
+
+## 2026-12-23 : nœud témoin, vote seulement (#611)
+- Demande du propriétaire. Réglage par connexion (table `witness_nodes`), administrateur, audité ; rien n'est écrit chez Proxmox.
+- Garde unique dans `_px` (`app/witness.py::placed_on`) plus refus explicites avant les aperçus `dry_run` ; pré-vérification de migration filtrée ; test qui oblige à classer toute route nouvelle qui choisit un nœud.
+- Mutations : toutes détectées. Rendu vérifié à 390 / 768 / 1400 px sur faux Proxmox à 3 nœuds. Limites dans `docs/api/noeud-temoin.md`.
+
+## 2026-12-23 : « Compte » devient une page de menu
+- Demande du propriétaire : la fenêtre « Compte » est remplacée par la page `#/account` (entrée sous « Accès » et « Connexions ») : Sécurité (mot de passe, double authentification, sessions), Proxmox (mon jeton), Administration (utilisateurs, authentification ; administrateurs). Mêmes droits, comptes restreints compris ; mêmes appels d'API.
+- Vérifié à 390 / 768 / 1400 px, thèmes clair et sombre, FR / EN, sur un Kaji local sans cluster. Pas de capture : les pages de compte sont exclues du dépôt public.

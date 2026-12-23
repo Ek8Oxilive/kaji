@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, witness
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser
@@ -43,15 +43,25 @@ class MigrateBody(BaseModel):
 
 def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> dict:
     """Vérifications préalables de Proxmox, ou repli (tous les autres nœuds en ligne) si elles sont indisponibles."""
+    if isinstance(raw, dict) and "allowed-nodes" in raw:           # conteneurs : mêmes champs que les VM, avec des tirets
+        raw = {**raw, "allowed_nodes": raw["allowed-nodes"], "not_allowed_nodes": raw.get("not-allowed-nodes")}
     if not isinstance(raw, dict) or "allowed_nodes" not in raw:
         return {"preflight": False, "running": None, "allowed_nodes": [n for n in online_nodes if n != source],
-                "not_allowed": [], "local_disks": [], "local_resources": []}
+                "not_allowed": [], "local_disks": [], "local_resources": [],
+                "local_cdroms": [], "bind_mounts": [], "devices": []}
     def reasons_of(v: dict | None) -> list[str]:
         v = v or {}
         out = [f"stockage indisponible : {st}" for st in v.get("unavailable_storages", []) or []]
-        if v.get("unavailable_resources"):
+        if v.get("unavailable-resources") or v.get("unavailable_resources"):
             out.append("ressources locales non transférables")
-        out += [f"{k}" for k, val in v.items() if val and k not in ("unavailable_storages", "unavailable_resources")]
+        for b in v.get("blocking-ha-resources") or []:
+            if isinstance(b, dict):
+                rule = "règle d'affinité entre ressources" if b.get("cause") == "resource-affinity" else "règle d'affinité de nœud"
+                out.append(f"la HA bloque ce nœud ({b.get('sid')}, {rule})")
+        if v.get("guest-identity-unsupported"):
+            out.append("identité de la machine non prise en charge par ce nœud")
+        known = ("unavailable_storages", "unavailable-resources", "unavailable_resources", "blocking-ha-resources", "guest-identity-unsupported")
+        out += [f"{k}" for k, val in v.items() if val and k not in known]
         return out
 
     allowed = [n for n in raw.get("allowed_nodes", []) if n != source]
@@ -62,7 +72,27 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
     return {"preflight": True, "running": bool(raw.get("running")),
             "allowed_nodes": allowed, "not_allowed": not_allowed,
             "local_disks": [{"volid": d.get("volid"), "size": d.get("size")} for d in raw.get("local_disks", []) if not d.get("cdrom")],
-            "local_resources": list(raw.get("local_resources", []))}
+            "local_resources": list(raw.get("local_resources", [])),
+            # Comme l'interface de Proxmox : un CD/DVD local (ISO, lecteur physique) empêche la migration, pas un disque cloud-init.
+            "local_cdroms": [str(d.get("volid")) for d in raw.get("local_disks", []) if d.get("cdrom") and "cloudinit" not in str(d.get("volid"))],
+            "bind_mounts": [], "devices": []}
+
+
+def without_witnesses(out: dict, witnesses: set[str], source: str, nodes: list[str]) -> dict:
+    """Les nœuds témoins ne sont jamais proposés : ils passent parmi les refusés, avec la raison."""
+    hit = sorted(witnesses & set(nodes) - {source})
+    if not hit:
+        return out
+    return {**out, "allowed_nodes": [n for n in out["allowed_nodes"] if n not in hit],
+            "not_allowed": [x for x in out["not_allowed"] if x["node"] not in hit] + [{"node": n, "reasons": [witness.REASON]} for n in hit]}
+
+
+def lxc_local(config) -> dict:
+    """Ce que la configuration d'un conteneur lie à son nœud : montages de dossiers de l'hôte non partagés, périphériques transmis."""
+    cfg = config if isinstance(config, dict) else {}
+    binds = [k for k, v in cfg.items() if re.fullmatch(r"mp\d+", k) and str(v).removeprefix("volume=").startswith("/")
+             and "shared=1" not in str(v).split(",")]
+    return {"bind_mounts": sorted(binds), "devices": sorted(k for k in cfg if re.fullmatch(r"dev\d+", k))}
 
 
 @router.get(BASE)
@@ -75,7 +105,13 @@ async def preflight(conn_id: int, node: str = Path(pattern=NODE), gtype: Literal
     except HTTPException:
         raw = None                                  # vérifications indisponibles (version, droits) : repli
     nodes = await _px(db, factory, conn_id, "get", "/nodes")
-    return shape_preflight(raw, node, [n["node"] for n in nodes if n.get("status") == "online"])
+    out = shape_preflight(raw, node, [n["node"] for n in nodes if n.get("status") == "online"])
+    if gtype == "lxc":
+        try:
+            out.update(lxc_local(await _px(db, factory, conn_id, "get", f"/nodes/{node}/lxc/{vmid}/config")))
+        except HTTPException:
+            pass                                    # configuration illisible : Proxmox refusera lui-même à la migration
+    return without_witnesses(out, witness.witness_nodes(db, conn_id), node, [n["node"] for n in nodes])
 
 
 @router.post(BASE, status_code=status.HTTP_202_ACCEPTED)

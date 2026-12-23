@@ -1,4 +1,4 @@
-"""Menu « Apparence » (tickets #550 et suivants) : thème, couleur d'accentuation et langue dans un seul menu, placé entre « Compte » et « Déconnexion »."""
+"""Menu « Apparence » (tickets #550 et suivants) : thème, couleur d'accentuation et langue dans un seul menu, placé au-dessus de « Déconnexion »."""
 import re
 import shutil
 import subprocess
@@ -22,10 +22,10 @@ def test_the_two_always_visible_switchers_are_gone_everywhere():
         assert "ThemeSwitcher" not in t and "LanguageSwitcher" not in t, p.name
 
 
-def test_the_menu_sits_between_compte_and_deconnexion_in_the_sidebar_and_the_drawer():
+def test_the_menu_sits_above_deconnexion_in_the_sidebar_and_the_drawer():
     # `nav` est rendu par la barre latérale ET par le tiroir du petit écran : un seul emplacement pour les deux.
     nav = LAYOUT[LAYOUT.index("const nav = ("):LAYOUT.index("  return (\n    <div className=\"flex min-h-full")]
-    assert nav.index('tr("Compte")') < nav.index('<AppearanceMenu variant="sidebar" />') < nav.index('tr("Déconnexion")')
+    assert nav.index('NAV_BOTTOM') < nav.index('<AppearanceMenu variant="sidebar" />') < nav.index('tr("Déconnexion")')
     assert LAYOUT.count("<AppearanceMenu") == 1                             # plus dans l'en-tête de l'écran large ni dans la barre du haut du petit écran
     assert "<header" in LAYOUT and "md:hidden" in LAYOUT                    # la barre du haut du petit écran (menu + logo) reste
     assert "<AppearanceMenu />" in AUTH                                     # l'écran de connexion n'a pas de barre latérale

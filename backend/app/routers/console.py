@@ -16,12 +16,15 @@ from sqlalchemy.orm import Session
 
 from .. import audit, roles
 from .. import db as dbm
+from ..adminsession import sessions as admin_sessions
 from ..consolespec import (IDLE_TIMEOUT, MAX_DURATION, MAX_MESSAGE, NODE_IDLE_TIMEOUT, NODE_MAX_DURATION, SESSION_TTL,
-                           ConsoleSessions, Kind, Target, origin_ok, valid_proxy_reply)
+                           UPGRADE_IDLE_TIMEOUT, UPGRADE_MAX_DURATION, ConsoleSessions, Kind, Target, origin_ok, valid_proxy_reply)
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser
+from ..upgradespec import is_root_session
 from .actions import NODE
+from .admin_session import admin_client
 from .auth import _session_of, current_user
 from .cluster import Factory, _px
 from .connections import _get_or_404, _params
@@ -156,13 +159,22 @@ async def console_ws(ws: WebSocket, session: str, factory: Factory = Depends(get
             await ws.close(code=1008)
             return
         try:
-            client = factory(**_params(_get_or_404(db, target.conn_id)))
+            if target.upgrade:                                  # le terminal de mise à jour n'existe que pour le ticket root@pam qui l'a demandé
+                adm = admin_sessions.get(owner, target.conn_id)
+                if not is_root_session(adm):
+                    await ws.close(code=1008)
+                    return
+                client = admin_client(db, factory, target.conn_id, adm)
+            else:
+                client = factory(**_params(_get_or_404(db, target.conn_id)))
         except HTTPException:
             await ws.close(code=1011)
             return
     is_node = target.gtype == "node"
-    label = f"node/{target.node} ({target.kind})" if is_node else f"{target.gtype}/{target.vmid}@{target.node} ({target.kind})"
+    label = f"node/{target.node} ({'upgrade' if target.upgrade else target.kind})" if is_node else f"{target.gtype}/{target.vmid}@{target.node} ({target.kind})"
     ws_path = f"/nodes/{target.node}/vncwebsocket" if is_node else f"/nodes/{target.node}/{target.gtype}/{target.vmid}/vncwebsocket"
+    idle, longest = ((UPGRADE_IDLE_TIMEOUT, UPGRADE_MAX_DURATION) if target.upgrade else
+                     (NODE_IDLE_TIMEOUT, NODE_MAX_DURATION) if is_node else (IDLE_TIMEOUT, MAX_DURATION))
     url, headers, ctx = client.ws_target(ws_path, port=target.port, vncticket=target.ticket)
     await client.aclose()
 
@@ -220,9 +232,9 @@ async def console_ws(ws: WebSocket, session: str, factory: Factory = Depends(get
             while True:
                 await asyncio.sleep(WATCHDOG_EVERY)
                 now = time.monotonic()
-                if now - last > (NODE_IDLE_TIMEOUT if is_node else IDLE_TIMEOUT):
+                if now - last > idle:
                     return "inactivité"
-                if now - started > (NODE_MAX_DURATION if is_node else MAX_DURATION):
+                if now - started > longest:
                     return "durée maximale"
 
         tasks = [asyncio.create_task(f()) for f in (to_proxmox, to_browser, watchdog)]

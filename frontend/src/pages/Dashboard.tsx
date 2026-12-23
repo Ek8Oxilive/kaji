@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { CloneDialog } from "../components/CloneDialog";
@@ -10,7 +11,8 @@ import { CreateDashboardDialog } from "../components/DashboardDialogs";
 import { GuestCard } from "../components/GuestCard";
 import { NewMachineChooser } from "../components/NewMachineChooser";
 import { NodeCard } from "../components/NodeCard";
-import { Helm } from "../components/Logo";
+import { KajiMark } from "../components/Logo";
+import { UpdatesNotice } from "../components/UpdatesNotice";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
 import type { CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
@@ -99,6 +101,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   useEffect(() => { try { if (id) localStorage.setItem(CONN_KEY, String(id)); } catch { /* ignoré */ } }, [id]);
 
   const { status, nodes, guests, live, problem } = useCluster(id);
+  const witness = useWitness(id);
   const { setTheme } = useTheme();
   const { run, busy, effectiveStatus } = useGuestActions(id, problem);
   const [pending, setPending] = useState<{ guest: Guest; action: Exclude<GuestAction, "start"> } | null>(null);
@@ -131,7 +134,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   if (!active) return (
     <div className="mx-auto grid max-w-3xl place-items-center py-24 text-center">
       <div className="panel space-y-4 p-10">
-        <Helm className="mx-auto size-10 text-accent" />
+        <KajiMark className="mx-auto size-10" />
         <h1 className="text-2xl font-semibold tracking-tight">{tr("Aucun cluster connecté")}</h1>
         <p className="text-muted">{tr("Ajoute ton cluster Proxmox pour voir tes nœuds et tes machines.")}</p>
         <Button onClick={onGoConnections}>{tr("Ajouter un cluster")}</Button>
@@ -205,6 +208,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
       </header>
 
       {problem && <ProxmoxProblem problem={problem} resume />}
+      <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 
       {(() => {
@@ -272,7 +276,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                 <section className="space-y-3">
                   <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
+                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} witness={witness.has(x.node)} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
                   </div>
                 </section>
 

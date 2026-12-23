@@ -1,6 +1,7 @@
 """Notifications en lecture (lot #151, étape 1) : faux Proxmox qui renvoie les SECRETS en clair ; Kaji ne doit jamais les relayer."""
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from app.deps import get_client_factory
 from app.main import app
@@ -95,6 +96,23 @@ def test_field_values_route(api):
     full()
     r = c.get(f"/api/connections/{cid}/notifications/field-values")
     assert r.status_code == 200 and r.json() == [{"field": "type", "value": "vzdump", "comment": "Sauvegarde"}, {"field": "type", "value": "fencing", "comment": None}]
+
+
+def test_a_viewer_cannot_read_a_webhook_address(api):
+    """Revue #449 (F2) : l'adresse d'un webhook contient souvent un secret ; détail réservé aux administrateurs, liste réduite au serveur pour les autres."""
+    c, cid = api
+    full()
+    DATA["/cluster/notifications/endpoints/webhook"][0]["url"] = "https://hooks.example.org/services/T000/B000/SECRET-IN-PATH?token=SECRET-IN-QUERY"
+    DATA["/cluster/notifications/endpoints/webhook/hook1"] = dict(DATA["/cluster/notifications/endpoints/webhook"][0])
+    assert c.post("/api/kaji-users", json={"username": "lea", "password": PWD, "role": "viewer"}).status_code == 201
+    assert "SECRET-IN-PATH" in c.get(f"/api/connections/{cid}/notifications").text                      # l'administrateur voit tout
+    assert c.get(f"/api/connections/{cid}/notifications/targets/webhook/hook1").json()["url"].endswith("SECRET-IN-QUERY")
+    v = TestClient(app)
+    assert v.post("/api/auth/login", json={"username": "lea", "password": PWD}).status_code == 200
+    r = v.get(f"/api/connections/{cid}/notifications/targets/webhook/hook1")
+    assert r.status_code == 403 and "SECRET" not in r.text
+    r = v.get(f"/api/connections/{cid}/notifications")
+    assert r.status_code == 200 and "SECRET-IN" not in r.text and r.json()["endpoints"]["webhook"][0]["url"] == "https://hooks.example.org/…"
 
 
 def test_requires_authentication(client):
