@@ -97,7 +97,7 @@ export function Connections() {
           <Field label={tr("Secret du token")} type="password" value={form.token_secret} onChange={(e) => set("token_secret", e.target.value)} autoComplete="off" required />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.verify_ssl} onChange={(e) => set("verify_ssl", e.target.checked)} className="size-4 accent-[var(--accent)]" />{tr("Vérifier le certificat SSL")}{" "}<span className="text-muted">{tr("(à décocher pour un certificat auto-signé)")}</span>
+          <input type="checkbox" checked={form.verify_ssl} onChange={(e) => set("verify_ssl", e.target.checked)} className="size-4 accent-[var(--accent)]" /><span>{tr("Vérifier le certificat SSL")}{" "}<span className="text-muted">{tr("(à décocher pour un certificat auto-signé)")}</span></span>
         </label>
         {formProbe && <ProbeBadge r={formProbe} />}
         {formError && <Notice kind="error">{formError}</Notice>}
