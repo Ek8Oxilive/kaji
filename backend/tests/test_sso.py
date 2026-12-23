@@ -193,7 +193,6 @@ def test_openid_is_always_in_the_scopes_and_unsafe_scopes_are_dropped(idp):
 def _groups(idp, admin="informatique", operator="exploitation", auto=True):
     idp.setenv("KAJI_OIDC_ADMIN_GROUP", admin)
     idp.setenv("KAJI_OIDC_OPERATOR_GROUP", operator)
-    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")                      # le groupe administrateur ne donne le rôle que si le réglage l'autorise (défaut : non)
     idp.setenv("KAJI_OIDC_AUTO_CREATE", "true" if auto else "false")
     get_settings.cache_clear()
 
@@ -250,19 +249,31 @@ def test_the_last_administrator_is_not_demoted_by_sso(idp):
     assert go(idp)[0].headers["location"] == "/" and _role("admin") == "admin" and rows("role-sync") == []
 
 
-def test_an_existing_administrator_is_refused_by_sso_by_default(idp):
-    """Revue #449 (M2) : défaut `KAJI_OIDC_ALLOW_ADMIN=false`."""
-    assert get_settings().kaji_oidc_allow_admin is False
-    idp.claims = {"sub": "sub-admin", "preferred_username": "admin"}
-    back, _b, _q = go(idp)
-    assert back.headers["location"] == "/?sso=erreur" and "kaji_session" not in back.headers.get("set-cookie", "")
+def _link_admin():
     with Session(get_engine()) as db:
-        assert db.scalars(select(UserIdentity)).all() == []
+        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
+        db.commit()
 
 
-def test_an_administrator_is_never_linked_by_name_alone_even_when_admins_are_allowed(idp):
-    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
+def test_an_administrator_already_linked_can_sign_in_by_default(idp):
+    """Choix du propriétaire : défaut `KAJI_OIDC_ALLOW_ADMIN=true`."""
+    assert get_settings().kaji_oidc_allow_admin is True
+    _link_admin()
+    idp.claims = {"sub": "sub-admin", "preferred_username": "autre-nom"}
+    back, b, _q = go(idp)
+    assert back.headers["location"] == "/" and b.get("/api/auth/me").json()["role"] == "admin"
+
+
+def test_the_admin_group_creates_an_administrator_by_default(idp):
+    idp.setenv("KAJI_OIDC_ADMIN_GROUP", "informatique")
+    idp.setenv("KAJI_OIDC_AUTO_CREATE", "true")
     get_settings.cache_clear()
+    idp.claims = {"sub": "sub-ines", "preferred_username": "ines", "groups": ["informatique"]}
+    assert go(idp)[0].headers["location"] == "/" and _role("ines") == "admin"
+
+
+def test_an_administrator_is_never_linked_by_name_alone(idp):
+    """Revue #449 (M2), avec le réglage par défaut."""
     idp.claims = {"sub": "sub-intrus", "preferred_username": "admin"}                                # un tiers qui a choisi le nom `admin` chez le fournisseur
     back, _b, _q = go(idp)
     assert back.headers["location"] == "/?sso=erreur" and "kaji_session" not in back.headers.get("set-cookie", "")
@@ -271,23 +282,8 @@ def test_an_administrator_is_never_linked_by_name_alone_even_when_admins_are_all
         assert db.scalar(select(AdminUser).where(AdminUser.username == "admin")).role == "admin"
 
 
-def test_an_administrator_already_linked_can_sign_in_when_admins_are_allowed(idp):
-    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
-    get_settings.cache_clear()
-    with Session(get_engine()) as db:
-        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
-        db.commit()
-    idp.claims = {"sub": "sub-admin", "preferred_username": "autre-nom"}
-    back, b, _q = go(idp)
-    assert back.headers["location"] == "/" and b.get("/api/auth/me").json()["role"] == "admin"
-
-
 def test_administrators_can_be_reserved_to_the_local_password_even_when_already_linked(idp):
-    idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "true")
-    get_settings.cache_clear()
-    with Session(get_engine()) as db:
-        db.add(UserIdentity(user_id=db.scalar(select(AdminUser).where(AdminUser.username == "admin")).id, issuer=ISSUER, sub="sub-admin"))
-        db.commit()
+    _link_admin()
     idp.claims = {"sub": "sub-admin", "preferred_username": "admin"}
     assert go(idp)[0].headers["location"] == "/"
     idp.setenv("KAJI_OIDC_ALLOW_ADMIN", "false")

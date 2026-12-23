@@ -221,7 +221,7 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_OIDC_USERNAME_CLAIM` | `preferred_username` | Champ du jeton qui désigne le compte de Kaji (lettres, chiffres, `.`, `_`, `-`, 3 à 64 caractères). |
 | `KAJI_OIDC_AUTO_CREATE` | `false` | `true` : crée un compte neuf à la première connexion SSO ; sinon la personne doit déjà avoir un compte de Kaji. |
 | `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, **jamais** administrateur. |
-| `KAJI_OIDC_ALLOW_ADMIN` | `false` | `true` : les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. |
+| `KAJI_OIDC_ALLOW_ADMIN` | `true` | Les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. `false` : mot de passe local seulement. |
 | `KAJI_OIDC_GROUPS_CLAIM` | `groups` | Champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur). |
 | `KAJI_OIDC_ADMIN_GROUP` | vide | Nom **exact** du groupe dont les membres sont administrateurs de Kaji (donc de Proxmox) ; vide : aucun rôle n'est modifié. |
 | `KAJI_OIDC_OPERATOR_GROUP` | vide | Nom exact du groupe dont les membres sont opérateurs. |
