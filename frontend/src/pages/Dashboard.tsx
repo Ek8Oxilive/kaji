@@ -63,11 +63,11 @@ function groupGuests(list: Guest[], by: GroupBy, stores?: Record<string, string[
 const VIEW_KEY = "kaji.dashboardView";
 const readView = (): string | null => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } };
 
-export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigatePage }: { onGoConnections: () => void; onOpenGuest: (g: Guest) => void; onOpenNode: (node: string) => void; onNavigatePage?: (page: string) => void }) {
+export function Dashboard({ restricted = false, onGoConnections, onOpenGuest, onOpenNode, onNavigatePage }: { restricted?: boolean; onGoConnections: () => void; onOpenGuest: (g: Guest) => void; onOpenNode: (node: string) => void; onNavigatePage?: (page: string) => void }) {
   const qc = useQueryClient();
   const conns = useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
-  const dashboardsQ = useQuery({ queryKey: ["dashboards"], queryFn: () => api<CustomDashboard[]>("/api/dashboards") });
-  const brandingQ = useQuery({ queryKey: ["branding"], queryFn: () => api<{ logo_url: string | null; logo_height?: number }>("/api/branding"), staleTime: 60_000 });
+  const dashboardsQ = useQuery({ queryKey: ["dashboards"], queryFn: () => api<CustomDashboard[]>("/api/dashboards"), enabled: !restricted });
+  const brandingQ = useQuery({ queryKey: ["branding"], queryFn: () => api<{ logo_url: string | null; logo_height?: number }>("/api/branding"), staleTime: 60_000, enabled: !restricted });
   const [viewPref, setViewPref] = useState<string | null>(readView);
   const [createDashOpen, setCreateDashOpen] = useState(false);
 
@@ -100,7 +100,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   const id = active?.id ?? null;
   useEffect(() => { try { if (id) localStorage.setItem(CONN_KEY, String(id)); } catch { /* ignoré */ } }, [id]);
 
-  const { status, nodes, guests, live, problem } = useCluster(id);
+  const { status, nodes, guests, live, problem } = useCluster(id, restricted);
   const witness = useWitness(id);
   const { setTheme } = useTheme();
   const { run, busy, effectiveStatus } = useGuestActions(id, problem);
@@ -158,7 +158,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
       const c = (a: string, label: string, run: () => void): Command => ({ id: `${a}-${guestKey(x)}`, group: tr("Machines"), label: `${label} ${name}`, hint, run });
       return [
         c("open", tr("Ouvrir"), () => onOpenGuest(x)),
-        c("clone", tr("Cloner"), () => setClone(x)),
+        ...(restricted ? [] : [c("clone", tr("Cloner"), () => setClone(x))]),
         ...(st === "stopped" ? [c("start", tr("Démarrer"), () => run(x, "start"))] : []),
         ...(st === "running" ? [
           c("reboot", tr("Redémarrer"), () => setPending({ guest: x, action: "reboot" })),
@@ -167,10 +167,12 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
         ...(st === "running" || st === "paused" ? [c("stop", tr("Forcer l'arrêt de"), () => setPending({ guest: x, action: "stop" }))] : []),
       ];
     }),
-    ...n.map((x): Command => ({ id: `node-${x.node}`, group: tr("Navigation"), label: tr("Ouvrir le nœud {node}", { node: x.node }), keywords: tr("serveur hôte"), run: () => onOpenNode(x.node) })),
-    { id: "new-vm", group: tr("Machines"), label: tr("Créer une machine virtuelle"), keywords: "nouvelle vm ajouter", run: () => setWizard("vm") },
-    { id: "new-lxc", group: tr("Machines"), label: tr("Créer un conteneur LXC"), keywords: "nouveau conteneur lxc ct ajouter", run: () => setWizard("lxc") },
-    { id: "go-conn", group: tr("Navigation"), label: tr("Aller aux connexions"), keywords: "cluster token", run: onGoConnections },
+    ...(restricted ? [] : [
+      ...n.map((x): Command => ({ id: `node-${x.node}`, group: tr("Navigation"), label: tr("Ouvrir le nœud {node}", { node: x.node }), keywords: tr("serveur hôte"), run: () => onOpenNode(x.node) })),
+      { id: "new-vm", group: tr("Machines"), label: tr("Créer une machine virtuelle"), keywords: "nouvelle vm ajouter", run: () => setWizard("vm") },
+      { id: "new-lxc", group: tr("Machines"), label: tr("Créer un conteneur LXC"), keywords: "nouveau conteneur lxc ct ajouter", run: () => setWizard("lxc") },
+      { id: "go-conn", group: tr("Navigation"), label: tr("Aller aux connexions"), keywords: "cluster token", run: onGoConnections },
+    ] as Command[]),
     { id: "refresh", group: tr("Navigation"), label: tr("Actualiser les données"), run: () => { status.refetch(); nodes.refetch(); guests.refetch(); } },
     ...THEMES.map((t): Command => ({ id: `theme-${t.id}`, group: tr("Thème"), label: tr("Thème {label}", { label: t.label }), keywords: "apparence couleur", run: () => setTheme(t.id) })),
   ];
@@ -188,7 +190,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
             />
           )}
           <h1 className="text-2xl font-semibold tracking-tight">{status.data?.name ?? active.name}</h1>
-          <p className="text-muted">{active.name} · {active.host}</p>
+          <p className="text-muted">{[active.name, active.host].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {(list?.length ?? 0) > 1 && (
@@ -196,7 +198,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
               {list!.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           )}
-          <Button onClick={() => setWizard("choose")} className="!px-3 !py-1.5">{tr("+ Nouvelle machine")}</Button>
+          {!restricted && <Button onClick={() => setWizard("choose")} className="!px-3 !py-1.5">{tr("+ Nouvelle machine")}</Button>}
           <button onClick={() => setPalette(true)} className="action-button flex items-center gap-2 rounded-xl border border-line bg-surface2 px-3 py-1.5 text-sm text-muted transition hover:text-fg" aria-label={tr("Ouvrir la palette de commandes")}>{tr("Rechercher")}{" "}<kbd className="hidden sm:inline rounded border border-line px-1.5 text-xs">{tr("Ctrl K")}</kbd>
           </button>
           {live && !problem
@@ -208,11 +210,11 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
       </header>
 
       {problem && <ProxmoxProblem problem={problem} resume />}
-      <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />
+      {!restricted && <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />}
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 
       {(() => {
-        const dashes = dashboardsQ.data ?? [];
+        const dashes = restricted ? [] : dashboardsQ.data ?? [];
         const activeDash = viewPref === "standard"
           ? null
           : (dashes.find((d) => String(d.id) === viewPref) ?? (viewPref === null ? dashes.find((d) => d.is_default) ?? null : null));
@@ -222,7 +224,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
         };
         return (
           <>
-            <nav className="flex flex-wrap items-center gap-2" aria-label={tr("Tableaux de bord")}>
+            {!restricted && <nav className="flex flex-wrap items-center gap-2" aria-label={tr("Tableaux de bord")}>
               <button type="button" onClick={() => selectView("standard")}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${!activeDash ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>
                 {tr("Vue standard")}
@@ -237,7 +239,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                 className="rounded-full border border-dashed border-line px-3 py-1 text-xs text-muted transition hover:border-accent hover:text-fg">
                 {tr("+ Nouveau dashboard")}
               </button>
-            </nav>
+            </nav>}
 
             {activeDash && id ? (
               <CustomDashboardView
@@ -266,19 +268,19 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
               <>
                 <section className="summary-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={tr("Résumé")}>
                   {status.isLoading || guests.isLoading ? <Skeleton n={4} h="h-24" /> : <>
-                    <Tile label={tr("Nœuds en ligne")} value={`${online} / ${n.length}`} sub={status.data?.quorate == null ? undefined : status.data.quorate ? "Quorum OK" : tr("Quorum perdu")} />
+                    {!restricted && <Tile label={tr("Nœuds en ligne")} value={`${online} / ${n.length}`} sub={status.data?.quorate == null ? undefined : status.data.quorate ? "Quorum OK" : tr("Quorum perdu")} />}
                     <Tile label={tr("Machines actives")} value={`${running} / ${real.length}`} sub={`${real.filter((x) => x.type === "qemu").length} VM · ${real.filter((x) => x.type === "lxc").length} LXC`} />
-                    <Tile label={tr("RAM du cluster")} value={ramMax ? `${Math.round((ramUsed / ramMax) * 100)} %` : "–"} sub={`${bytes(ramUsed)} / ${bytes(ramMax)}`} />
+                    {!restricted && <Tile label={tr("RAM du cluster")} value={ramMax ? `${Math.round((ramUsed / ramMax) * 100)} %` : "–"} sub={`${bytes(ramUsed)} / ${bytes(ramMax)}`} />}
                     <Tile label={tr("Machines arrêtées")} value={String(real.length - running)} />
                   </>}
                 </section>
 
-                <section className="space-y-3">
+                {!restricted && <section className="space-y-3">
                   <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} witness={witness.has(x.node)} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
                   </div>
-                </section>
+                </section>}
 
                 <section className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -291,7 +293,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                       {pools.length > 0 && <select className={sel} aria-label={tr("Pool")} value={pool} onChange={(e) => setPool(e.target.value)}><option value="all">{tr("Tous les pools")}</option><option value="none">{tr("Sans pool")}</option>{pools.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
                       {tagList.length > 0 && <select className={sel} aria-label={tr("Étiquette")} value={tag} onChange={(e) => setTag(e.target.value)}><option value="all">{tr("Toutes les étiquettes")}</option><option value="none">{tr("Sans étiquette")}</option>{tagList.map((t) => <option key={t} value={t}>{t}</option>)}</select>}
                       <select className={sel} aria-label={tr("Regrouper par")} value={groupBy} onChange={(e) => { const v = e.target.value as GroupBy; setGroupBy(v); try { localStorage.setItem("kaji.groupBy", v); } catch { /* stockage indisponible */ } }}>
-                        <option value="none">{tr("Sans regroupement")}</option><option value="node">{tr("Regrouper par nœud")}</option><option value="pool">{tr("Regrouper par pool")}</option><option value="tag">{tr("Regrouper par étiquette")}</option><option value="type">{tr("Regrouper par type")}</option><option value="storage">{tr("Regrouper par stockage")}</option>
+                        <option value="none">{tr("Sans regroupement")}</option><option value="node">{tr("Regrouper par nœud")}</option><option value="pool">{tr("Regrouper par pool")}</option><option value="tag">{tr("Regrouper par étiquette")}</option><option value="type">{tr("Regrouper par type")}</option>{!restricted && <option value="storage">{tr("Regrouper par stockage")}</option>}
                       </select>
                     </div>
                   </div>
@@ -304,8 +306,8 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                         {groupBy !== "none" && <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-sm font-semibold">{grp.label}<span className="font-normal text-muted">({grp.items.length})</span></h3>}
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           {grp.items.map((x) => (
-                            <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={id} guest={x} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
-                              onOpen={() => onOpenGuest(x)} onClone={() => setClone(x)}
+                            <GuestCard key={`${grp.key}/${guestKey(x)}`} connId={restricted ? null : id} guest={x} status={effectiveStatus(x)} busyLabel={busy[guestKey(x)]}
+                              onOpen={() => onOpenGuest(x)} onClone={restricted ? undefined : () => setClone(x)}
                               onAction={(a) => a === "start" ? run(x, "start") : setPending({ guest: x, action: a })} />
                           ))}
                         </div>
