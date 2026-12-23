@@ -2,18 +2,19 @@
 
 Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perdre aucune fonction de l'interface Proxmox**. Détail et preuves : `grep -i mot docs/historique.md`. **Une session neuve par lot.**
 
-## État (2026-12-01)
-- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). Lots précédents : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel. « Compte » est une page de menu (`#/account`).
+## État (2026-12-23)
+- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). Lots précédents : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel. « Compte » : page `#/account`.
+- Passe du 23/12 (#619 à #623, faux Proxmox seulement) : tâches actives reconnues, Ceph (repli de nœud, configuration, journal), compte à périmètre, finitions.
 - Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
-- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574, #612, #614 et la page Compte : **à déployer** (`restart tls`).
+- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574, #612, #614, la page Compte, #619 à #623 et les dépendances : **à déployer** (`restart tls`).
 
 ## Reste, et qui peut le faire
 **Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : pages et onglets sans erreur HTTP ni console ; quatre défauts d'affichage corrigés (#604). Aucune écriture rejouée.
 
 **Aucune fonctionnalité planifiée** : un agent qui a une idée intéressante la propose à Enzo et ne la développe qu'avec son accord.
 
-**Agent seul** : appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
+**Agent seul** : boutons de la page d'une machine non filtrés par le rôle (le serveur refuse) ; appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
 - Essai réel de la mise à jour d'un nœud (#599, session `root@pam`, `docs/api/mises-a-jour.md`) : jamais fait par un agent.
@@ -25,7 +26,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Un tiers** : #458 vérification d'une signature. #428, #449, #450, #461, #462 : déclarés validés par Enzo (23/12), sans compte rendu ; #451 : correctifs faits.
 
-**Ceph (#454)** : lecture vue en réel le 23/12 (#607) ; écritures jamais essayées (Ceph jetable requis) ; restent #606 (configuration et journal non affichés) et la liste des OSD en 502 sur un nœud (#608).
+**Ceph (#454)** : lecture vue en réel le 23/12 (#607) ; écritures jamais essayées (Ceph jetable requis) ; repli de nœud, journal et configuration (#620) non revus sur un vrai Ceph.
 
 **Nœud témoin (#611)** : réglage de Kaji seul (`docs/api/noeud-temoin.md`) ; placements refusés non rejoués sur un vrai cluster.
 
