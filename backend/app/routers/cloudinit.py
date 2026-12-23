@@ -17,7 +17,7 @@ from ..models import AdminUser
 from ..vmspec import STORAGE
 from .actions import NODE
 from .auth import current_user
-from .cluster import Factory, _px
+from .cluster import Factory, _px, expect_dict
 
 router = APIRouter(tags=["cloudinit"], dependencies=[Depends(current_user)])
 BASE = "/api/connections/{conn_id}/guests/{node}/qemu/{vmid}/cloudinit"
@@ -243,7 +243,7 @@ async def get_snippets(conn_id: int, node: str = Path(pattern=NODE), vmid: int =
 @router.get(BASE)
 async def get_cloudinit(conn_id: int, node: str = Path(pattern=NODE), vmid: int = Path(ge=100, le=999999999),
                         db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
-    return shape(await _px(db, factory, conn_id, "get", f"/nodes/{node}/qemu/{vmid}/config", current=1))
+    return shape(expect_dict(await _px(db, factory, conn_id, "get", f"/nodes/{node}/qemu/{vmid}/config", current=1)))
 
 
 @router.patch(BASE)

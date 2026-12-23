@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type RFB from "@novnc/novnc";
+import { VncKeyboard } from "./VncKeyboard";
 import { api, type Guest } from "../lib/api";
 import { Button, Notice } from "./ui";
 
@@ -14,14 +16,16 @@ const utf8Length = (s: string) => new TextEncoder().encode(s).length;
  * `openPath` : route qui demande la console ; `bodyFor` : corps de la demande.
  */
 function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
+  const generation = useRef(0);
   const holder = useRef<HTMLDivElement>(null);
   const closer = useRef<(() => void) | null>(null);
-  const rfbRef = useRef<{ sendCtrlAltDel: () => void } | null>(null);
+  const rfbRef = useRef<RFB | null>(null);
   const [state, setState] = useState<State>("idle");
   const [mode, setMode] = useState<ConsoleMode | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const stop = useCallback(() => {
+    generation.current++;
     const c = closer.current;
     closer.current = null;
     rfbRef.current = null;
@@ -31,6 +35,7 @@ function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
 
   const start = async (m: ConsoleMode) => {
     stop();
+    const attempt = generation.current;
     setMode(m); setState("connecting"); setMessage(null);
     const el = holder.current;
     if (!el) return;
@@ -39,24 +44,29 @@ function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
     try {
       session = await api<{ session: string; ticket?: string }>(openPath, { method: "POST", body: bodyFor(m) });
     } catch (e) {
+      if (attempt !== generation.current) return;
       setState("error"); setMessage((e as Error).message); return;
     }
+    if (attempt !== generation.current) return;
     const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/console/${session.session}`;
     let opened = false;
     const fail = (clean: boolean) => {
+      if (attempt !== generation.current) return;
       setState(opened ? "closed" : "error");
       setMessage(opened ? (clean ? tr("Console fermée.") : tr("Connexion à la console perdue.")) : tr("Impossible d'ouvrir la console (refusée ou Proxmox injoignable)."));
     };
     const slow = window.setTimeout(() => { if (!opened) { stop(); setState("error"); setMessage(tr("La console ne répond pas.")); } }, 20_000);
 
+    closer.current = () => window.clearTimeout(slow);
     try {
       if (m === "vnc") {
         const { default: RFB } = await import("@novnc/novnc");
+        if (attempt !== generation.current) return;
         const rfb = new RFB(el, url, { credentials: { password: session.ticket ?? "" }, wsProtocols: ["binary"] });
         rfb.scaleViewport = true;
         rfb.resizeSession = false;
         rfb.background = "#000000";
-        rfb.addEventListener("connect", () => { opened = true; window.clearTimeout(slow); setState("open"); rfb.focus(); });
+        rfb.addEventListener("connect", () => { if (attempt !== generation.current) return; opened = true; window.clearTimeout(slow); setState("open"); rfb.focus(); });
         rfb.addEventListener("disconnect", (e) => { window.clearTimeout(slow); fail(!!(e as CustomEvent<{ clean: boolean }>).detail?.clean); });
         rfb.addEventListener("securityfailure", () => { window.clearTimeout(slow); setState("error"); setMessage(tr("Authentification de la console refusée.")); });
         rfb.addEventListener("credentialsrequired", () => rfb.sendCredentials({ password: session.ticket ?? "" }));
@@ -65,6 +75,7 @@ function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
       } else {
         const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
         await import("@xterm/xterm/css/xterm.css");
+        if (attempt !== generation.current) return;
         const term = new Terminal({ cursorBlink: true, fontSize: 14, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", theme: { background: "#000000" } });
         const fit = new FitAddon();
         term.loadAddon(fit);
@@ -87,6 +98,7 @@ function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
       }
     } catch (e) {
       window.clearTimeout(slow);
+      if (attempt !== generation.current) return;
       setState("error"); setMessage(tr("Le module de console n'a pas pu se charger : {message}", { message: (e as Error).message }));
     }
   };
@@ -97,20 +109,55 @@ function useConsole(openPath: string, bodyFor: (m: ConsoleMode) => object) {
 
 /** Barre d'état et zone d'affichage communes. */
 function Screen({ c, children }: { c: ReturnType<typeof useConsole>; children: ReactNode }) {
+  const screen = useRef<HTMLDivElement>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const graphical = c.state === "open" && c.mode === "vnc";
+  const typing = graphical && keyboard;
+  useEffect(() => { if (!graphical) setKeyboard(false); }, [graphical]);
+  useEffect(() => {
+    if (!typing) return;
+    const rfb = c.rfbRef.current;
+    if (rfb) rfb.focusOnClick = false;
+    const viewport = window.visualViewport;
+    const el = screen.current!;
+    const size = () => {
+      el.style.height = (viewport?.height ?? innerHeight) + "px";
+      el.style.top = (viewport?.offsetTop ?? 0) + "px";
+    };
+    size();
+    viewport?.addEventListener("resize", size);
+    viewport?.addEventListener("scroll", size);
+    window.addEventListener("resize", size);
+    return () => {
+      if (rfb) rfb.focusOnClick = true;
+      viewport?.removeEventListener("resize", size);
+      viewport?.removeEventListener("scroll", size);
+      window.removeEventListener("resize", size);
+      el.style.removeProperty("height");
+      el.style.removeProperty("top");
+    };
+  }, [typing, c.rfbRef]);
   const busy = c.state === "connecting";
   const live = c.state === "open" || busy;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div ref={screen} className={typing ? "vnc-stage" : "space-y-4"}>
+      <div className={typing ? "hidden" : "flex flex-wrap items-center gap-2"}>
+        {graphical && <Button onClick={() => setKeyboard(true)}>{tr("Clavier")}</Button>}
         {!live && children}
         {live && <Button variant="danger" onClick={c.disconnect} className="!px-3 !py-1.5">{tr("Déconnecter")}</Button>}
         {c.state === "open" && c.mode === "vnc" && <Button variant="ghost" onClick={() => c.rfbRef.current?.sendCtrlAltDel()} className="!px-3 !py-1.5">{tr("Ctrl+Alt+Suppr")}</Button>}
-        {c.state === "open" && <Button variant="ghost" onClick={() => c.holder.current?.requestFullscreen?.().catch(() => undefined)} className="!px-3 !py-1.5">{tr("Plein écran")}</Button>}
+        {c.state === "open" && <Button variant="ghost" onClick={() => {
+          const el = screen.current;
+          if (!el?.requestFullscreen) { setKeyboard(graphical); return; }
+          void el.requestFullscreen().catch(() => setKeyboard(graphical));
+        }} className="!px-3 !py-1.5">{tr("Plein écran")}</Button>}
         {busy && <span className="text-sm text-muted">{tr("Connexion à la console…")}</span>}
         {c.state === "open" && <span className="flex items-center gap-1.5 text-sm text-ok"><span className="size-2 rounded-full bg-ok" />{tr("Connecté")}</span>}
       </div>
       {c.message && <Notice kind={c.state === "error" ? "error" : "ok"}>{c.message}</Notice>}
-      <div ref={c.holder} className={`min-h-[24rem] w-full overflow-hidden rounded-xl border border-line bg-black ${live ? "h-[60vh]" : "hidden"}`} aria-label={tr("Console")} />
+      <div ref={c.holder} className={`w-full overflow-hidden rounded-xl border border-line bg-black ${typing ? "min-h-0 flex-1" : live ? "h-[60dvh]" : "hidden"}`} aria-label={tr("Console")} />
+      {typing && <VncKeyboard send={(...args) => c.rfbRef.current?.sendKey(...args)}
+        close={() => { setKeyboard(false); c.rfbRef.current?.focus(); }} />}
     </div>
   );
 }
@@ -181,5 +228,17 @@ export function NodeConsole({ connId, node, online }: { connId: number; node: st
       {noRight && <p className="text-xs text-muted">{tr("Il manque le droit")}{" "}<code>{tr("Sys.Console")}</code>{" "}{tr("sur")}{" "}<code>{tr("/nodes")}</code>{" "}{tr(": la page « Accès » propose la commande à copier.")}</p>}
       {live && <p className="text-xs text-muted">{tr("Journalisée (ouverture et fermeture, jamais le contenu).")}</p>}
     </div>
+  );
+}
+
+/** Terminal de mise à jour d'un nœud (`pveupgrade` de Proxmox). `ready` : le serveur dit que tout est arrêté et le nom a été retapé (il revérifie). */
+export function UpgradeConsole({ connId, node, ready, onRunning }: { connId: number; node: string; ready: boolean; onRunning: (running: boolean) => void }) {
+  const c = useConsole(`/api/connections/${connId}/nodes/${encodeURIComponent(node)}/upgrade`, () => ({ confirm: true, type_name: node }));
+  const live = c.state === "open" || c.state === "connecting";
+  useEffect(() => { onRunning(live); }, [live, onRunning]);
+  return (
+    <Screen c={c}>
+      <Button variant="danger" onClick={() => c.start("term")} disabled={!ready} className="!px-3 !py-1.5">{tr("Lancer la mise à jour")}</Button>
+    </Screen>
   );
 }

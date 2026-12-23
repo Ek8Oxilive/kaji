@@ -1,5 +1,7 @@
+import { WitnessBadge } from "./WitnessBadge";
+import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Guest, type NodeInfo, type StorageInfo } from "../lib/api";
 import { bytes } from "../lib/format";
 import { LONG_TASK_SECONDS, runTask } from "../lib/tasks";
@@ -103,8 +105,10 @@ export function RestoreDialog({ connId, backup, nodes, guestName, onClose }: { c
   const toast = useToast();
   const base = `/api/connections/${connId}`;
   const lxc = backup.type === "lxc";
-  const targets = backup.shared ? nodes.filter((n) => n.status === "online") : nodes.filter((n) => n.node === backup.node);
+  const witness = useWitness(connId);
+  const targets = (backup.shared ? nodes.filter((n) => n.status === "online") : nodes.filter((n) => n.node === backup.node)).filter((n) => !witness.has(n.node));
   const [node, setNode] = useState(backup.node);
+  useEffect(() => { if (witness.has(node) && targets.length) setNode(targets[0].node); });
   const [storage, setStorage] = useState("");
   const [vmid, setVmid] = useState("");
   const [pool, setPool] = useState("");
@@ -116,7 +120,7 @@ export function RestoreDialog({ connId, backup, nodes, guestName, onClose }: { c
     queryFn: () => api<StorageInfo[]>(`${base}/nodes/${enc(node)}/storages?content=${lxc ? "rootdir" : "images"}`) });
 
   const idOk = vmid === "" || (Number.isInteger(Number(vmid)) && Number(vmid) >= 100);
-  const ok = !!storage && idOk && !!backup.type;
+  const ok = !!storage && idOk && !!backup.type && !witness.has(node);
   const body: RestoreBody = { volid: backup.volid, storage, unique, ...(vmid ? { vmid: Number(vmid) } : {}), ...(pool ? { pool } : {}) };
   const origin = backup.vmid != null ? `${guestName ?? "machine"} #${backup.vmid}` : "machine inconnue";
 
@@ -131,10 +135,10 @@ export function RestoreDialog({ connId, backup, nodes, guestName, onClose }: { c
       })}>
       <p className="rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm text-ok">{tr("La restauration crée")}{" "}{lxc ? <>{tr("un")}{" "}<strong>{tr("nouveau conteneur")}</strong>{tr(", qui reste")}{" "}<strong>{tr("arrêté")}</strong></> : <>{tr("une")}{" "}<strong>{tr("nouvelle machine")}</strong>{tr(", qui reste")}{" "}<strong>{tr("arrêtée")}</strong></>}{tr(". Elle ne remplace jamais une machine existante : un identifiant déjà utilisé est refusé.")}</p>
       <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
-        {targets.length > 1
+        {targets.length > 1 || (targets.length === 1 && targets[0].node !== backup.node)
           ? <label className="block space-y-1.5"><span className="text-sm text-muted">{tr("Nœud")}</span>
               <select className="field" value={node} onChange={(e) => { setNode(e.target.value); setStorage(""); }}>{targets.map((n) => <option key={n.node} value={n.node}>{n.node}</option>)}</select></label>
-          : <div className="space-y-1.5"><span className="text-sm text-muted">{tr("Nœud")}</span><p className="field !bg-transparent">{backup.node}</p></div>}
+          : <div className="space-y-1.5"><span className="text-sm text-muted">{tr("Nœud")}</span><p className="field !bg-transparent">{backup.node}{witness.has(backup.node) && <WitnessBadge />}</p></div>}
         <Field label={tr("Identifiant")} type="number" min={100} value={vmid} onChange={(e) => setVmid(e.target.value)} placeholder={nextId.data ? String(nextId.data.vmid) : ""}
           hint={nextId.data ? tr("Vide : le prochain libre ({vmid})", { vmid: nextId.data.vmid }) : tr("Vide : le prochain libre")} aria-invalid={!idOk} />
       </div>

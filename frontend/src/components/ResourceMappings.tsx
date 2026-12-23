@@ -28,7 +28,7 @@ export function ResourceMappings({ connId }: { connId: number }) {
         <Button variant="ghost" onClick={() => setMode({ kind: "new" })}>{tr("Ajouter une correspondance…")}</Button>
       </div>
       <p className="text-sm text-muted">{tr("Une correspondance donne un nom logique à un périphérique PCI ou USB, ou à un répertoire, sur chaque nœud : une machine peut ensuite l'utiliser quel que soit le nœud où elle tourne.")}</p>
-      <div role="tablist" className="flex gap-2">{MTYPES.map((t) => (
+      <div role="tablist" className="flex flex-wrap gap-2">{MTYPES.map((t) => (
         <button key={t} role="tab" aria-selected={t === type} className={`rounded-xl border px-3 py-1.5 text-sm ${t === type ? "border-accent bg-accent/15" : "border-line bg-surface2 text-muted"}`} onClick={() => setType(t)}>{MTYPE_LABEL[t]}</button>))}</div>
       {q.error ? <Notice kind="error">{(q.error as Error).message}</Notice> : (q.data ?? []).length === 0 ? <p className="text-sm text-muted">{q.isLoading ? tr("Chargement…") : tr("Aucune correspondance {p}.", { p: MTYPE_LABEL[type] })}</p> : (
         <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full min-w-[34rem] text-sm">

@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Kaji",
+  "short_name": "Kaji",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#111826",
+  "background_color": "#0a0e16",
+  "icons": [
+    { "src": "/kaji-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/kaji-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/kaji-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

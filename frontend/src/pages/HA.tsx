@@ -35,7 +35,9 @@ export function HA({ onGoConnections }: { onGoConnections: () => void }) {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header><h1 className="text-2xl font-semibold tracking-tight">{tr("HA : haute disponibilité et réplication")}</h1><p className="text-muted">{tr("{name} · écritures verrouillées, avec aperçu", { name: active.name })}</p></header>
-      <Notice kind="ok">{tr("Avec deux nœuds, la HA est risquée : si un nœud tombe, l'autre perd le quorum et peut redémarrer de lui-même (watchdog). Toute écriture HA est d'abord prévisualisée, et exige ici la phrase COUPURE POSSIBLE.")}</Notice>
+      <Notice kind="ok">{nodes.data && nodes.data.length < 3
+        ? tr("Avec deux nœuds, la HA est risquée : si un nœud tombe, l'autre perd le quorum et peut redémarrer de lui-même (watchdog). Toute écriture HA est d'abord prévisualisée, et exige ici la phrase COUPURE POSSIBLE.")
+        : tr("Toute écriture HA est d'abord prévisualisée, puis confirmée.")}</Notice>
 
       <section className="space-y-3"><h2 className="text-lg font-semibold">{tr("État")}</h2>
         {status.error ? err(status.error) : (status.data ?? []).length === 0 ? <Empty>{tr("Aucun état HA.")}</Empty> : (

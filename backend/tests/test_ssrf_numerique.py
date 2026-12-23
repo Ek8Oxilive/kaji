@@ -18,3 +18,16 @@ def test_adresses_locales_refusees(url):
 ])
 def test_adresses_legitimes_acceptees(url):
     assert check_url(url) == url
+
+
+@pytest.mark.parametrize("url", ["http://10.0.0.5/x", "http://100.64.0.1/x", "http://[fd00::1]/x", "http://[2002:7f00:1::]/x", "http://[64:ff9b::7f00:1]/x", "http://[::ffff:192.168.1.1]/x"])
+def test_envoi_par_kaji_refuse_privees_cgnat_ula_6to4_nat64(url):
+    """Pentest #450 (F1) : pour un envoi fait par Kaji, ces adresses sont refusées (pas pour les téléchargements faits par Proxmox)."""
+    from app.isospec import check_public_literal
+    with pytest.raises(ValueError):
+        check_public_literal(url)
+
+
+def test_envoi_par_kaji_accepte_une_adresse_publique():
+    from app.isospec import check_public_literal
+    assert check_public_literal("https://93.184.216.34/x") and check_public_literal("http://[2606:2800:220:1:248:1893:25c8:1946]/x")
