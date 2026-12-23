@@ -36,7 +36,7 @@ export function ClusterLog({ connId }: { connId: number }) {
           <select className="field !w-auto" value={max} onChange={(e) => setMax(Number(e.target.value))} aria-label={tr("Nombre d'entrées")}>
             {[100, 200, 500].map((n) => <option key={n} value={n}>{tr("{n} entrées", { n })}</option>)}
           </select>
-          <input className="field !w-48" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Chercher dans le journal…")} aria-label={tr("Chercher dans le journal…")} autoComplete="off" />
+          <input className="field !w-72 max-w-full" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Chercher dans le journal…")} aria-label={tr("Chercher dans le journal…")} autoComplete="off" />
         </div>
       </div>
       {log.isLoading ? <div className="panel h-24 animate-pulse" />

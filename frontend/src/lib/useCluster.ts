@@ -13,7 +13,8 @@ type Snapshot = { status: ClusterStatus; nodes: NodeInfo[]; guests: Guest[] };
  * Données du cluster. Le flux temps réel (SSE) alimente le cache dès qu'il est connecté ; sinon (connexion
  * perdue, serveur sans SSE) on retombe automatiquement sur un rafraîchissement toutes les 10 s.
  */
-export function useCluster(connId: number | null) {
+/** `restricted` : compte à périmètre, à qui le serveur refuse l'état du cluster et les nœuds (le flux, filtré, les fournit). */
+export function useCluster(connId: number | null, restricted = false) {
   const qc = useQueryClient();
   const [live, setLive] = useState(false);
   const [problem, setProblem] = useState<{ message: string; at: number } | null>(null);
@@ -50,10 +51,10 @@ export function useCluster(connId: number | null) {
 
   const opts = { enabled: connId !== null, refetchInterval: live ? false : POLL_MS, refetchIntervalInBackground: false } as const;
   const base = `/api/connections/${connId}`;
-  const status = useQuery({ queryKey: ["cluster", connId, "status"], queryFn: () => api<ClusterStatus>(`${base}/cluster/status`), ...opts });
-  const nodes = useQuery({ queryKey: ["cluster", connId, "nodes"], queryFn: () => api<NodeInfo[]>(`${base}/nodes`), ...opts });
+  const status = useQuery({ queryKey: ["cluster", connId, "status"], queryFn: () => api<ClusterStatus>(`${base}/cluster/status`), ...opts, enabled: opts.enabled && !restricted });
+  const nodes = useQuery({ queryKey: ["cluster", connId, "nodes"], queryFn: () => api<NodeInfo[]>(`${base}/nodes`), ...opts, enabled: opts.enabled && !restricted });
   const guests = useQuery({ queryKey: ["cluster", connId, "guests"], queryFn: () => api<Guest[]>(`${base}/guests`), ...opts });
-  const lastComplete = Math.min(status.dataUpdatedAt, guests.dataUpdatedAt, nodes.dataUpdatedAt);
+  const lastComplete = restricted ? guests.dataUpdatedAt : Math.min(status.dataUpdatedAt, guests.dataUpdatedAt, nodes.dataUpdatedAt);
   return { status, nodes, guests, live, problem: problem && problem.at >= lastComplete ? problem.message : null };
 }
 
