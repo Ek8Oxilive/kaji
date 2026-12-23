@@ -528,3 +528,13 @@ def test_osd_summary_counts_unknown_states_as_neither_up_nor_in():
     r = shape_osds({"root": {"children": [{"type": "osd", "id": 1, "status": "up", "in": 1}, {"type": "osd", "id": 2},
                                           {"type": "osd", "id": 3, "status": "up"}, {"type": "osd", "id": 4, "status": "down", "in": 0}]}})
     assert r["summary"] == {"total": 4, "up": 2, "in": 1}
+
+
+def test_nombre_de_moniteurs_depuis_mon_dump():
+    """Proxmox (Octopus et après) remplace `monmap` par la sortie de `mon dump` : une liste `mons`, sans `num_mons`."""
+    from app import cephspec
+
+    real = {**STATUS, "monmap": {"epoch": 3, "mons": [{"name": "pve1"}, {"name": "pve2"}, {"name": "pve3"}]}}
+    assert cephspec.shape_status(real)["mons"]["total"] == 3
+    assert cephspec.shape_status(STATUS)["mons"]["total"] == 3
+    assert cephspec.shape_status({**STATUS, "monmap": {}})["mons"]["total"] is None

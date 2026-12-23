@@ -81,10 +81,14 @@ def shape_status(data) -> dict:
     total, used, avail = _int(pg.get("bytes_total")), _int(pg.get("bytes_used")), _int(pg.get("bytes_avail"))
     mgr = _dict(d.get("mgrmap"))
     quorum = [q for q in _list(d.get("quorum_names")) if isinstance(q, str)]
+    monmap = _dict(d.get("monmap"))
+    mons_total = _int(monmap.get("num_mons"))
+    if mons_total is None and isinstance(monmap.get("mons"), list):     # Octopus et après : Proxmox met ici la sortie de `mon dump`
+        mons_total = len(monmap["mons"])
     return {
         "health": {"status": _health(health.get("status")), "checks": checks},
         "osds": {"total": _int(osdmap.get("num_osds")), "up": _int(osdmap.get("num_up_osds")), "in": _int(osdmap.get("num_in_osds"))},
-        "mons": {"total": _int(_dict(d.get("monmap")).get("num_mons")) if "monmap" in d else None, "quorum": quorum},
+        "mons": {"total": mons_total, "quorum": quorum},
         "mgr": {"active": _str(mgr.get("active_name")), "standbys": len(_list(mgr.get("standbys"))), "available": _bool(mgr.get("available"))},
         "pgs": {"total": _int(pg.get("num_pgs")), "states": states,
                 "all_clean": bool(states) and all(s["state"] == "active+clean" for s in states)},

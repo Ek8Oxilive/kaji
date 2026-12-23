@@ -74,7 +74,7 @@ export function Connections() {
                 : !c.verify_ssl && <span className="shrink-0 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs text-warn">{tr("SSL non vérifié")}</span>}
             </div>
             {probes[c.id] && <ProbeBadge r={probes[c.id]} />}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => probe(c.id)}>{tr("Tester")}</Button>
               <Button variant="ghost" onClick={() => setPinFor(c)}>{c.tls_pinned ? tr("Certificat…") : tr("Épingler le certificat…")}</Button>
               {who.data?.role === "admin" && <Button variant="ghost" onClick={() => setSvcFor(c)}>{tr("Jeton de service…")}</Button>}

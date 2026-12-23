@@ -275,7 +275,7 @@ body:has(.vnc-stage) { overflow: hidden; }
     background-attachment: local, local, scroll, scroll;
   }
   .overflow-x-auto table button { min-height: 44px; }
-  main [role="tab"][aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .65rem .65rem 0 0; }
+  main [role="tab"].border-b-2[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .65rem .65rem 0 0; }
 }
 
 /* Barre du haut et barre de tâches flottantes (petit écran) : ni le dernier contenu ni un champ pris au clavier ne restent dessous. */
