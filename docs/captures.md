@@ -861,3 +861,13 @@ Ce que le token de Kaji peut faire, et les droits Proxmox (lecture seule). Les p
 ![Les rôles Proxmox se déplient pour montrer leurs privilèges (ici `PVEAuditor`, lecture seule).](captures/acces-role-deplie.jpg)
 
 *Les rôles Proxmox se déplient pour montrer leurs privilèges (ici `PVEAuditor`, lecture seule).*
+
+## Mises à jour : migrer les machines bloquantes (faux Proxmox)
+
+![Message rouge de la page Mises à jour avec les boutons Migrer](captures/mises-a-jour-bloquantes.png)
+
+*Tant que des machines tournent sur le nœud, le message rouge les liste avec un bouton « Migrer » chacune et « Migrer toutes les machines… ». Données inventées (faux Proxmox).*
+
+![Fenêtre de migration groupée](captures/mises-a-jour-migrer.png)
+
+*Destination, mode de chaque machine, raison de celles qui ne partent pas, confirmation et nom du nœud retapé. Données inventées (faux Proxmox).*

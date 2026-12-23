@@ -1,5 +1,7 @@
 """Actions de contrôle sur les VM/LXC, suivi des tâches Proxmox et journal d'audit."""
 import re
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -29,6 +31,24 @@ NEEDS_CONFIRM = {"stop"}
 
 class ActionBody(BaseModel):
     confirm: bool = False
+    request_id: str | None = None
+
+
+# Retransmission HTTP après perte de réponse. Aucun corps, résultat ou secret conservé.
+_recent: dict[tuple[str, int, str], float] = {}
+_recent_lock = Lock()
+
+
+def _reserve(username: str, connection: int, request_id: str) -> bool:
+    key = (username, connection, request_id)
+    with _recent_lock:
+        now = monotonic()
+        while _recent and _recent[next(iter(_recent))] <= now:
+            del _recent[next(iter(_recent))]
+        if key in _recent or len(_recent) >= 4096:
+            return False
+        _recent[key] = now + 120
+        return True
 
 
 def _check_upid(upid: str) -> str:
@@ -56,6 +76,13 @@ async def guest_action(
                      status="error", detail="confirmation manquante")
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             f"« {action} » coupe brutalement la machine : renvoie la requête avec {{\"confirm\": true}}")
+    if body and body.request_id is not None:
+        valid = re.fullmatch(r"[a-f0-9]{32}", body.request_id)
+        if not valid or not _reserve(user.username, conn_id, body.request_id):
+            audit.record(db, username=user.username, connection_id=conn_id, action=action, target=target,
+                         status="error", detail="requête répétée ou limite atteinte" if valid else "identifiant invalide")
+            raise HTTPException(409 if valid else 422, "Résultat inconnu. Vérifiez les tâches avant de recommencer."
+                                if valid else "Valeur invalide")
     if action == "start":
         # Un modèle ne démarre pas : refus net (409) au lieu d'une tâche qui échoue chez Proxmox (essai réel, ticket #204).
         # Config illisible : on laisse Proxmox trancher, pour ne jamais bloquer un démarrage légitime.

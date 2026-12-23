@@ -1,3 +1,5 @@
+import { WitnessBadge } from "./WitnessBadge";
+import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
@@ -32,6 +34,7 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
     [maxRelocate, setMaxRelocate] = useState(editingRes?.max_relocate?.toString() ?? ""), [failback, setFailback] = useState<Tri>(triOf(editingRes?.failback)), [comment, setComment] = useState(editingRes?.comment ?? editingRule?.comment ?? "");
   // Déplacement
   const [target, setTarget] = useState("");
+  const witness = useWitness(connId);
   // Règle
   const [ruleName, setRuleName] = useState(""), [rtype, setRtype] = useState<"node-affinity" | "resource-affinity">(editingRule?.type === "resource-affinity" ? "resource-affinity" : "node-affinity"),
     [rRes, setRRes] = useState<string[]>(editingRule?.resources ?? []), [nodeSel, setNodeSel] = useState<Record<string, string>>(() => Object.fromEntries((editingRule?.nodes ?? []).map((n) => [n.node, n.priority !== null ? String(n.priority) : ""]))),
@@ -123,7 +126,7 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
         {triSel(tr("Retour sur le nœud préféré (failback)"), failback, setFailback)}
         <Field label={tr("Commentaire")} value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} hint={tr("ASCII uniquement : Proxmox altère les accents des commentaires HA")} />
       </>}
-      {(k === "migrate" || k === "relocate") && select(tr("Nœud cible"), target, setTarget, [["", tr("Choisir un nœud")], ...(nodes.data ?? []).map((n) => [n.node, n.node] as [string, string])])}
+      {(k === "migrate" || k === "relocate") && select(tr("Nœud cible"), target, setTarget, [["", tr("Choisir un nœud")], ...(nodes.data ?? []).filter((n) => !witness.has(n.node)).map((n) => [n.node, n.node] as [string, string])])}
       {k === "resource-delete" && <Notice kind="error">{tr("La machine n'est pas touchée : seule sa gestion par la HA s'arrête. Refusé tant qu'une règle la cite.")}</Notice>}
       {k === "rule-delete" && <Notice kind="error">{tr("Les machines ne sont pas touchées : la règle disparaît, la HA les place alors sans cette contrainte.")}</Notice>}
       {(k === "rule-new" || k === "rule-edit") && <>
@@ -138,7 +141,7 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
           <fieldset className="space-y-1.5 text-sm"><legend className="text-muted">{tr("Nœuds (priorité facultative : le plus grand nombre est préféré)")}</legend>
             {(nodes.data ?? []).map((n) => (
               <div key={n.node} className="flex items-center gap-3">
-                <label className="flex w-40 items-center gap-2"><input type="checkbox" checked={n.node in nodeSel} onChange={(e) => setNodeSel((cur) => { const c = { ...cur }; if (e.target.checked) c[n.node] = ""; else delete c[n.node]; return c; })} /><span className="font-mono">{n.node}</span></label>
+                <label className="flex w-40 items-center gap-2"><input type="checkbox" checked={n.node in nodeSel} disabled={witness.has(n.node) && !(n.node in nodeSel)} onChange={(e) => setNodeSel((cur) => { const c = { ...cur }; if (e.target.checked) c[n.node] = ""; else delete c[n.node]; return c; })} /><span className="font-mono">{n.node}{witness.has(n.node) && <WitnessBadge />}</span></label>
                 <input className="field max-w-[8rem]" type="number" min={0} max={1000} placeholder={tr("priorité")} aria-label={tr("Priorité de {node}", { node: n.node })} disabled={!(n.node in nodeSel)} value={nodeSel[n.node] ?? ""} onChange={(e) => setNodeSel((cur) => ({ ...cur, [n.node]: e.target.value }))} />
               </div>))}
           </fieldset>

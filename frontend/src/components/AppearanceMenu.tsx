@@ -77,7 +77,7 @@ export function AppearanceMenu({ variant = "floating" }: { variant?: "sidebar" |
       </button>
       {open && place && createPortal(
         <div ref={pop} role="dialog" aria-label={tr("Apparence")} style={{ position: "fixed", left: place.left, top: place.top, bottom: place.bottom, maxHeight: place.maxHeight, width: WIDTH }}
-          className="panel rise z-[70] flex flex-col overflow-hidden">
+          className="appearance-pop panel rise z-[70] flex flex-col overflow-hidden">
           <ScrollFade className="space-y-3 p-3">
             <div role="radiogroup" aria-label={tr("Thème")} className="space-y-1">
               <p className="px-2 text-xs font-medium text-muted">{tr("Thème")}</p>

@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { TemplateCatalogDialog } from "./TemplateCatalogDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -46,6 +47,9 @@ export function CreateLxcWizard({ connId, nodes, onClose }: { connId: number; no
   const stores = useQuery({ queryKey: ["storages", connId, f.node, "rootdir"], queryFn: () => api<StorageInfo[]>(`${base}/nodes/${f.node}/storages?content=rootdir`), enabled: !!f.node, ...q });
   const bridges = useQuery({ queryKey: ["bridges", connId, f.node], queryFn: () => api<Bridge[]>(`${base}/nodes/${f.node}/bridges`), enabled: !!f.node, ...q });
 
+  const witness = useWitness(connId);                                       // jamais de création sur un nœud témoin
+  const targets = nodes.filter((n) => !witness.has(n.node));
+  useEffect(() => { if (witness.has(f.node)) set("node", targets[0]?.node ?? ""); });
   useEffect(() => { if (nextId.data && !f.vmid) set("vmid", String(nextId.data.vmid)); }, [nextId.data]);                                                                  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tpls.data?.local.length && !tpls.data.local.some((t) => t.volid === f.template)) set("template", tpls.data.local[0].volid); }, [tpls.data]);        // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (stores.data?.length && !stores.data.some((s) => s.storage === f.storage)) set("storage", stores.data[0].storage); }, [stores.data]);                // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,7 +106,7 @@ export function CreateLxcWizard({ connId, nodes, onClose }: { connId: number; no
 
         <div className="space-y-4 overflow-y-auto p-6">
           {step === 0 && <>
-            <Select label={tr("Nœud")} value={f.node} onChange={(e) => set("node", e.target.value)}>{nodes.map((n) => <option key={n.node} value={n.node}>{n.node}</option>)}</Select>
+            <Select label={tr("Nœud")} value={f.node} onChange={(e) => set("node", e.target.value)}>{targets.map((n) => <option key={n.node} value={n.node}>{n.node}</option>)}</Select>
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
               <Field label={tr("Nom d'hôte")} value={f.hostname} onChange={(e) => set("hostname", e.target.value)} placeholder={tr("mon-conteneur")} hint={tr("Lettres, chiffres, - et . (sans espace)")} autoFocus />
               <Field label={tr("Identifiant")} type="number" min={100} value={f.vmid} onChange={(e) => set("vmid", e.target.value)} hint={nextId.data ? tr("Libre : {vmid}", { vmid: nextId.data.vmid }) : undefined} />

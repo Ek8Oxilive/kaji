@@ -68,13 +68,13 @@ export function Connections() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="truncate font-medium">{c.name}</h2>
-                <p className="truncate text-sm text-muted">{c.host}:{c.port} · {c.user}!{c.token_id}</p>
+                {c.host && <p className="truncate text-sm text-muted">{c.host}:{c.port} · {c.user}!{c.token_id}</p>}
               </div>
               {c.tls_pinned ? <span className="shrink-0 rounded-full border border-ok/40 bg-ok/10 px-2 py-0.5 text-xs text-ok">{tr("Certificat épinglé")}</span>
                 : !c.verify_ssl && <span className="shrink-0 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs text-warn">{tr("SSL non vérifié")}</span>}
             </div>
             {probes[c.id] && <ProbeBadge r={probes[c.id]} />}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => probe(c.id)}>{tr("Tester")}</Button>
               <Button variant="ghost" onClick={() => setPinFor(c)}>{c.tls_pinned ? tr("Certificat…") : tr("Épingler le certificat…")}</Button>
               {who.data?.role === "admin" && <Button variant="ghost" onClick={() => setSvcFor(c)}>{tr("Jeton de service…")}</Button>}

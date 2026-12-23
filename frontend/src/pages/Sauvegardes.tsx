@@ -62,7 +62,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
         )}
       </header>
 
-      <div className="flex gap-2" role="tablist" aria-label={tr("Affichage")}>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("Affichage")}>
         {([["list", tr("Sauvegardes")], ["jobs", tr("Planifiées")]] as const).map(([t, label]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`rounded-full border px-4 py-1.5 text-sm transition ${tab === t ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>{label}</button>
