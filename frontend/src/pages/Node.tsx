@@ -1,3 +1,5 @@
+import { WitnessBadge } from "../components/WitnessBadge";
+import { useWitness } from "../lib/useWitness";
 import { useQuery } from "@tanstack/react-query";
 import { NodeCharts } from "../components/charts/MetricsPanels";
 import { NotesPanel } from "../components/NotesPanel";
@@ -35,6 +37,7 @@ export function NodePage({ params, go, onGoConnections }: { params: string[]; go
   const { status, nodes, guests, problem } = useCluster(id);
 
 
+  const witness = useWitness(id ?? null);
   const info = valid ? nodes.data?.find((n) => n.node === node) : undefined;
   const online = info?.status === "online";
   const storages = useQuery({
@@ -67,7 +70,7 @@ export function NodePage({ params, go, onGoConnections }: { params: string[]; go
       <header className="panel space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{info.node}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{info.node}{witness.has(info.node) && <WitnessBadge />}</h1>
             <p className="text-sm text-muted">{ip ?? "—"} · {online ? `actif depuis ${uptime(info.uptime)}` : "hors ligne"}</p>
           </div>
           <span className={`flex items-center gap-1.5 text-sm ${online ? "text-ok" : "text-danger"}`}>

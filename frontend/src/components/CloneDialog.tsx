@@ -1,5 +1,6 @@
+import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Guest, type NodeInfo, type StorageInfo } from "../lib/api";
 import { bytes } from "../lib/format";
 import { LONG_TASK_SECONDS, runTask } from "../lib/tasks";
@@ -18,6 +19,9 @@ export function CloneDialog({ connId, guest, nodes, onClose }: { connId: number;
   const [name, setName] = useState(`${guest.name ?? guest.vmid}-clone`);
   const [newid, setNewid] = useState("");
   const [target, setTarget] = useState(guest.node);
+  const witness = useWitness(connId);
+  const targets = nodes.filter((n) => !witness.has(n.node));
+  useEffect(() => { if (witness.has(target)) setTarget(targets[0]?.node ?? ""); });
   const [full, setFull] = useState(true);
   const [storage, setStorage] = useState("");
   const [pool, setPool] = useState("");
@@ -47,7 +51,7 @@ export function CloneDialog({ connId, guest, nodes, onClose }: { connId: number;
       </div>
       <label className="block space-y-1.5">
         <span className="text-sm text-muted">{tr("Nœud de destination")}</span>
-        <select className="field" value={target} onChange={(e) => { setTarget(e.target.value); setStorage(""); }}>{nodes.map((n) => <option key={n.node} value={n.node}>{n.node}{n.node === guest.node ? tr(" (même nœud)") : ""}</option>)}</select>
+        <select className="field" value={target} onChange={(e) => { setTarget(e.target.value); setStorage(""); }}>{targets.map((n) => <option key={n.node} value={n.node}>{n.node}{n.node === guest.node ? tr(" (même nœud)") : ""}</option>)}</select>
       </label>
       <fieldset className="space-y-2" aria-label={tr("Mode de clonage")}>
         <label className="flex items-start gap-2 text-sm"><input type="radio" name="mode" className="mt-0.5 size-4 accent-[var(--accent)]" checked={full} onChange={() => setFull(true)} />

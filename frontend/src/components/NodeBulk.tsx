@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -33,7 +34,8 @@ function BulkDialog({ connId, node, onClose, onDone }: { connId: number; node: s
   const guests = useQuery({ queryKey: ["guests", connId], queryFn: () => api<Guest[]>(`/api/connections/${connId}/guests`) });
   const cluster = useQuery({ queryKey: ["cluster-status", connId], queryFn: () => api<ClusterStatus>(`/api/connections/${connId}/cluster/status`) });
   const mine = (guests.data ?? []).filter((g) => g.node === node && !g.template && g.vmid !== null).sort((a, b) => (a.vmid ?? 0) - (b.vmid ?? 0));
-  const others = (cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== node);
+  const witness = useWitness(connId);
+  const others = (cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== node && !witness.has(n.name));
   const [action, setAction] = useState<BulkAction>("startall"), [picked, setPicked] = useState<number[]>([]), [target, setTarget] = useState("");
   const [forceStop, setForceStop] = useState(false), [timeout, setTimeoutS] = useState("180"), [localDisks, setLocalDisks] = useState(false), [workers, setWorkers] = useState("1");
   const [plan, setPlan] = useState<BulkPlan | null>(null), [typed, setTyped] = useState(""), [accept, setAccept] = useState(false);

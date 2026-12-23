@@ -6,7 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from .. import roles, scope
+from .. import roles, scope, witness
 from ..db import get_db
 from ..deps import REFUSED_DETAIL, SERVICE_REFUSED_DETAIL, PersonalTokenRefused, ServiceTokenRefused, get_client_factory
 from ..models import AdminUser
@@ -50,7 +50,9 @@ def http_error(e: Exception) -> HTTPException:
 
 async def _px(db: Session, factory: Factory, conn_id: int, method: str, path: str, /, **params):
     # `path` est positionnel : un paramètre Proxmox nommé `path` (ex. /access/permissions) passe donc par `**params`.
-    client = factory(**_params(_get_or_404(db, conn_id)))
+    connection = _get_or_404(db, conn_id)
+    witness.refuse_if_witness(db, conn_id, witness.placed_on(method, path, params))     # aucune machine sur un nœud témoin
+    client = factory(**_params(connection))
     try:
         return await getattr(client, method)(path, **params)
     except httpx.HTTPError as e:

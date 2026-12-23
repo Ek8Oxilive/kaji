@@ -57,6 +57,7 @@ DELETE /api/connections/{conn_id}/service-token
 DELETE /api/connections/{conn_id}/storage-config/{storage}
 DELETE /api/connections/{conn_id}/tasks/{node}/{upid}
 DELETE /api/connections/{conn_id}/tls
+DELETE /api/connections/{conn_id}/witness-nodes/{node}
 DELETE /api/dashboards/{dash_id}
 DELETE /api/kaji-users/{user_id}
 DELETE /api/kaji-users/{user_id}/scope
@@ -185,6 +186,7 @@ GET /api/connections/{conn_id}/tasks/{node}/{upid}
 GET /api/connections/{conn_id}/tasks/{node}/{upid}/log
 GET /api/connections/{conn_id}/tls
 GET /api/connections/{conn_id}/updates
+GET /api/connections/{conn_id}/witness-nodes
 GET /api/dashboards
 GET /api/health
 GET /api/kaji-users
@@ -394,6 +396,7 @@ PUT /api/connections/{conn_id}/sdn/zones/{zone}
 PUT /api/connections/{conn_id}/service-token
 PUT /api/connections/{conn_id}/storage-config/{storage}
 PUT /api/connections/{conn_id}/tls
+PUT /api/connections/{conn_id}/witness-nodes/{node}
 PUT /api/dashboards/{dash_id}
 PUT /api/kaji-users/{user_id}
 PUT /api/kaji-users/{user_id}/scope

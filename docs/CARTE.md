@@ -109,6 +109,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `backend/app/userwrite.py` — Écriture des utilisateurs, groupes et appartenances Proxmox. Une écriture à la fois ; tou…
 - `backend/app/vmspec.py` — Construction sûre des paramètres de création d'une VM : tout est validé, rien n'est trans…
 - `backend/app/volumespec.py` — Volumes d'un stockage : protéger une sauvegarde, supprimer un fichier (ISO, modèle, snipp…
+- `backend/app/witness.py` — Nœud « témoin » (vote seulement) : un réglage de Kaji, par connexion, qui interdit d'y PL…
 
 ## Backend : routeurs (auto-chargés, un fichier = une fonction)
 - `backend/app/routers/access.py` — Accès Proxmox (lecture seule) : utilisateurs, groupes, rôles, ACL, realms, et droits de K… — GET /access/users; GET /access/groups; GET /access/roles; GET /access/acl; GET /access/realms; GET /access/features; GET /access/fixes
@@ -206,6 +207,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `backend/app/routers/user_tokens.py` — Mon jeton Proxmox (lot #440, option A du cadrage) : chaque utilisateur de Kaji enregistre… — GET /api/me/proxmox-tokens; PUT,DELETE /api/me/proxmox-tokens/
 - `backend/app/routers/user_write.py` — Écrire des utilisateurs (realm pve), des groupes et des appartenances, avec l'identité de… — POST /access/users; PUT,DELETE /access/users/{userid}; GET /access/users/{userid}/impact; PUT /access/users/{userid}/groups; POST /access/groups; DELETE /access/groups/{groupid}
 - `backend/app/routers/volumes.py` — Volumes d'un stockage : protéger une sauvegarde, supprimer un fichier, élaguer les sauveg… — PUT /nodes/{node}/storage/{storage}/backups/{volume}/protect; DELETE /nodes/{node}/storage/{storage}/files/{kind}/{name}; POST /nodes/{node}/storage/{storage}/prune/preview; POST /nodes/{node}/storage/{storage}/prune
+- `backend/app/routers/witness.py` — Désigner des nœuds témoins (vote seulement) pour une connexion. Lecture : tout compte de… — GET /witness-nodes; PUT,DELETE /witness-nodes/{node}
 
 ## Frontend : pages
 - `frontend/src/pages/Acces.tsx` — Page Accès : utilisateurs, rôles, ACL, jetons, realms
@@ -335,6 +337,8 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/components/VncKeyboard.tsx` — Clavier logiciel pour la session VNC active. Le champ est vidé à chaque saisie validée
 - `frontend/src/components/VolumeDialogs.tsx` — exporte FILE_KINDS, FileKind, isFileKind, BACKUP_FILE, DeleteFileDialog, PruneDialog
 - `frontend/src/components/WebauthnSettings.tsx` — Datacenter → Options → WebAuthn (lot #381). « Appliquer » demande d'abord l'aperçu ; chan…
+- `frontend/src/components/WitnessBadge.tsx` — Marque d'un nœud témoin, partout où le nœud est nommé
+- `frontend/src/components/WitnessSettings.tsx` — Désigner ou retirer un nœud témoin (administrateurs) : bouton d'une ligne de la page Clus…
 - `frontend/src/components/charts/MetricsPanels.tsx` — exporte NodeCharts, GuestCharts
 - `frontend/src/components/charts/TimeChart.tsx` — Une courbe. `slot` : emplacement de couleur (1 bleu, 2 orange), attribué dans l'ordre, ja…
 - `frontend/src/components/ui.tsx` — exporte Button, Field, Notice, FORBIDDEN_PROBLEM, ProxmoxProblem, StatusDot
@@ -397,6 +401,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/lib/updates.ts` — Mises à jour des nœuds : même requête (et même cache) pour la page et pour l'avis du tabl…
 - `frontend/src/lib/useBackups.ts` — exporte BackupData, useBackupData
 - `frontend/src/lib/useCluster.ts` — Données du cluster. Le flux temps réel (SSE) alimente le cache dès qu'il est connecté ; s…
+- `frontend/src/lib/useWitness.ts` — Nœuds témoins (vote seulement) d'une connexion : ceux que Kaji ne propose jamais comme de…
 - `frontend/src/lib/vncKeys.ts` — Traduction immédiate du clavier logiciel vers les touches noVNC. Aucune file de saisie
 
 ## Installation, déploiement, outils, CI, entrée du frontend
@@ -507,6 +512,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/api/mises-a-jour.md` — Mises à jour des nœuds
 - `docs/api/modeles-lxc.md` — Télécharger un modèle de conteneur du catalogue officiel (lot #147)
 - `docs/api/moniteur-qemu.md` — Moniteur QEMU d'une VM, en lecture seule (lot #273)
+- `docs/api/noeud-temoin.md` — Nœud témoin (vote seulement)
 - `docs/api/notes.md` — Notes des machines et des nœuds (M13)
 - `docs/api/notifications.md` — Notifications (M13, lot #151) : lecture (étape 1) et écriture (étape 2)
 - `docs/api/ntp-noeud.md` — Serveurs NTP d'un nœud (commandes à copier)
