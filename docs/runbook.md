@@ -2,7 +2,7 @@
 
 Pour la personne qui **fait tourner** Kaji (pas celle qui le développe). Chaque procédure renvoie vers la documentation détaillée ; ce document dit **quoi faire, dans quel ordre, et comment vérifier**.
 
-> **Statut honnête (jalon J4).** Les §§ 3.1, 3.2, 4, 6.3, 6.5 et la rotation de `KAJI_TOKEN_KEY` sont rejoués par un agent avec le vrai Docker et des données (`tools/essai_docker.sh rotations`, joué par la CI) ; la mise à jour et le retour arrière par `tools/essai_docker.sh mise-a-jour`. Ce runbook n'a en revanche **jamais été rejoué de bout en bout par un exploitant autre que son auteur** : c'est un critère de sortie de J4 (#461, #462). Si une étape ne marche pas comme écrit, ouvre un ticket avec la commande et le message.
+> **Statut honnête (jalon J4).** Les §§ 3.1, 3.2, 4, 6.3, 6.5 et la rotation de `KAJI_TOKEN_KEY` sont rejoués par un agent avec le vrai Docker et des données (`tools/essai_docker.sh rotations`, joué par la CI) ; la mise à jour et le retour arrière par `tools/essai_docker.sh mise-a-jour`. Le rejeu par un autre exploitant (#461, #462) est déclaré validé par le propriétaire le 2026-12-23, sans compte rendu joint. Si une étape ne marche pas comme écrit, ouvre un ticket avec la commande et le message.
 
 ## 0. Ce qu'il faut savoir avant tout
 - Kaji = 3 conteneurs (`backend`, `web`, et `tls` si HTTPS) sur **une** machine, **un seul processus backend** (jamais deux instances : planificateur et alertes seraient doublés).
@@ -66,7 +66,7 @@ Essayé avec le vrai Docker et des données (2026-11-30, `tools/essai_docker.sh 
 ## 4. Restauration
 `docs/deploiement.md`, « Sauvegarde et restauration » : `tools/restore.sh FICHIER.db` après avoir remis **les mêmes clés**. Le script refuse une sauvegarde que les clés actuelles ne lisent pas, garde l'ancienne base à côté, puis contrôle.
 **À vérifier après** : connexion, page « Connexions » → « Tester », jetons personnels et de service « actifs », actions planifiées et alertes présentes.
-Essayé avec le vrai Docker, y compris après une rotation : une sauvegarde d'avant rotation est **refusée avec les nouvelles clés** et se restaure avec les anciennes (remets-les dans `.env` et le fichier de clé, `docker compose up -d --force-recreate backend`, puis `tools/restore.sh`). Pas par un tiers (rejeu suivi par #461).
+Essayé avec le vrai Docker, y compris après une rotation : une sauvegarde d'avant rotation est **refusée avec les nouvelles clés** et se restaure avec les anciennes (remets-les dans `.env` et le fichier de clé, `docker compose up -d --force-recreate backend`, puis `tools/restore.sh`). Rejeu par un tiers : voir #461.
 
 ## 5. Mise à jour et retour arrière
 1. `tools/backup.sh` (et noter les clés).

@@ -233,3 +233,6 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - Formes de `status`, moniteurs, gestionnaires, OSD, pools, règles, configuration et journal confirmées sur un vrai Ceph ; corrigés : total des moniteurs (#605), version des OSD (#607).
 - Barrières de destruction rejouées hors ligne sur les réponses lues (aucune requête d'écriture) : pool avec volumes refusé, OSD actif refusé, moniteur permis avec l'alerte « 2 restants ».
 - Non couvert : écritures, CephFS, MDS, Ceph dégradé, aperçu de destruction par l'interface.
+
+## 2026-12-23 : #451, PR #574 (correctifs de sécurité)
+Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés : connexion déplacée = jetons personnels et de service retirés ; mot de passe actuel compté par compte. Mutations : 10/10 tuées (limiteur, SSO, jeton, les deux restes). #428, #449, #450, #461, #462 : déclarés validés par le propriétaire, sans compte rendu.
