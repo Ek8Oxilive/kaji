@@ -276,3 +276,14 @@ class AppBranding(Base):
     logo_height: Mapped[int] = mapped_column(Integer, default=48)
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class WitnessNode(Base):
+    """Nœud désigné « témoin » (vote seulement) pour une connexion : Kaji n'y place aucune machine (`app/witness.py`)."""
+
+    __tablename__ = "witness_nodes"
+    __table_args__ = (UniqueConstraint("connection_id", "node"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    node: Mapped[str] = mapped_column(String(64))

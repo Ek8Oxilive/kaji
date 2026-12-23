@@ -66,6 +66,16 @@ code », c'est que tu as redescendu de version : restaure une sauvegarde d'avant
 
 > **Exploitation courante (supervision, rotation des secrets, incidents) : `docs/runbook.md`.**
 
+### Mise à jour depuis une version d'avant les correctifs de sécurité #449 à #451
+À vérifier **avant** :
+- **SSO** : un compte administrateur n'est plus jamais relié par son nom seul (il faut un lien `(émetteur, sub)` déjà posé ou le groupe administrateur) : garde un mot de passe local d'administrateur qui marche. Les administrateurs entrent par le SSO par défaut (`KAJI_OIDC_ALLOW_ADMIN=false` pour le refuser).
+- **Webhooks d'alerte** vers le réseau interne : ils ne partent plus sans `KAJI_WEBHOOK_ALLOW_PRIVATE=true` dans `.env`.
+- **Proxy devant Kaji** : il doit transmettre le `Host` demandé par le navigateur et ne pas présenter l'application sur un autre nom d'hôte, sinon les écritures peuvent être refusées (403).
+- **Conteneurs** : backend en lecture seule (il n'écrit que dans `/data` et `/tmp`), capacités retirées, mémoire limitée ; un fichier ajouté à la main ailleurs n'est plus inscriptible.
+- **HTTPS (Caddy)** : l'en-tête HSTS (un an) oblige les navigateurs qui l'ont vu à rester en HTTPS sur ce nom.
+
+Après : une connexion dont on change l'hôte ou le port demande le secret du jeton et perd les jetons personnels et de service ; les mots de passe existants restent valables (la nouvelle politique ne vaut qu'à la création et au changement) ; les comptes non administrateurs ne voient plus que le nom des connexions.
+
 ## Sauvegarde et restauration
 **Il faut sauvegarder DEUX choses ensemble : la base ET `KAJI_SECRET_KEY`.** La base contient les tokens Proxmox et les adresses de webhook des alertes **chiffrés** avec cette
 clé : l'une sans l'autre est inutilisable. Elle contient aussi les utilisateurs de Kaji et leurs rôles, les actions planifiées, les règles d'alerte et l'audit. La clé est dans `.env`, **jamais dans la base** : sauvegarde `.env` à part, en lieu sûr (gestionnaire de mots de passe).

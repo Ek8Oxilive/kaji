@@ -15,6 +15,7 @@ function unavailable() {
     <button className="action-button underline" onClick={() => location.reload()}>{tr("Réessayer")}</button>
   </div> };
 }
+const Compte = lazy(() => import("./pages/Compte").then(m => ({ default: m.Compte }), unavailable));
 const Acces = lazy(() => import("./pages/Acces").then(m => ({ default: m.Acces }), unavailable));
 const CephPage = lazy(() => import("./pages/Ceph").then(m => ({ default: m.CephPage }), unavailable));
 const Connections = lazy(() => import("./pages/Connections").then(m => ({ default: m.Connections }), unavailable));
@@ -26,6 +27,7 @@ const Datacenter = lazy(() => import("./pages/Datacenter").then(m => ({ default:
 const HA = lazy(() => import("./pages/HA").then(m => ({ default: m.HA }), unavailable));
 const Reseau = lazy(() => import("./pages/Reseau").then(m => ({ default: m.Reseau }), unavailable));
 const Stockage = lazy(() => import("./pages/Stockage").then(m => ({ default: m.Stockage }), unavailable));
+const MisesAJour = lazy(() => import("./pages/MisesAJour").then(m => ({ default: m.MisesAJour }), unavailable));
 const Taches = lazy(() => import("./pages/Taches").then(m => ({ default: m.Taches }), unavailable));
 
 type Identity = { username: string; role: string; restricted?: boolean };
@@ -78,7 +80,7 @@ export default function App() {
       window.removeEventListener("kaji:expired", expired);
     };
   }, [failed, lock, refresh]);
-  // Compte restreint à un groupe de machines (`docs/api/roles-perimetre.md`) : il n'a que le tableau de bord et les pages de SES machines ; le serveur refuse tout le reste.
+  // Compte restreint à un groupe de machines (`docs/api/roles-perimetre.md`) : il n'a que le tableau de bord, son compte et les pages de SES machines ; le serveur refuse tout le reste.
   const me = useQuery({ queryKey: ["me"], staleTime: 60_000, enabled: !!status?.authenticated, queryFn: () => api<Identity>("/api/auth/me") });
   const restricted = me.data?.restricted === true;
   // Au retour, préserver les formulaires seulement si le compte et ses droits sont inchangés.
@@ -139,7 +141,7 @@ export default function App() {
   if (!status.authenticated) return <AuthScreen setup={status.setup_required} tokenRequired={status.setup_token_required} onDone={refresh} />;
 
   // Les pages Machine et Nœud ne sont pas dans la barre latérale : elles gardent « Dashboard » allumé. Adresse inconnue : tableau de bord.
-  const page = (!restricted && PAGES.includes(route.page) ? route.page : "dashboard") as Page;
+  const page = (PAGES.includes(route.page) && (!restricted || route.page === "account") ? route.page : "dashboard") as Page;
   const goConnections = () => go(pageHash("connections"));
   return (
     <ToastProvider>
@@ -147,12 +149,14 @@ export default function App() {
         <Suspense fallback={<p role="status">{tr("Chargement…")}</p>}>
           {route.page === "machine" ? <Machine params={route.params} go={go} onGoConnections={goConnections} />
             : route.page === "node" && !restricted ? <NodePage params={route.params} go={go} onGoConnections={goConnections} />
+            : page === "account" ? <Compte onLoggedOut={logout} />
             : page === "connections" ? <Connections />
             : page === "storage" ? <Stockage onGoConnections={goConnections} />
             : page === "backups" ? <Sauvegardes onGoConnections={goConnections} />
             : page === "access" ? <Acces onGoConnections={goConnections} />
             : page === "ceph" ? <CephPage onGoConnections={goConnections} />
             : page === "tasks" ? <Taches onGoConnections={goConnections} />
+            : page === "updates" ? <MisesAJour onGoConnections={goConnections} />
             : page === "network" ? <Reseau onGoConnections={goConnections} />
             : page === "ha" ? <HA onGoConnections={goConnections} />
             : page === "cluster" ? <Cluster onGoConnections={goConnections} />

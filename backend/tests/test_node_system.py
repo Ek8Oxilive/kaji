@@ -34,6 +34,15 @@ def _handler(request: httpx.Request) -> httpx.Response:
     p = request.url.path.removeprefix("/api2/json")
     if STATE.get("down"):
         return httpx.Response(500, json={"data": None})
+    if p.endswith("/journal"):
+        if "syslog" in STATE.get("forbid", ()):
+            return httpx.Response(403, json={"data": None, "message": "Permission check failed"})
+        q = request.url.params
+        if set(q) != {"lastentries"}:
+            return httpx.Response(400, json={"data": None})
+        n = int(q["lastentries"])
+        lines = [f"ligne {i + 1}" for i in range(STATE.get("total", 2))][-n:]
+        return httpx.Response(200, json={"data": ["s=curseur-debut", *lines, "s=curseur-fin"]})
     if p.endswith("/syslog"):
         if "syslog" in STATE.get("forbid", ()):
             return httpx.Response(403, json={"data": None, "message": "Permission check failed"})
@@ -132,10 +141,19 @@ def test_syslog(api):
 def test_syslog_returns_the_end_not_the_start(api):
     c, cid = api
     STATE["total"] = 1000
-    r = c.get(f"/api/connections/{cid}/nodes/pve1/syslog?limit=3").json()
+    r = c.get(f"/api/connections/{cid}/nodes/pve1/syslog?limit=3&since=2026-11-01").json()
     assert [l["text"] for l in r["lines"]] == ["ligne 998", "ligne 999", "ligne 1000"] and r["total"] == 1000
     STATE["total"] = 2                                           # journal plus court que la demande : tout
-    assert [l["n"] for l in c.get(f"/api/connections/{cid}/nodes/pve1/syslog?limit=50").json()["lines"]] == [1, 2]
+    assert [l["n"] for l in c.get(f"/api/connections/{cid}/nodes/pve1/syslog?limit=50&since=2026-11-01").json()["lines"]] == [1, 2]
+
+
+def test_syslog_without_a_date_reads_the_journal_from_its_end(api):
+    c, cid = api
+    STATE["total"] = 1000
+    r = c.get(f"/api/connections/{cid}/nodes/pve1/syslog?limit=3").json()
+    assert [l["text"] for l in r["lines"]] == ["ligne 998", "ligne 999", "ligne 1000"]          # ni curseur, ni début du journal
+    assert SEEN[-1].url.path.endswith("/nodes/pve1/journal")
+    assert not any(q.url.path.endswith("/syslog") for q in SEEN)                                # jamais la lecture lente
 
 
 @pytest.mark.parametrize("qs", ["limit=0", "limit=501", "limit=x", "since=2026-11-01;x", "since=x2026-11-01", "since=2026-11-01x"])
@@ -163,3 +181,9 @@ def test_shapes_tolerate_garbage():
               S.shape_certificates, S.shape_disks, S.shape_subscription):
         for junk in (None, 5, "x", [], {}, [None, 3, "x"], {"files": "x", "errors": 3}):
             f(junk)
+
+
+def test_journal_is_bounded_and_drops_the_cursors():
+    out = S.shape_journal(["debut", *[f"l{i}" for i in range(20)], "fin"], 5)
+    assert [l["text"] for l in out] == ["l15", "l16", "l17", "l18", "l19"]
+    assert S.shape_journal(None, 5) == [] and S.shape_journal(["debut", "fin"], 5) == []

@@ -12,6 +12,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser
+from ..witness import witness_nodes
 from .actions import NODE
 from .auth import current_user
 from .cluster import Factory, _px, shape_guests, shape_status
@@ -59,7 +60,7 @@ async def bulk(body: BulkBody, conn_id: int, node: str = Path(pattern=NODE), db:
         cluster, guests = await _state(db, factory, conn_id)
     except HTTPException as e:
         fail(502 if e.status_code < 500 else e.status_code, "État du cluster illisible : action refusée par précaution")
-    p = plan(body.action, node, list(dict.fromkeys(body.vmids)), guests, get_settings().protected_vmids, cluster, body.target)
+    p = plan(body.action, node, list(dict.fromkeys(body.vmids)), guests, get_settings().protected_vmids, cluster, body.target, witness_nodes(db, conn_id))
     if body.dry_run:
         refused = verdict(p, True, node, True)
         return {**p, "dry_run": True, "blocked": refused[1] if refused else None, "needs_accept_running": body.action == "migrateall" and bool(p["running"])}

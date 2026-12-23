@@ -1,8 +1,7 @@
 """Rafraîchir la liste des paquets d'un nœud (`apt update`, droit `Sys.Modify`).
 
-Seule la **mise à jour de l'index** passe par l'API de Proxmox. L'installation des mises à jour (`apt dist-upgrade`) n'a pas
-d'équivalent dans l'API : Proxmox la lance dans un terminal. Kaji ne l'exécute donc pas : il propose la commande à lancer dans la
-console du nœud.
+Seule la **mise à jour de l'index** passe par cette route. L'installation des mises à jour (`apt dist-upgrade`) n'a pas
+d'équivalent dans l'API : elle se fait dans un terminal de nœud, voir `node_upgrade.py`.
 """
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy.orm import Session

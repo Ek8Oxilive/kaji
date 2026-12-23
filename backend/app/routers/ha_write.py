@@ -14,6 +14,7 @@ from ..haspec import shape_ha_resources, shape_ha_rules
 from ..hawrite import (INACTIVE_STATES, PHRASE, RULE, SID, Locks, MoveBody, ResourceCreate, ResourceUpdate, RuleCreate, RuleUpdate, build_resource, build_rule,
                        gtype_of, locks, protected_hits, vmid_of)
 from ..models import AdminUser
+from ..witness import refuse_if_witness
 from .auth import current_user
 from .cluster import Factory, _px, shape_guests, shape_status
 
@@ -58,6 +59,13 @@ class Ctx:
     def need_confirm(self, body: Locks):
         if not body.dry_run and not body.confirm:
             self.refuse("Écriture HA : renvoie la requête avec confirm=true (ou dry_run=true pour voir les verrous)", 400)
+
+    def forbid_witness(self, nodes: list[str]):
+        """Avant tout aperçu `dry_run` : la garde de `_px` ne voit que l'écriture elle-même."""
+        try:
+            refuse_if_witness(self.db, self.conn_id, nodes)
+        except HTTPException as e:
+            self.refuse(str(e.detail), e.status_code)
 
     def forbid_protected(self, sids: list[str]):
         hit = protected_hits(sids, get_settings().protected_vmids)
@@ -232,6 +240,7 @@ async def _move(kind: str, body: MoveBody, conn_id: int, sid: str, db, factory, 
         c.refuse("Machine introuvable", status.HTTP_404_NOT_FOUND)
     if guest["node"] == body.node:
         c.refuse("La machine est déjà sur ce nœud", status.HTTP_409_CONFLICT)
+    c.forbid_witness([body.node])
     lk = locks(kind, len(st["cluster"]["nodes"]), existing=True, activates=True)
     together = sorted(_comigrated(st["rules"], sid))
     ignored = _ignored_by_strict_rules(st["rules"], {sid, *together}, body.node)
@@ -289,6 +298,7 @@ async def create_rule(body: RuleCreate, conn_id: int, db: Session = Depends(get_
         params, _ = build_rule(body, [])
     except ValueError as e:
         c.refuse(str(e), status.HTTP_422_UNPROCESSABLE_ENTITY)
+    c.forbid_witness([n.node for n in body.nodes or []])
     lk = locks("create", len(st["cluster"]["nodes"]), existing=False, activates=not params.get("disable"))
     out = c.gate(body, lk, {"params": {"rule": body.rule, **params}})
     if out:
@@ -322,6 +332,10 @@ async def update_rule(body: RuleUpdate, conn_id: int, rule: str = Path(pattern=R
     effective = body.resources if body.resources is not None else cur["resources"]
     if body.resources is not None or not disabled_after:
         c.forbid_protected(effective)
+    nodes_after = [n.node for n in body.nodes] if body.nodes is not None else []
+    if cur["disable"] and not disabled_after and body.nodes is None:            # réactiver une règle qui nomme un témoin l'y placerait
+        nodes_after = [n["node"] for n in cur["nodes"]]
+    c.forbid_witness(nodes_after)
     lk = locks("update", len(st["cluster"]["nodes"]), existing=True, activates=not disabled_after)
     out = c.gate(body, lk, {"params": params, "remove": delete})
     if out:

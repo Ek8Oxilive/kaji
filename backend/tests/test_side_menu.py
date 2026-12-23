@@ -40,13 +40,13 @@ def test_both_sidebars_clip_instead_of_scrolling_and_get_the_compact_spacing():
         assert "overflow-hidden" in classes or "md:overflow-hidden" in classes
 
 
-def test_every_page_is_inside_the_scrolling_zone_and_the_three_actions_stay_below_it():
+def test_every_page_is_inside_the_scrolling_zone_and_the_two_actions_stay_below_it():
     start, end = NAV.index("<ScrollFade"), NAV.index("</ScrollFade>")
     inside, after = NAV[start:end], NAV[end:]
-    assert ".map(item)}</nav>" in inside and "NAV_BOTTOM.map(item)" in inside
+    assert ".map(item)}</nav>" in inside and "NAV_BOTTOM).map(item)" in inside
     assert "flex-1" in inside.splitlines()[0]                                # prend la hauteur restante
     assert "side-actions flex shrink-0 flex-col" in after                    # jamais écrasées ni poussées hors de l'écran
-    for action in ('tr("Compte")', '<AppearanceMenu variant="sidebar" />', 'tr("Déconnexion")'):
+    for action in ('<AppearanceMenu variant="sidebar" />', 'tr("Déconnexion")'):
         assert action in after and action not in inside
     assert "min-h-0" in FADE                                                 # sans cela la zone grandit avec son contenu et ne défile pas
 
