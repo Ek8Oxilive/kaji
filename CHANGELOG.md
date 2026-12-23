@@ -9,7 +9,7 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 ### Sécurité
 - **Corrections de la relecture de sécurité #449** (un commit et un test de non-régression par constat) :
   - **Limiteur de connexions** : un succès ne remet plus à zéro les échecs de l'adresse (avant, 20 mots de passe faux sur `admin` passaient sans blocage avec une connexion valide intercalée) ; les échecs sont aussi comptés **par compte** (nom haché, jamais écrit en clair), pour le mot de passe local et l'annuaire. Même changement pour le SSO et le TOTP.
-  - **SSO** : `KAJI_OIDC_ALLOW_ADMIN` vaut **`false` par défaut** (changement de comportement : avec `true`, un compte administrateur existant doit déjà avoir un lien `(émetteur, sub)`) ; un compte administrateur n'est **jamais relié par son nom seul** (`preferred_username`).
+  - **SSO** : un compte administrateur n'est **jamais relié par son nom seul** (`preferred_username`) : il faut un lien `(émetteur, sub)` déjà posé ou le groupe administrateur. `KAJI_OIDC_ALLOW_ADMIN` reste à **`true` par défaut** (choix du propriétaire ; `false` réserve les administrateurs au mot de passe local).
   - **Connexions Proxmox** : changer l'hôte ou le port exige de ressaisir le secret du jeton (422 sinon) ; l'ancien jeton ne peut plus partir vers un autre serveur.
   - **Notifications** : le détail d'une cible (adresse d'un webhook) est réservé aux administrateurs ; la liste ne montre aux autres que le serveur.
   - **TOTP** : défi à usage unique (une seule tentative, même fausse) et verrous croissants par compte (5 faux codes : 5 min ; 10 dans l'heure : 1 h ; 25 dans la journée : 1 jour).
