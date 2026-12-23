@@ -228,3 +228,8 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - Toutes les pages, les onglets hors console et moniteur, à 390, 768 et 1400 px, écritures et WebSocket bloqués par le navigateur : aucune erreur HTTP ni console ; sans session, les routes d'API essayées répondent 401.
 - Corrigés : onglet actif illisible sous 768 px (Sauvegardes), total des moniteurs Ceph vide (`mon dump`), avertissement « deux nœuds » de la page HA, débordements (Connexions à 390 px, graphiques à 768 px).
 - Non couvert : toute écriture, les consoles, les essais qui exigent un mot de passe ou un jeton (J2), la relecture et l'intrusion par un tiers (J3).
+
+## 2026-12-23 : Ceph en lecture seule (#454, #607)
+- Formes de `status`, moniteurs, gestionnaires, OSD, pools, règles, configuration et journal confirmées sur un vrai Ceph ; corrigés : total des moniteurs (#605), version des OSD (#607).
+- Barrières de destruction rejouées hors ligne sur les réponses lues (aucune requête d'écriture) : pool avec volumes refusé, OSD actif refusé, moniteur permis avec l'alerte « 2 restants ».
+- Non couvert : écritures, CephFS, MDS, Ceph dégradé, aperçu de destruction par l'interface.
