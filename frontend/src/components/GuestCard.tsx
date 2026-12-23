@@ -7,7 +7,7 @@ import { Button, StatusDot } from "./ui";
 
 import { tr } from "../lib/i18n";
 export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone, connId }: {
-  connId?: number | null; guest: Guest; status: string | null; busyLabel?: string; onAction: (a: GuestAction) => void; onOpen: () => void; onClone: () => void;
+  connId?: number | null; guest: Guest; status: string | null; busyLabel?: string; onAction: (a: GuestAction) => void; onOpen: () => void; onClone?: () => void;
 }) {
   const running = status === "running";
   const stopped = status === "stopped";
@@ -43,7 +43,7 @@ export function GuestCard({ guest, status, busyLabel, onAction, onOpen, onClone,
       <div className="mt-auto space-y-3">
         <p className="text-xs text-muted">{creating ? tr("Proxmox n'a pas encore actualisé cette machine.") : running ? `Actif depuis ${uptime(guest.uptime)}` : paused ? tr("En pause : reprends-la avec « Plus d'actions »") : tr("Arrêtée")}</p>
         <div className="flex flex-wrap gap-1.5">
-          <Button variant="ghost" onClick={onClone} disabled={creating} className="!px-3 !py-1.5" title={guest.template ? tr("Créer une machine à partir de ce modèle") : tr("Copier cette machine")}>{tr("Cloner")}</Button>
+          {onClone && <Button variant="ghost" onClick={onClone} disabled={creating} className="!px-3 !py-1.5" title={guest.template ? tr("Créer une machine à partir de ce modèle") : tr("Copier cette machine")}>{tr("Cloner")}</Button>}
           {!guest.template && <>
             {stopped && <Button onClick={() => onAction("start")} disabled={off} className="!px-3 !py-1.5" title={tr("Démarre la machine")}>{tr("Démarrer")}</Button>}
             {running && <>

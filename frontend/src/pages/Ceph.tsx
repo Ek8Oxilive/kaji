@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { CephDestroyDialog } from "../components/CephDestroyDialog";
 import { CephPoolDialog, UnvalidatedBanner } from "../components/CephPoolDialog";
+import { CephReadSections } from "../components/CephReadSections";
 import { CephWriteDialog, type CephWrite } from "../components/CephWriteDialog";
 import { Gauge } from "../components/Gauge";
 import { Button, Notice } from "../components/ui";
@@ -96,6 +97,7 @@ export function CephPage({ onGoConnections }: { onGoConnections: () => void }) {
   const fetching = status.isFetching || osds.isFetching || pools.isFetching;
   const s = status.data?.installed ? status.data : null;
   const h = s ? HEALTH[s.health.status] : null;
+  const skipped = [...new Set([osds, pools, fs, mons, mgrs].flatMap((r) => (r.data?.installed ? r.data.skipped ?? [] : [])))].sort();
   const part = <T,>(r: { data?: Ceph<T>; isLoading: boolean; error: unknown; refetch: () => unknown }, name: string, view: (d: Extract<Ceph<T>, { installed: true }>) => ReactNode, rows: 2 | 3 = 3) =>
     r.isLoading ? <div className="space-y-2"><Skeleton n={rows} h="h-10" /></div>
       : r.error ? <Notice kind="error">{name} : {(r.error as Error).message} — <button className="underline" onClick={() => r.refetch()}>{tr("réessayer")}</button></Notice>
@@ -134,6 +136,7 @@ export function CephPage({ onGoConnections }: { onGoConnections: () => void }) {
       )}
 
       {s && h && <>
+        {skipped.length > 0 && <Notice kind="warn">{tr("Sans réponse de Ceph : {nodes}. Les données viennent d'un autre nœud. Vérifie que ces nœuds atteignent le réseau Ceph.", { nodes: skipped.join(", ") })}</Notice>}
         <Section title={tr("Santé")}>
           <div className="panel space-y-4 p-5">
             <p className={`flex items-center gap-2 text-xl font-semibold ${h.tone}`}><span className={`size-3 rounded-full ${h.dot}`} aria-hidden="true" />{h.label}
@@ -252,7 +255,7 @@ export function CephPage({ onGoConnections }: { onGoConnections: () => void }) {
             <Button onClick={create(tr("Créer un moniteur"), "monitors", tr("Moniteur créé"))} disabled={online.length === 0} className="!px-3 !py-1.5">{tr("Nouveau moniteur")}</Button>
             <Button onClick={create(tr("Créer un gestionnaire"), "managers", tr("Gestionnaire créé"))} disabled={online.length === 0} className="!px-3 !py-1.5">{tr("Nouveau gestionnaire")}</Button></div>}>
           <UnvalidatedBanner />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 2xl:grid-cols-2">
             {part(mons, tr("Moniteurs"), (d) => d.monitors.length === 0 ? <div className="panel p-6 text-muted">{tr("Aucun moniteur.")}</div> : (
               <Table min="min-w-[22rem]" head={[tr("Moniteur"), tr("Quorum"), tr("Version"), ""]}>
                 {d.monitors.map((m) => <tr key={m.name} className="border-b border-line/60 last:border-0"><td className="px-4 py-2 font-medium">{m.name}</td>
@@ -269,6 +272,8 @@ export function CephPage({ onGoConnections }: { onGoConnections: () => void }) {
             ), 2)}
           </div>
         </Section>
+
+        <CephReadSections connId={id} />
       </>}
       {write && <CephWriteDialog connId={id} spec={write} onClose={() => setWrite(null)} />}
       {destroy && <CephDestroyDialog connId={id} target={destroy} onClose={() => setDestroy(null)} />}
