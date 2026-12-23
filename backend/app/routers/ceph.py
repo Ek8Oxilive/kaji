@@ -24,6 +24,10 @@ NOT_INSTALLED = {"installed": False, "message": "Ceph n'est pas installé sur ce
 _NODE = re.compile(NODE)
 
 
+NODE_SILENT = "Ce nœud n'a pas pu interroger Ceph : vérifie qu'il atteint le réseau Ceph et que Ceph y est initialisé"
+ALL_NODES_SILENT = "Aucun nœud n'a pu interroger Ceph : vérifie que les nœuds atteignent le réseau Ceph et que Ceph y est initialisé"
+
+
 class _NotInstalled(Exception):
     pass
 
@@ -47,9 +51,13 @@ async def _get(db: Session, factory: Factory, conn_id: int, path: str, **params)
     except httpx.HTTPStatusError as e:
         if _says_not_installed(e):
             raise _NotInstalled from e
-        raise http_error(e)
+        err = http_error(e)
+        err.node_failed = e.response.status_code >= 500          # 500 « got timeout », 595/596 : ce nœud, pas la demande
+        raise err
     except httpx.HTTPError as e:
-        raise http_error(e)
+        err = http_error(e)
+        err.node_failed = isinstance(e, httpx.ReadTimeout)       # Proxmox joint, mais ce nœud fait attendre
+        raise err
     finally:
         await client.aclose()
 
@@ -66,16 +74,30 @@ async def _candidates(db: Session, factory: Factory, conn_id: int, node: str | N
     return names
 
 
-async def _on_node(db, factory, conn_id, node, calls: dict[str, str], **params):
+async def _on_node(db, factory, conn_id, node, calls: dict[str, str], *, skipped: list[str] | None = None, **params):
     """Interroge les nœuds tour à tour (le premier qui a Ceph répond). `calls` : nom -> chemin sous `/nodes/{n}/ceph/`.
-    Renvoie `(nœud, {nom: données})` ou lève `_NotInstalled` si aucun nœud n'a Ceph."""
+    Un nœud qui n'arrive pas à interroger Ceph (réseau Ceph coupé, par exemple) est passé et noté dans `skipped`, sauf s'il a été
+    demandé explicitement. Renvoie `(nœud, {nom: données})` ou lève `_NotInstalled` si aucun nœud n'a Ceph."""
+    failure: HTTPException | None = None
     for n in await _candidates(db, factory, conn_id, node):
         try:
             return n, {k: await _get(db, factory, conn_id, f"/nodes/{n}/ceph/{p}", **(params if k == "main" else {}))
                        for k, p in calls.items()}
         except _NotInstalled:
             continue
+        except HTTPException as e:
+            if not getattr(e, "node_failed", False):
+                raise
+            failure = e
+            if skipped is not None:
+                skipped.append(n)
+    if failure is not None:
+        raise HTTPException(failure.status_code, NODE_SILENT if node else ALL_NODES_SILENT) from failure
     raise _NotInstalled
+
+
+def _answer(node: str, skipped: list[str], **data) -> dict:
+    return {"installed": True, "node": node, **({"skipped": skipped} if skipped else {}), **data}
 
 
 NodeQ = Query(default=None, pattern=NODE, description="Nœud à interroger ; sinon les nœuds en ligne, tour à tour")
@@ -93,8 +115,9 @@ async def ceph_status(conn_id: int, db: Session = Depends(get_db), factory: Fact
 @router.get("/monitors")
 async def ceph_monitors(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "mon"})
-        return {"installed": True, "node": n, "monitors": shape_mons(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "mon"}, skipped=skipped)
+        return _answer(n, skipped, monitors=shape_mons(r["main"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -102,8 +125,9 @@ async def ceph_monitors(conn_id: int, node: str | None = NodeQ, db: Session = De
 @router.get("/managers")
 async def ceph_managers(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "mgr"})
-        return {"installed": True, "node": n, "managers": shape_mgrs(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "mgr"}, skipped=skipped)
+        return _answer(n, skipped, managers=shape_mgrs(r["main"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -112,8 +136,9 @@ async def ceph_managers(conn_id: int, node: str | None = NodeQ, db: Session = De
 async def ceph_osds(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     """OSD à plat (état, usage, classe de disque) avec leur hôte, les drapeaux du cluster et un résumé."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "osd"})
-        return {"installed": True, "node": n, **shape_osds(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "osd"}, skipped=skipped)
+        return _answer(n, skipped, **shape_osds(r["main"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -122,8 +147,9 @@ async def ceph_osds(conn_id: int, node: str | None = NodeQ, db: Session = Depend
 async def ceph_pools(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     """Pools et leurs réglages de redondance. Les avertissements signalent un réglage dangereux, sans rien modifier."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "pool"})
-        return {"installed": True, "node": n, "pools": shape_pools(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "pool"}, skipped=skipped)
+        return _answer(n, skipped, pools=shape_pools(r["main"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -132,8 +158,9 @@ async def ceph_pools(conn_id: int, node: str | None = NodeQ, db: Session = Depen
 async def ceph_rules(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     """Règles de placement CRUSH (lecture seule) : proposées, et vérifiées, à la création d'un pool."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "rules"})
-        return {"installed": True, "node": n, "rules": shape_rules(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "rules"}, skipped=skipped)
+        return _answer(n, skipped, rules=shape_rules(r["main"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -142,8 +169,9 @@ async def ceph_rules(conn_id: int, node: str | None = NodeQ, db: Session = Depen
 async def ceph_filesystems(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     """CephFS et leurs serveurs de métadonnées (MDS)."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"fs": "fs", "mds": "mds"})
-        return {"installed": True, "node": n, **shape_fs(r["fs"], r["mds"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"fs": "fs", "mds": "mds"}, skipped=skipped)
+        return _answer(n, skipped, **shape_fs(r["fs"], r["mds"]))
     except _NotInstalled:
         return NOT_INSTALLED
 
@@ -152,24 +180,42 @@ async def ceph_filesystems(conn_id: int, node: str | None = NodeQ, db: Session =
 async def ceph_config(conn_id: int, node: str | None = NodeQ, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
     """`ceph.conf` et base de configuration, en lecture seule, secrets masqués. Aucune édition possible."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"raw": "cfg/raw"})
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"raw": "cfg/raw"}, skipped=skipped)
         unavailable: list[str] = []
         try:
             entries = shape_conf_db(await _get(db, factory, conn_id, f"/nodes/{n}/ceph/cfg/db"))
         except (_NotInstalled, HTTPException):
             entries, unavailable = [], ["db"]               # la base peut être illisible sans que le reste le soit : on le dit
-        return {"installed": True, "node": n, "conf": shape_conf_raw(r["raw"]), "entries": entries, "unavailable": unavailable}
+        return _answer(n, skipped, conf=shape_conf_raw(r["raw"]), entries=entries, unavailable=unavailable)
     except _NotInstalled:
         return NOT_INSTALLED
 
 
 @router.get("/log")
 async def ceph_log(conn_id: int, node: str | None = NodeQ, limit: int = Query(default=100, ge=1, le=500),
-                   start: int = Query(default=0, ge=0, le=1_000_000_000),
+                   start: int | None = Query(default=None, ge=0, le=1_000_000_000),
                    db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
-    """Journal de Ceph, `limit` lignes à partir de `start` (secrets masqués)."""
+    """Journal de Ceph, `limit` lignes à partir de `start` ; sans `start`, les DERNIÈRES lignes (secrets masqués).
+    Proxmox lit ce journal depuis son début : on lui demande d'abord le total (une ligne), puis la fin."""
     try:
-        n, r = await _on_node(db, factory, conn_id, node, {"main": "log"}, start=start, limit=limit)
-        return {"installed": True, "node": n, "lines": shape_log(r["main"])}
+        skipped: list[str] = []
+        n, r = await _on_node(db, factory, conn_id, node, {"main": "log"}, skipped=skipped, start=start or 0, limit=limit if start is not None else 1)
+        rows, first = r["main"], start or 0
+        if start is None:
+            total = await _log_total(db, factory, conn_id, n)
+            first = max(0, total - limit) if total is not None else 0
+            rows = await _get(db, factory, conn_id, f"/nodes/{n}/ceph/log", start=first, limit=limit)
+        return _answer(n, skipped, lines=shape_log(rows), start=first)
     except _NotInstalled:
         return NOT_INSTALLED
+
+
+async def _log_total(db: Session, factory: Factory, conn_id: int, node: str) -> int | None:
+    client = factory(**_params(_get_or_404(db, conn_id)))
+    try:
+        return (await client.get_with_total(f"/nodes/{node}/ceph/log", start=0, limit=1))[1]
+    except httpx.HTTPError as e:
+        raise http_error(e)
+    finally:
+        await client.aclose()

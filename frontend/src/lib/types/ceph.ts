@@ -5,7 +5,15 @@ export type CephHealth = "HEALTH_OK" | "HEALTH_WARN" | "HEALTH_ERR" | "UNKNOWN";
 
 /** Réponse de TOUTES les routes quand Ceph n'est pas installé (200, pas une erreur). */
 export type CephAbsent = { installed: false; message: string };
-export type Ceph<T> = ({ installed: true; node?: string } & T) | CephAbsent;
+/** `skipped` : nœuds qui n'ont pas pu interroger Ceph et ont été passés. */
+export type Ceph<T> = ({ installed: true; node?: string; skipped?: string[] } & T) | CephAbsent;
+
+export type CephConfig = {
+  conf: { text: string; truncated: boolean };
+  entries: { section: string; name: string; level: string | null; value: string | null }[];
+  unavailable: string[];
+};
+export type CephLog = { lines: { n: number | null; text: string }[]; start: number };
 
 export type CephCheck = { code: string; severity: CephHealth; message: string; count: number | null; muted: boolean; details: string[] };
 export type CephStatus = {

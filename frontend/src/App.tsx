@@ -161,7 +161,7 @@ export default function App() {
             : page === "ha" ? <HA onGoConnections={goConnections} />
             : page === "cluster" ? <Cluster onGoConnections={goConnections} />
             : page === "datacenter" ? <Datacenter onGoConnections={goConnections} />
-            : <Dashboard onGoConnections={goConnections} onOpenGuest={(g) => go(guestHash(g))} onOpenNode={(n) => go(nodeHash(n))} onNavigatePage={(p) => go(pageHash(p))} />}
+            : <Dashboard restricted={restricted} onGoConnections={goConnections} onOpenGuest={(g) => go(guestHash(g))} onOpenNode={(n) => go(nodeHash(n))} onNavigatePage={(p) => go(pageHash(p))} />}
         </Suspense>
       </Layout>
     </ToastProvider>

@@ -15,6 +15,8 @@
  "Aucun compte administrateur : crée-le depuis l'interface (première configuration).": "No administrator account: create it from the interface (first setup).",
  "Aucun emplacement IDE libre pour le lecteur cloud-init": "No free IDE slot for the cloud-init drive",
  "Aucun nœud en ligne pour interroger Ceph": "No online node to query Ceph",
+ "Ce nœud n'a pas pu interroger Ceph : vérifie qu'il atteint le réseau Ceph et que Ceph y est initialisé": "This node could not query Ceph: check that it reaches the Ceph network and that Ceph is initialised on it",
+ "Aucun nœud n'a pu interroger Ceph : vérifie que les nœuds atteignent le réseau Ceph et que Ceph y est initialisé": "No node could query Ceph: check that the nodes reach the Ceph network and that Ceph is initialised on them",
  "Aucun nœud en ligne pour lister les tâches": "No online node to list tasks",
  "Aucune modification SDN en attente": "No pending SDN change",
  "Aucune modification demandée": "No change requested",

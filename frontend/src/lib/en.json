@@ -3100,5 +3100,13 @@
  "Désigner témoin": "Make witness",
  "Désigner « {node} » témoin ?": "Make “{node}” a witness?",
  "Ce nœud porte déjà {count} machine(s). Elles y restent et continuent de tourner : Kaji ne les déplace pas, il n'en ajoute plus.": "This node already hosts {count} machine(s). They stay there and keep running: Kaji does not move them, it just adds no more.",
- "Un nœud témoin sert seulement au vote : Kaji n'y migre, n'y crée, n'y clone et n'y restaure aucune machine. Ce réglage ne concerne que Kaji : Proxmox et la HA peuvent encore y placer des machines. Pour l'empêcher côté Proxmox, limite chaque règle HA d'affinité de nœud aux autres nœuds et coche « Stricte » (page HA). Kaji ne le fait pas à ta place.": "A witness node only votes: Kaji never migrates, creates, clones or restores a machine onto it. This setting only affects Kaji: Proxmox and HA can still place machines there. To prevent it on the Proxmox side, limit each HA node-affinity rule to the other nodes and tick “Strict” (HA page). Kaji does not do it for you."
+ "Un nœud témoin sert seulement au vote : Kaji n'y migre, n'y crée, n'y clone et n'y restaure aucune machine. Ce réglage ne concerne que Kaji : Proxmox et la HA peuvent encore y placer des machines. Pour l'empêcher côté Proxmox, limite chaque règle HA d'affinité de nœud aux autres nœuds et coche « Stricte » (page HA). Kaji ne le fait pas à ta place.": "A witness node only votes: Kaji never migrates, creates, clones or restores a machine onto it. This setting only affects Kaji: Proxmox and HA can still place machines there. To prevent it on the Proxmox side, limit each HA node-affinity rule to the other nodes and tick “Strict” (HA page). Kaji does not do it for you.",
+  "Configuration": "Configuration",
+  "Fichier ceph.conf": "ceph.conf file",
+  "Fichier tronqué : trop volumineux.": "File truncated: too large.",
+  "Journal de Ceph": "Ceph log",
+  "La base de configuration est vide.": "The configuration database is empty.",
+  "La base de configuration n'est pas lisible.": "The configuration database cannot be read.",
+  "Masquer": "Hide",
+  "Sans réponse de Ceph : {nodes}. Les données viennent d'un autre nœud. Vérifie que ces nœuds atteignent le réseau Ceph.": "No Ceph answer from: {nodes}. The data comes from another node. Check that these nodes reach the Ceph network."
 }

@@ -31,6 +31,8 @@ Réponse : `{"tasks": [...], "failed": [{"node", "reason"}]}`.
 | `status_text` | Message d'état d'une tâche **non réussie** (borné à 200 caractères), sinon `null` |
 | `by_kaji` | `true` si la tâche a été lancée par le **jeton de cette connexion** : même utilisateur **et** même nom de jeton |
 
+Pour une tâche **active**, Proxmox renvoie `user` = « compte!jeton » sans `tokenid` (il ne découpe que les tâches archivées) : Kaji fait le découpage.
+
 Règles de prudence :
 - **Constaté en réel** : par défaut, Proxmox ne renvoie que les tâches **archivées** (terminées) ; Kaji demande donc `source=all`
   (ou `source=active` pour le filtre « en cours »), sinon les tâches en cours seraient absentes. Une tâche active a le statut
