@@ -255,7 +255,7 @@ export function CephPage({ onGoConnections }: { onGoConnections: () => void }) {
             <Button onClick={create(tr("Créer un moniteur"), "monitors", tr("Moniteur créé"))} disabled={online.length === 0} className="!px-3 !py-1.5">{tr("Nouveau moniteur")}</Button>
             <Button onClick={create(tr("Créer un gestionnaire"), "managers", tr("Gestionnaire créé"))} disabled={online.length === 0} className="!px-3 !py-1.5">{tr("Nouveau gestionnaire")}</Button></div>}>
           <UnvalidatedBanner />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 2xl:grid-cols-2">
             {part(mons, tr("Moniteurs"), (d) => d.monitors.length === 0 ? <div className="panel p-6 text-muted">{tr("Aucun moniteur.")}</div> : (
               <Table min="min-w-[22rem]" head={[tr("Moniteur"), tr("Quorum"), tr("Version"), ""]}>
                 {d.monitors.map((m) => <tr key={m.name} className="border-b border-line/60 last:border-0"><td className="px-4 py-2 font-medium">{m.name}</td>
