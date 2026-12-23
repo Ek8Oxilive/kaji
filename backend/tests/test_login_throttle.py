@@ -95,8 +95,8 @@ def test_a_blocked_key_does_not_grow_the_table_through_the_login_route(client):
     anonymous = TestClient(app)
     codes = [anonymous.post("/api/auth/login", json={"username": "alice", "password": f"mauvais-mot-de-passe-{i}"}).status_code for i in range(9)]
     assert codes == [401] * 5 + [429] * 4
-    assert len(rows()) == 5                                                                          # les refus 429 n'ajoutent rien : la table reste bornée
-    assert all("mauvais" not in r.key and "alice" not in r.key for r in rows())                      # ni mot de passe ni identifiant
+    assert len(rows()) == 10                                                                         # 5 pour l'adresse + 5 pour le compte ; les refus 429 n'ajoutent rien : la table reste bornée
+    assert all("mauvais" not in r.key and "alice" not in r.key for r in rows())                      # ni mot de passe ni identifiant (le compte est haché)
 
 
 def test_the_block_survives_a_restart_through_the_real_login_route(client):
@@ -117,14 +117,38 @@ def test_the_block_survives_a_restart_through_the_real_login_route(client):
         auth_routes.throttle = app_throttle_before
 
 
-def test_a_success_clears_the_failures_of_that_address(client):
+def test_a_success_clears_the_failures_of_that_account_only(client):
     client.post("/api/auth/setup", json={"username": "alice", "password": PWD})
     anonymous = TestClient(app)
     for i in range(3):
         anonymous.post("/api/auth/login", json={"username": "alice", "password": f"mauvais-mot-de-passe-{i}"})
-    assert len(rows()) == 3
+    assert len(rows()) == 6
     assert anonymous.post("/api/auth/login", json={"username": "alice", "password": PWD}).status_code == 200
-    assert rows() == []
+    assert [r.key for r in rows()] == ["testclient"] * 3                                              # la clé du compte est effacée, celle de l'adresse reste
+
+
+def test_a_valid_login_in_between_does_not_reset_the_address_counter(client):
+    """Constat M1 (revue #449) : 4 faux mots de passe sur `admin`, 1 connexion valide d'un autre compte, et on recommence : il faut un 429 au plus tard à la 6e erreur."""
+    client.post("/api/auth/setup", json={"username": "alice", "password": PWD})
+    assert client.post("/api/kaji-users", json={"username": "bob", "password": PWD, "role": "viewer"}).status_code in (200, 201)
+    client.post("/api/auth/logout")
+    anonymous = TestClient(app)
+    codes = []
+    for rnd in range(5):
+        for i in range(4):
+            codes.append(anonymous.post("/api/auth/login", json={"username": "alice", "password": f"mauvais-{rnd}-{i}"}).status_code)
+        codes.append(anonymous.post("/api/auth/login", json={"username": "bob", "password": PWD}).status_code)
+    assert 200 in codes and 429 in codes[:7]
+
+
+def test_failures_are_counted_per_account_whatever_the_address(client, monkeypatch):
+    client.post("/api/auth/setup", json={"username": "alice", "password": PWD})
+    anonymous = TestClient(app)
+    codes = []
+    for i in range(8):
+        monkeypatch.setattr("app.routers.auth._ip", lambda request, i=i: f"203.0.113.{i}")          # une adresse différente à chaque essai
+        codes.append(anonymous.post("/api/auth/login", json={"username": "alice", "password": f"mauvais-{i}"}).status_code)
+    assert codes == [401] * 5 + [429] * 3
 
 
 def test_the_setup_token_guess_counter_is_persistent_too(client, monkeypatch):

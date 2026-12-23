@@ -13,7 +13,7 @@ from .. import audit, totp, totpstore
 from ..config import get_settings
 from ..db import get_db
 from ..models import AdminUser, UserTotp
-from ..security import challenge_matches, create_totp_challenge, decode_totp_challenge, throttle, verify_password
+from ..security import LoginThrottle, challenge_id, challenge_matches, create_totp_challenge, decode_totp_challenge, throttle, verify_password
 from .auth import _ip, _start_session, current_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -44,6 +44,28 @@ def _log(db: Session, username: str, action: str, st: str, detail: str | None = 
     audit.record(db, username=username, connection_id=None, action=action, target="admin", status=st, detail=detail)
 
 
+# Verrous croissants par compte (revue #449) : 5 faux codes = 5 minutes (`throttle`) ; 10 dans l'heure = verrou d'une heure ; 25 dans la journée = verrou d'un jour. Espaces de clés à part : la purge du limiteur court n'efface pas ceux-là.
+_HOUR = LoginThrottle(max_failures=10, window=3600, prefix="~")
+_DAY = LoginThrottle(max_failures=25, window=86400, prefix="^")
+_USED_CHALLENGES = LoginThrottle(max_failures=1, window=300)           # défi à usage unique : un `jti` vu une fois n'est plus accepté (la durée de vie d'un défi est de 300 s)
+
+
+def _account_blocked(account: str) -> bool:
+    return throttle.blocked(account) or _HOUR.blocked(account) or _DAY.blocked(account)
+
+
+def _account_fail(account: str) -> None:
+    throttle.fail(account)
+    _HOUR.fail(account)
+    _DAY.fail(account)
+
+
+def _account_reset(account: str) -> None:
+    throttle.reset(account)
+    _HOUR.reset(account)
+    _DAY.reset(account)
+
+
 def _too_many() -> HTTPException:
     return HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Trop de tentatives, réessaie plus tard")
 
@@ -60,20 +82,21 @@ def login_totp(body: LoginTotp, request: Request, response: Response, db: Sessio
         raise _too_many()
     decoded = decode_totp_challenge(_key(), body.challenge)
     user = db.get(AdminUser, decoded[0]) if decoded else None
-    if decoded is None or user is None or not challenge_matches(user.password_hash, decoded[1]):
+    jti = challenge_id(_key(), body.challenge) if decoded else None
+    if decoded is None or user is None or jti is None or not challenge_matches(user.password_hash, decoded[1]) or _USED_CHALLENGES.blocked(f"tj:{jti}"):
         throttle.fail(ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Connexion expirée : reconnecte-toi avec ton mot de passe")
     account = f"totp:{user.id}"
-    if throttle.blocked(account):
+    if _account_blocked(account):
         raise _too_many()
+    _USED_CHALLENGES.fail(f"tj:{jti}")                                    # consommé dès la première tentative, juste ou fausse : après un faux code, il faut ressaisir le mot de passe
     kind = totpstore.check(db, _key(), user.id, body.code)
     if kind is None:
         throttle.fail(ip)
-        throttle.fail(account)
+        _account_fail(account)
         _log(db, user.username, "login-totp", "error", "code invalide")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Code invalide")
-    throttle.reset(ip)
-    throttle.reset(account)
+    _account_reset(account)
     if kind == "recovery":
         _log(db, user.username, "totp-recovery-used", "started", f"{totpstore.remaining_recovery(db, user.id)} code(s) de secours restant(s)")
     _start_session(db, response, user.id)
@@ -102,14 +125,14 @@ def _check_password(db: Session, request: Request, user: AdminUser, password: st
 
 def _check_code(db: Session, user: AdminUser, code: str, action: str, *, allow_recovery: bool) -> str:
     account = f"totp:{user.id}"
-    if throttle.blocked(account):
+    if _account_blocked(account):
         raise _too_many()
     kind = totpstore.check(db, _key(), user.id, code, allow_recovery=allow_recovery)
     if kind is None:
-        throttle.fail(account)
+        _account_fail(account)
         _log(db, user.username, action, "error", "code invalide")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Code invalide")
-    throttle.reset(account)
+    _account_reset(account)
     return kind
 
 
@@ -128,17 +151,17 @@ def totp_setup(body: PasswordBody, request: Request, user: AdminUser = Depends(c
 def totp_confirm(body: CodeBody, user: AdminUser = Depends(current_user), db: Session = Depends(get_db)):
     """Premier code valide : active le TOTP et affiche les codes de secours, UNE SEULE FOIS."""
     account = f"totp:{user.id}"
-    if throttle.blocked(account):
+    if _account_blocked(account):
         raise _too_many()
     row = db.get(UserTotp, user.id)
     if row is None or row.confirmed:
         raise HTTPException(status.HTTP_409_CONFLICT, "Aucune activation en cours : démarre-la d'abord")
     codes = totpstore.confirm_enrollment(db, _key(), user.id, body.code)
     if codes is None:
-        throttle.fail(account)
+        _account_fail(account)
         _log(db, user.username, "totp-confirm", "error", "code invalide")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Code invalide")
-    throttle.reset(account)
+    _account_reset(account)
     _log(db, user.username, "totp-enabled", "started", f"{len(codes)} codes de secours émis")
     return {"enabled": True, "recovery_codes": codes}
 

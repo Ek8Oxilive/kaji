@@ -1,10 +1,12 @@
 import logging
 import re
+import unicodedata
 from collections.abc import Callable
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,6 +34,13 @@ class ConnectionBase(BaseModel):
     user: str = Field(min_length=3, max_length=100, description="ex. kaji@pve")
     token_id: str = Field(min_length=1, max_length=100)
     verify_ssl: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def _valid_name(cls, v: str) -> str:
+        if any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in v):
+            raise ValueError("Le nom ne peut pas contenir de caractère de contrôle ni de sens d'écriture")
+        return v
 
     @field_validator("host")
     @classmethod
@@ -122,10 +131,20 @@ def _get_or_404(db: Session, conn_id: int) -> Connection:
     return c
 
 
-@router.get("", response_model=list[ConnectionOut])
+class ConnectionLimited(BaseModel):
+    """Ce que voit un compte qui n'est pas administrateur : de quoi choisir une connexion, jamais l'hôte, le compte ni le nom du jeton Proxmox (pentest #450, F7)."""
+    id: int
+    name: str
+
+
+def _view(user: AdminUser, c: Connection):
+    return c if roles.normalize(user.role) == "admin" else {"id": c.id, "name": c.name}
+
+
+@router.get("", response_model=list[ConnectionOut | ConnectionLimited])
 def list_connections(db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     limits = scope.scope_of(db, user.id) if roles.normalize(user.role) != "admin" else None
-    return scope.filter_connections(limits, list(db.scalars(select(Connection).order_by(Connection.name)).all()))
+    return [_view(user, c) for c in scope.filter_connections(limits, list(db.scalars(select(Connection).order_by(Connection.name)).all()))]
 
 
 @router.post("", response_model=ConnectionOut, status_code=status.HTTP_201_CREATED)
@@ -148,19 +167,25 @@ async def test_unsaved(body: ConnectionCreate, factory: Factory = Depends(get_cl
     return await probe(factory, **body.model_dump(exclude={"name"}))
 
 
-@router.get("/{conn_id}", response_model=ConnectionOut)
-def get_connection(conn_id: int, db: Session = Depends(get_db)):
-    return _get_or_404(db, conn_id)
+@router.get("/{conn_id}", response_model=ConnectionOut | ConnectionLimited)
+def get_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
+    return _view(user, _get_or_404(db, conn_id))
 
 
 @router.patch("/{conn_id}", response_model=ConnectionOut)
 def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     c = _get_or_404(db, conn_id)
     changes = body.model_dump(exclude_unset=True)
+    if any(k in changes and changes[k] != getattr(c, k) for k in ("host", "port", "user", "token_id")) and not changes.get("token_secret"):
+        # Revue #449 (M3) : le jeton enregistré ne doit jamais partir vers un autre serveur sans que le secret soit ressaisi dans la même requête.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Changer l'hôte, le port, le compte ou l'identifiant du jeton exige de saisir de nouveau le secret du jeton")
     changed = sorted(k for k in changes if k != "token_secret") + (["token_secret (défini)"] if "token_secret" in changes else [])
     if "token_secret" in changes:
         c.token_secret_enc = encrypt(get_settings().kaji_secret_key, changes.pop("token_secret"))
-    merged = ConnectionBase(**{**ConnectionOut.model_validate(c).model_dump(exclude={"id", "tls_pinned", "tls_fingerprint"}), **changes})
+    try:
+        merged = ConnectionBase(**{**ConnectionOut.model_validate(c).model_dump(exclude={"id", "tls_pinned", "tls_fingerprint"}), **changes})
+    except ValidationError as e:                                  # `{"host": ""}` : le modèle fusionné refuse, c'était un 500 (pentest #450, F2)
+        raise RequestValidationError([{**x, "loc": ("body", *x["loc"])} for x in e.errors(include_url=False, include_context=False, include_input=False)]) from None
     if c.tls_cert_pem and (merged.host != c.host or merged.port != c.port):
         c.tls_cert_pem = None                 # autre serveur : le certificat épinglé ne vaut plus rien, il faut l'épingler de nouveau
     for k, v in merged.model_dump().items():

@@ -2,6 +2,8 @@
 
 Droit Proxmox : `Mapping.Audit` sur `/mapping/notifications`. Une sous-requête qui échoue (droit manquant, type absent) n'empêche pas les autres : son message court est dans `errors`.
 """
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.orm import Session
 
@@ -9,6 +11,8 @@ from ..db import get_db
 from ..deps import get_client_factory
 from ..metricsspec import digest_of
 from ..notificationspec import NAME, TARGET_TYPES, shape_endpoint, shape_field_values, shape_fields, shape_matchers, shape_targets
+from .. import roles
+from ..models import AdminUser
 from .auth import current_user
 from .cluster import Factory, _px
 
@@ -16,9 +20,17 @@ router = APIRouter(prefix="/api/connections/{conn_id}/notifications", tags=["not
 BASE = "/cluster/notifications"
 
 
+def _hide_url_path(url):
+    """`https://hooks.exemple/services/T000/XYZ` → `https://hooks.exemple/…` : seul le serveur reste visible."""
+    if not url:
+        return url
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname or ''}/…" if parts.hostname else None
+
+
 @router.get("")
-async def notifications(conn_id: int, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory)):
-    """Cibles, points de terminaison (par type), règles et champs de règle. Aucun secret."""
+async def notifications(conn_id: int, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory), user: AdminUser = Depends(current_user)):
+    """Cibles, points de terminaison (par type), règles et champs de règle. Aucun secret. Pour un non-administrateur, l'adresse d'un webhook est réduite à son serveur (le chemin et la requête portent souvent un secret)."""
     errors: dict[str, str] = {}
 
     async def part(name: str, path: str):
@@ -34,6 +46,9 @@ async def notifications(conn_id: int, db: Session = Depends(get_db), factory: Fa
         raw = await part(f"endpoints/{typ}", f"{BASE}/endpoints/{typ}")
         endpoints[typ] = [e for r in (raw if isinstance(raw, list) else []) if isinstance(r, dict) and (e := shape_endpoint(r, typ))]
         endpoints[typ].sort(key=lambda e: e["name"])
+        if typ == "webhook" and roles.normalize(user.role) != "admin":
+            for e in endpoints[typ]:
+                e["url"] = _hide_url_path(e.get("url"))
     matchers = shape_matchers(await part("matchers", f"{BASE}/matchers"))
     fields = shape_fields(await part("matcher-fields", f"{BASE}/matcher-fields"))
     used = {t for m in matchers for t in m["targets"]}

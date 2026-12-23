@@ -260,13 +260,13 @@ def test_after_five_failures_the_address_is_blocked_even_with_the_right_password
     assert r.status_code == 429 and "kaji_session" not in r.headers.get("set-cookie", "")
 
 
-def test_a_success_resets_the_counter(d):
+def test_a_success_does_not_reset_the_address_counter(d):
+    """Revue #449 (M1) : un succès ne doit pas effacer les échecs de l'adresse (sinon 20 essais sans blocage avec un compte valide intercalé)."""
     for _ in range(4):
         login(password="mauvais-mot-de-passe")
     assert login()[0].status_code == 200
-    for _ in range(4):
-        login(password="mauvais-mot-de-passe")
-    assert login()[0].status_code == 200
+    assert login(password="mauvais-mot-de-passe")[0].status_code == 401          # 5e échec de l'adresse
+    assert login()[0].status_code == 429                                         # l'adresse est bloquée même avec le bon mot de passe
 
 
 # ---------------------------------------------------------------- qui devient quel compte

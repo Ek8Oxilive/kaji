@@ -2,16 +2,17 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, roles, scope
+from .. import audit, passwordpolicy, roles, scope
 from ..adminsession import sessions as admin_sessions
 from ..config import get_settings
 from ..db import get_db
 from ..models import AdminUser, UserSession
 from ..security import (
+    account_key,
     client_ip,
     create_session_token,
     decode_session,
@@ -31,12 +32,23 @@ class Credentials(BaseModel):
 
 class SetupRequest(Credentials):
     password: str = Field(min_length=12, max_length=256)
+
+    @model_validator(mode="after")
+    def _policy(self):
+        passwordpolicy.check(self.password, self.username)
+        return self
+
     setup_token: str | None = Field(default=None, max_length=256, description="Jeton de première configuration (`KAJI_SETUP_TOKEN`), s'il est défini")
 
 
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=12, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def _policy(cls, v: str) -> str:
+        return passwordpolicy.check(v)
 
 
 def _now() -> datetime:
@@ -83,12 +95,10 @@ def _session_of(request: Request, db: Session, *, enforce: bool = True) -> tuple
     if sess is None or user is None or sess.user_id != uid or _aware(sess.expires_at) < _now():
         return None
     if enforce and not roles.allowed(user.role, request.method, request.url.path):
-        audit.record(db, username=user.username, connection_id=None, action="role-refused", target=f"{request.method} {request.url.path}"[:200],
-                     status="error", detail=f"rôle {roles.normalize(user.role)}")
+        audit.record_refusal(db, username=user.username, action="role-refused", target=f"{request.method} {request.url.path}"[:200], detail=f"rôle {roles.normalize(user.role)}")
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Ton rôle ne permet pas cette action")
     if enforce and roles.normalize(user.role) != "admin" and (limits := scope.scope_of(db, user.id)) is not None and not scope.allowed(limits, request.method, request.url.path):
-        audit.record(db, username=user.username, connection_id=None, action="scope-refused", target=f"{request.method} {request.url.path}"[:200], status="error",
-                     detail="hors du périmètre du compte")
+        audit.record_refusal(db, username=user.username, action="scope-refused", target=f"{request.method} {request.url.path}"[:200], detail="hors du périmètre du compte")
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cette action sort du périmètre de ton compte")
     return user, sess
 
@@ -134,11 +144,13 @@ def setup(body: SetupRequest, request: Request, response: Response, db: Session 
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = _ip(request)
-    if throttle.blocked(ip):
+    account = account_key("login", body.username)                  # échecs comptés aussi par compte : changer d'adresse ou intercaler un succès ne remet rien à zéro
+    if throttle.blocked(ip) or throttle.blocked(account):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Trop de tentatives, réessaie plus tard")
     user = db.scalar(select(AdminUser).where(AdminUser.username == body.username))
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         throttle.fail(ip)
+        throttle.fail(account)
         # Audité (et donc exporté vers le SIEM). Un nom qui n'est pas celui d'un compte n'est JAMAIS recopié : c'est souvent un mot de passe saisi dans le mauvais champ.
         # Pas de flot : au-delà de 5 échecs par 5 minutes l'adresse est bloquée avant d'arriver ici.
         audit.record(db, username=user.username if user else "(inconnu)", connection_id=None, action="login", target="kaji", status="error", detail="identifiants invalides")
@@ -147,7 +159,7 @@ def login(body: Credentials, request: Request, response: Response, db: Session =
     if totpstore.is_enabled(db, user.id):                    # double authentification (lot #444) : mot de passe correct, mais PAS de session avant le code
         from .totp import begin_totp_login
         return begin_totp_login(user)
-    throttle.reset(ip)
+    throttle.reset(account)                                        # jamais la clé de l'adresse : un succès (n'importe quel compte) ne doit pas effacer les essais faits sur un autre
     _start_session(db, response, user.id)
     audit.record(db, username=user.username, connection_id=None, action="login", target="kaji", status="started", detail="mot de passe")
     return {"username": user.username}

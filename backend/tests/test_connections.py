@@ -69,6 +69,21 @@ def test_update_and_delete(api):
     assert api.get(f"/api/connections/{cid}").status_code == 404
 
 
+def test_changing_host_or_port_requires_the_secret_again(api):
+    """Revue #449 (M3) : le jeton enregistré ne part jamais vers un autre serveur sans nouveau secret."""
+    cid = api.post("/api/connections", json=BODY).json()["id"]
+    for change in ({"host": "10.0.0.9"}, {"port": 8007}, {"user": "autre@pve"}, {"token_id": "autre"}, {"host": "10.0.0.9", "token_secret": ""}):
+        r = api.patch(f"/api/connections/{cid}", json=change)
+        assert r.status_code == 422, change
+    kept = api.get(f"/api/connections/{cid}").json()
+    assert kept["host"] == BODY["host"] and kept["port"] == 8006                         # rien n'a changé
+    api.post(f"/api/connections/{cid}/test")
+    assert SEEN["auth"] == "PVEAPIToken=kaji@pve!kaji=s3cr3t-token-value"                         # l'ancien jeton sert toujours, vers l'ancien serveur
+    assert api.patch(f"/api/connections/{cid}", json={"host": "10.0.0.9", "token_secret": "nouveau-secret"}).status_code == 200
+    assert api.patch(f"/api/connections/{cid}", json={"name": "autre-nom", "verify_ssl": True}).status_code == 200    # sans toucher à l'adresse : pas de secret exigé
+    assert api.patch(f"/api/connections/{cid}", json={"host": "10.0.0.9", "port": 8006}).status_code == 200    # même valeur : pas un changement
+
+
 def test_saved_connection_test_ok_uses_decrypted_token(api):
     cid = api.post("/api/connections", json=BODY).json()["id"]
     r = api.post(f"/api/connections/{cid}/test")
@@ -106,3 +121,11 @@ def test_refused_duplicate_is_not_audited_as_created(api):
     api.post("/api/connections", json=BODY)
     assert api.post("/api/connections", json=BODY).status_code == 409
     assert len(_audit_rows("connection-create")) == 1
+
+
+def test_an_empty_host_on_update_is_a_422_not_a_500(api):
+    """Pentest #450 (F2) : `PATCH {"host": ""}` donnait un 500."""
+    cid = api.post("/api/connections", json=BODY).json()["id"]
+    for bad in ({"host": ""}, {"host": "pas un hôte!"}, {"user": "sans-arobase"}):
+        r = api.patch(f"/api/connections/{cid}", json={**bad, "token_secret": "x"})
+        assert r.status_code == 422 and "pas un hôte" not in r.text, bad
