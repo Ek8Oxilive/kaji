@@ -8,6 +8,7 @@ from app.cephspec import (MASK, redact, shape_conf_db, shape_conf_raw, shape_fs,
 from app.deps import get_client_factory
 from app.main import app
 from app.proxmox import ProxmoxClient
+from app.routers.ceph import ALL_NODES_SILENT, NODE_SILENT
 
 PWD = "un-mot-de-passe-solide"
 SECRET = "s3cr3t-value-xyz"
@@ -77,6 +78,10 @@ def _handler(request: httpx.Request) -> httpx.Response:
     if node and (node, key) in STATE.get("fail_node", {}):
         code, reason, body = STATE["fail_node"][(node, key)]
         return httpx.Response(code, json=body, extensions={"reason_phrase": reason.encode()})
+    if key == "/nodes/{n}/ceph/log" and "log_total" in STATE:          # journal paginé depuis son DÉBUT, comme Proxmox
+        start, limit = int(request.url.params.get("start", 0)), int(request.url.params.get("limit", 50))
+        rows = [{"n": i + 1, "t": f"ligne {i + 1}"} for i in range(start, min(start + limit, STATE["log_total"]))]
+        return httpx.Response(200, json={"data": rows, "total": STATE["log_total"]})
     if key in DATA:
         return httpx.Response(200, json={"data": STATE.get("data", {}).get(key, DATA[key])})
     return httpx.Response(404, json={"data": None})
@@ -228,11 +233,41 @@ def test_not_installed_on_one_node_falls_back_to_the_next(api):
     assert [x["path"] for x in CALLS if "ceph" in x["path"]] == ["/nodes/pve1/ceph/mon", "/nodes/pve2/ceph/mon"]
 
 
-def test_other_error_on_first_node_does_not_fall_back(api):
+@pytest.mark.parametrize("code,reason", [(500, "got timeout"), (595, "Errors during connection establishment"), (596, "Connection timed out")])
+@pytest.mark.parametrize("what,path", [("monitors", "mon"), ("managers", "mgr"), ("osds", "osd"), ("pools", "pool"), ("rules", "rules"), ("filesystems", "fs"), ("config", "cfg/raw"), ("log", "log")])
+def test_node_cut_from_ceph_falls_back_to_the_next_and_says_so(api, what, path, code, reason):
     c, cid = api
-    STATE["fail_node"] = {("pve1", "/nodes/{n}/ceph/mon"): (500, "boom", {"data": None})}
-    assert c.get(u(cid, "monitors")).status_code == 502
-    assert all(x["path"] != "/nodes/pve2/ceph/mon" for x in CALLS)
+    DATA.setdefault("/nodes/{n}/ceph/rules", [])
+    STATE["fail_node"] = {("pve1", f"/nodes/{{n}}/ceph/{path}"): (code, reason, {"data": None})}
+    r = c.get(u(cid, what)).json()
+    assert r["node"] == "pve2" and r["skipped"] == ["pve1"]
+
+
+def test_nothing_skipped_means_no_skipped_field(api):
+    assert "skipped" not in api[0].get(u(api[1], "osds")).json()
+
+
+@pytest.mark.parametrize("code", [401, 403, 404])
+def test_refusal_on_first_node_does_not_fall_back(api, code):
+    c, cid = api
+    STATE["fail_node"] = {("pve1", "/nodes/{n}/ceph/osd"): (code, "non", {"data": None})}
+    assert c.get(u(cid, "osds")).status_code == 502
+    assert all(x["path"] != "/nodes/pve2/ceph/osd" for x in CALLS)
+
+
+def test_every_node_cut_from_ceph_gives_a_clear_message(api):
+    c, cid = api
+    STATE["fail"] = {"/nodes/{n}/ceph/osd": (500, "got timeout", {"data": None})}
+    r = c.get(u(cid, "osds"))
+    assert r.status_code == 502 and r.json()["detail"] == ALL_NODES_SILENT
+
+
+def test_explicit_node_cut_from_ceph_gives_a_clear_message_without_fallback(api):
+    c, cid = api
+    STATE["fail_node"] = {("pve1", "/nodes/{n}/ceph/osd"): (500, "got timeout", {"data": None})}
+    r = c.get(u(cid, "osds", "?node=pve1"))
+    assert r.status_code == 502 and r.json()["detail"] == NODE_SILENT
+    assert [x["path"] for x in CALLS] == ["/nodes/pve1/ceph/osd"]
 
 
 def test_not_installed_everywhere_means_not_installed(api):
@@ -547,3 +582,10 @@ def test_version_d_un_osd_comme_proxmox_la_renvoie():
     leaf = {**{k: v for k, v in osd(0).items() if k != "version"}, "ceph_version_short": "19.2.6"}
     tree = {"root": {"id": -1, "type": "root", "children": [{"id": -2, "name": "pve1", "type": "host", "version": "autre", "children": [leaf]}]}}
     assert cephspec.shape_osds(tree)["osds"][0]["version"] == "19.2.6"
+
+
+@pytest.mark.parametrize("total,query,first,last", [(1000, "?limit=100", 901, 1000), (30, "?limit=100", 1, 30), (1000, "?limit=10&start=0", 1, 10), (1000, "?limit=10&start=500", 501, 510)])
+def test_log_shows_the_latest_lines_unless_a_start_is_given(api, total, query, first, last):
+    STATE["log_total"] = total
+    lines = api[0].get(u(api[1], "log", query)).json()["lines"]
+    assert (lines[0]["n"], lines[-1]["n"]) == (first, last)
