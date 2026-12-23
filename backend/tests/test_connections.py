@@ -1,10 +1,14 @@
+from datetime import datetime, timedelta, timezone
+
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.db import get_engine
 from app.deps import get_client_factory
 from app.main import app
+from app.models import ServiceToken, UserToken
 from app.proxmox import ProxmoxClient
 
 PWD = "un-mot-de-passe-solide"
@@ -129,3 +133,27 @@ def test_an_empty_host_on_update_is_a_422_not_a_500(api):
     for bad in ({"host": ""}, {"host": "pas un hôte!"}, {"user": "sans-arobase"}):
         r = api.patch(f"/api/connections/{cid}", json={**bad, "token_secret": "x"})
         assert r.status_code == 422 and "pas un hôte" not in r.text, bad
+
+
+def _stored_tokens(cid: int) -> tuple[int, int]:
+    with get_engine().connect() as c:
+        return tuple(c.execute(text(f"select count(*) from {t} where conn_id = :c"), {"c": cid}).scalar() for t in ("user_tokens", "service_tokens"))
+
+
+def _store_tokens(cid: int) -> None:
+    later = datetime.now(timezone.utc) + timedelta(days=30)
+    with Session(get_engine()) as db:
+        db.add(UserToken(user_id=2, conn_id=cid, pve_user="alice@pve", token_id="perso", secret_enc="x", expires_at=later))
+        db.add(ServiceToken(conn_id=cid, pve_user="svc@pve", token_id="svc", secret_enc="x", expires_at=later, created_by="admin"))
+        db.commit()
+
+
+@pytest.mark.parametrize("change", [{"host": "10.0.0.99"}, {"port": 8007}])
+def test_moving_a_connection_drops_the_personal_and_service_tokens(api, change):
+    """#451 : un secret bidon suffisait pour faire partir les jetons des AUTRES utilisateurs vers un autre serveur."""
+    cid = api.post("/api/connections", json=BODY).json()["id"]
+    _store_tokens(cid)
+    assert api.patch(f"/api/connections/{cid}", json={"name": "renommée", "token_secret": "autre"}).status_code == 200
+    assert _stored_tokens(cid) == (1, 1)                      # même serveur : rien n'est retiré
+    assert api.patch(f"/api/connections/{cid}", json={**change, "token_secret": "autre"}).status_code == 200
+    assert _stored_tokens(cid) == (0, 0)

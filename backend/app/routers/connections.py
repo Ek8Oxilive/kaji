@@ -186,8 +186,12 @@ def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depend
         merged = ConnectionBase(**{**ConnectionOut.model_validate(c).model_dump(exclude={"id", "tls_pinned", "tls_fingerprint"}), **changes})
     except ValidationError as e:                                  # `{"host": ""}` : le modèle fusionné refuse, c'était un 500 (pentest #450, F2)
         raise RequestValidationError([{**x, "loc": ("body", *x["loc"])} for x in e.errors(include_url=False, include_context=False, include_input=False)]) from None
-    if c.tls_cert_pem and (merged.host != c.host or merged.port != c.port):
-        c.tls_cert_pem = None                 # autre serveur : le certificat épinglé ne vaut plus rien, il faut l'épingler de nouveau
+    if merged.host != c.host or merged.port != c.port:          # autre serveur
+        c.tls_cert_pem = None                 # le certificat épinglé ne vaut plus rien, il faut l'épingler de nouveau
+        # #451 : les jetons personnels et le jeton de service ne doivent pas partir vers le nouveau serveur (l'administrateur ne connaît pas leurs secrets) : ils sont retirés.
+        dropped = sum(db.execute(delete(model).where(model.conn_id == c.id)).rowcount for model in (UserToken, ServiceToken))
+        if dropped:
+            changed.append(f"{dropped} jeton(s) personnel(s) ou de service retiré(s)")
     for k, v in merged.model_dump().items():
         setattr(c, k, v)
     try:

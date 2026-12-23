@@ -190,7 +190,7 @@ def logout_all(response: Response, user: AdminUser = Depends(current_user), db: 
 def change_password(body: PasswordChange, request: Request, response: Response,
                     user: AdminUser = Depends(current_user), db: Session = Depends(get_db)):
     """Change le mot de passe. Toutes les autres sessions sont révoquées ; la session courante est renouvelée."""
-    key = f"pw:{_ip(request)}"
+    key = f"pw:{user.id}"                          # par compte (#451) : le succès d'un autre compte sur la même adresse n'efface rien
     if throttle.blocked(key):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Trop de tentatives, réessaie plus tard")
     if not verify_password(body.current_password, user.password_hash):

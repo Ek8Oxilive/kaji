@@ -113,7 +113,7 @@ def totp_status(user: AdminUser = Depends(current_user), db: Session = Depends(g
 
 
 def _check_password(db: Session, request: Request, user: AdminUser, password: str, action: str) -> None:
-    key = f"pw:{_ip(request)}"
+    key = f"pw:{user.id}"                          # par compte (#451) : le succès d'un autre compte sur la même adresse n'efface rien
     if throttle.blocked(key):
         raise _too_many()
     if not verify_password(password, user.password_hash):

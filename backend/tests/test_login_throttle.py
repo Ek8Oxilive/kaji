@@ -164,3 +164,16 @@ def test_the_setup_token_guess_counter_is_persistent_too(client, monkeypatch):
     codes = [anonymous.post("/api/auth/setup", json={"username": "alice", "password": PWD, "setup_token": f"faux-{i}"}).status_code for i in range(7)]
     assert codes[:5] == [403] * 5 and codes[5:] == [429, 429]
     assert {r.key.split(":")[0] for r in rows()} == {"setup"}
+
+
+def test_another_accounts_password_change_does_not_clear_the_guesses_on_mine(client):
+    """#451 (reste de M2) : une session volée devinait le mot de passe sans limite en intercalant des changements réussis sur son propre compte."""
+    client.post("/api/auth/setup", json={"username": "alice", "password": PWD})
+    assert client.post("/api/kaji-users", json={"username": "bob", "password": PWD, "role": "viewer"}).status_code in (200, 201)
+    bob = TestClient(app, base_url="https://testserver")
+    assert bob.post("/api/auth/login", json={"username": "bob", "password": PWD}).status_code == 200
+    wrong = {"current_password": "pas-le-bon-mot-de-passe", "new_password": "une-autre-phrase-bien-longue"}
+    codes = [client.post("/api/auth/password", json=wrong).status_code for _ in range(4)]
+    assert bob.post("/api/auth/password", json={"current_password": PWD, "new_password": "encore-une-phrase-differente"}).status_code == 200
+    codes += [client.post("/api/auth/password", json=wrong).status_code for _ in range(2)]
+    assert codes == [401] * 5 + [429]
