@@ -24,7 +24,7 @@ Trois niveaux, sans ambiguïté. **« Validé en réel »** = essayé sur le vra
 - **SSO par OpenID Connect** (`docs/api/sso.md`) : vu seulement avec un **Keycloak jetable** et un Kaji local en `http://localhost`, parcours simulé avec curl (2026-11-17) ; **jamais dans un navigateur, en HTTPS, avec les groupes, Entra / Okta ni sur le déploiement**. Désactivé par défaut ; le mot de passe local reste le repli.
 - **Annuaire LDAP / Active Directory** (`docs/api/ldap.md`) : vu avec un **OpenLDAP jetable** (2026-11-30, CI) ; **jamais avec un Active Directory** ni sur le déploiement.
 Le serveur le dit déjà dans l'interface (« non validé en réel ») et verrouille ce qui peut couper l'accès.
-- **Ceph** : tout (installation guidée, moniteurs, gestionnaires, MDS, OSD, pools, **destruction**) : le cluster n'a pas Ceph.
+- **Ceph, écritures** : installation guidée, moniteurs, gestionnaires, MDS, OSD, pools, **destruction** : jamais exécutées en réel. La **lecture** (santé, moniteurs, gestionnaires, OSD, pools) a été vue sur un vrai Ceph le 2026-12-23, sans aucune écriture ; CephFS et MDS non vus.
 - **Réplication ZFS** (jobs) et stockages autres que `dir` (LVM, LVM-thin, ZFS, NFS, CIFS…) : écriture non essayée, pas de ZFS.
 - **Proxmox Backup Server**, protection et élagage des sauvegardes : aucun PBS, aucune sauvegarde sur le cluster.
 - **SDN, la suite** : **appliquer** la configuration (interdit sur le cluster réel), IPAM et DNS (écriture immédiate, secrets), nœuds de fabric, contrôleurs `bgp` / `isis`.

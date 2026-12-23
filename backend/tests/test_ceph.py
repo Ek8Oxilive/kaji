@@ -538,3 +538,12 @@ def test_nombre_de_moniteurs_depuis_mon_dump():
     assert cephspec.shape_status(real)["mons"]["total"] == 3
     assert cephspec.shape_status(STATUS)["mons"]["total"] == 3
     assert cephspec.shape_status({**STATUS, "monmap": {}})["mons"]["total"] is None
+
+
+def test_version_d_un_osd_comme_proxmox_la_renvoie():
+    """`PVE/API2/Ceph/OSD.pm` met `ceph_version_short` sur les OSD, et `version` sur les hôtes seulement."""
+    from app import cephspec
+
+    leaf = {**{k: v for k, v in osd(0).items() if k != "version"}, "ceph_version_short": "19.2.6"}
+    tree = {"root": {"id": -1, "type": "root", "children": [{"id": -2, "name": "pve1", "type": "host", "version": "autre", "children": [leaf]}]}}
+    assert cephspec.shape_osds(tree)["osds"][0]["version"] == "19.2.6"
