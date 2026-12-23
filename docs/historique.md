@@ -249,3 +249,11 @@ Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés
 ## 2026-12-23 : « Compte » devient une page de menu
 - Demande du propriétaire : la fenêtre « Compte » est remplacée par la page `#/account` (entrée sous « Accès » et « Connexions ») : Sécurité (mot de passe, double authentification, sessions), Proxmox (mon jeton), Administration (utilisateurs, authentification ; administrateurs). Mêmes droits, comptes restreints compris ; mêmes appels d'API.
 - Vérifié à 390 / 768 / 1400 px, thèmes clair et sombre, FR / EN, sur un Kaji local sans cluster. Pas de capture : les pages de compte sont exclues du dépôt public.
+
+## 2026-12-23 : passe avant V1 stable (#596, #606, #608, #618, #622)
+- #619 : une tâche **active** sort de Proxmox avec `user` = « compte!jeton » sans `tokenid` (`PVE/API2/Tasks.pm`) ; Kaji découpe, `by_kaji` juste.
+- #620 : sans nœud demandé, une erreur 5xx ou une attente passe au nœud Ceph suivant (`skipped`, affiché) ; page Ceph : configuration et journal (dernières lignes, `total` de Proxmox).
+- #621 : case SSL sur mobile, recherche du journal du cluster, tableau des gestionnaires Ceph à 1400 px.
+- #623 : un compte à périmètre ne lit plus les routes refusées et ne voit plus nœuds, « Nouvelle machine » ni « Cloner » sur le tableau de bord. Politique du serveur inchangée.
+- Tout vérifié sur faux Proxmox seulement ; CT 116 injoignable, rien de redéployé.
+

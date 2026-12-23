@@ -506,6 +506,18 @@ Le journal des tâches Proxmox, avec le compte qui les a lancées (« Kaji » si
 
 *Création d'un moniteur Ceph (non validée en réel).*
 
+![Page Ceph avec un nœud qui ne répond pas à Ceph](captures/ceph-noeud-coupe.png)
+
+*Un nœud qui n'arrive pas à interroger Ceph est passé et nommé en haut de page. Données inventées (faux Proxmox).*
+
+![Configuration et journal de Ceph](captures/ceph-config-journal.png)
+
+*Configuration et dernières lignes du journal, en lecture seule, secrets masqués. Données inventées (faux Proxmox).*
+
+![Tableau de bord d'un compte restreint à une machine](captures/perimetre-tableau-de-bord.png)
+
+*Tableau de bord d'un compte restreint : seules les machines de son périmètre. Données inventées (faux Proxmox).*
+
 ### Réseau et pare-feu
 
 Interfaces des nœuds, pare-feu (datacenter, nœud, machine) et SDN. Tout changement est préparé « en attente » puis appliqué avec un verrou explicite.
