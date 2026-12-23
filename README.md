@@ -35,7 +35,7 @@ Kaji est une interface web moderne pour piloter un cluster Proxmox VE. Il ne rem
 - **Premier lancement** : tu crées le compte administrateur (mot de passe de 12 caractères au moins, et le jeton de première configuration).
 - **Clusters** : ils s'ajoutent depuis l'interface (hôte, utilisateur, jeton API), rien dans un fichier. Les jetons sont stockés **chiffrés** ; les mots de passe sont hachés (argon2id) ; la session est un cookie `HttpOnly` et `SameSite=Strict`.
 - **Trois rôles** : `admin` (tout), `operator` (lire, démarrer, arrêter, redémarrer, créer un snapshot), `viewer` (lecture seule). Le serveur les applique à chaque requête ([détail](docs/api/roles-kaji.md)). Ils protègent l'accès à Kaji ; auprès de Proxmox, Kaji agit avec son jeton, ou avec le jeton personnel de chacun si tu l'actives ([détail](docs/api/jetons-utilisateur.md)).
-- **Bouton « Compte »** : changer son mot de passe, déconnecter toutes ses sessions et, pour un administrateur, gérer les utilisateurs.
+- **Page « Compte »** : mot de passe, double authentification, sessions, jeton Proxmox personnel et, pour un administrateur, utilisateurs et authentification (SSO, LDAP).
 - **Actions planifiées et alertes** : elles tournent dans le processus de Kaji, donc **une seule instance à la fois** (`KAJI_SCHEDULER=false` les coupe ; [actions](docs/api/actions-planifiees.md), [alertes](docs/api/alertes.md)).
 - **Droits et double authentification** : les écrire demande une « session administrateur » temporaire (30 minutes, en mémoire) ; le mot de passe n'est jamais gardé ([détail](docs/api/admin-session.md)).
 
