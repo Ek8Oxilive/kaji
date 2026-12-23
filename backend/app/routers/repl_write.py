@@ -63,6 +63,7 @@ async def create_job(body: JobCreate, conn_id: int, db: Session = Depends(get_db
         c.refuse("La cible doit être un autre nœud que celui de la machine", status.HTTP_422_UNPROCESSABLE_ENTITY)
     if any(j["guest"] == body.guest and j["target"] == body.target for j in jobs):
         c.refuse("Cette machine est déjà répliquée vers ce nœud", status.HTTP_409_CONFLICT)
+    c.forbid_witness([body.target])
     job_id = next_job_id(body.guest, jobs)
     if job_id is None:
         c.refuse("Trop de jobs pour cette machine", status.HTTP_409_CONFLICT)

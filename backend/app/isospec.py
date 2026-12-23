@@ -69,6 +69,28 @@ def check_url(url: str) -> str:
     return url
 
 
+def is_public_ip(ip) -> bool:
+    """Vrai seulement pour une adresse routable sur Internet : refuse boucle locale, lien local, privées (10/8, 172.16/12, 192.168/16), CGNAT (100.64/10), ULA (fc00::/7), réservées, multicast.
+    Une IPv6 « mappée » IPv4 (`::ffff:10.0.0.5`) est jugée sur son adresse IPv4."""
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is None and ip.version == 6:
+        if ip.sixtofour is not None:                                                  # 2002:7f00:1:: (6to4) : jugée sur l'IPv4 qu'elle porte
+            mapped = ip.sixtofour
+        elif ip in ipaddress.ip_network("64:ff9b::/96"):                              # NAT64 : l'IPv4 est dans les 32 derniers bits
+            mapped = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    ip = mapped or ip
+    return ip.is_global and not (ip.is_multicast or ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_reserved)
+
+
+def check_public_literal(url: str) -> str:
+    """Pour un envoi fait PAR Kaji (webhook d'alerte) : en plus de `check_url`, une adresse littérale privée / CGNAT / ULA est refusée. Un nom n'est jugé qu'à l'envoi (résolution DNS, `alerts.send_webhook`)."""
+    check_url(url)
+    ip = _literal_ip((urlsplit(url).hostname or "").lower().rstrip("."))
+    if ip is not None and not is_public_ip(ip):
+        raise ValueError("Adresse privée ou locale refusée")
+    return url
+
+
 def check_checksum(algo: str | None, value: str | None) -> dict[str, str]:
     """Somme de contrôle facultative : l'algorithme et la valeur vont ensemble ; la longueur doit correspondre."""
     if algo is None and value is None:

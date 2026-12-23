@@ -1,4 +1,5 @@
 /** Rendu modulaire des widgets d'un tableau de bord personnalisé. */
+import { useWitness } from "../lib/useWitness";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api, type ClusterStatus, type Guest, type GuestAction, type NodeInfo } from "../lib/api";
@@ -182,13 +183,14 @@ function SectionHeaderWidget({ cfg, title }: { cfg: SectionHeaderConfig; title: 
 }
 
 function NodesGridWidget({ cfg, ctx }: { cfg: NodesGridConfig; ctx: WidgetContext }) {
+  const witness = useWitness(ctx.connId);
   const list = cfg.nodes.length ? ctx.nodes.filter((n) => cfg.nodes.includes(n.node)) : ctx.nodes;
   if (!list.length) return <p className="text-sm text-muted">{tr("Aucun nœud à afficher.")}</p>;
   const cols = NODES_COLS[cfg.columns ?? 3] ?? NODES_COLS[3];
   return (
     <div className={`grid gap-4 ${cols}`}>
-      {list.map((x, i) => (
-        <NodeCard key={x.node} node={x} index={i} onOpen={() => ctx.onOpenNode(x.node)}
+      {list.map((x) => (
+        <NodeCard key={x.node} node={x} witness={witness.has(x.node)} onOpen={() => ctx.onOpenNode(x.node)}
           ip={ctx.clusterStatus?.nodes.find((s) => s.name === x.node)?.ip} />
       ))}
     </div>
@@ -262,8 +264,8 @@ function GuestsListWidget({ cfg, ctx }: { cfg: GuestsListConfig; ctx: WidgetCont
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((x, i) => (
-            <GuestCard key={guestKey(x)} connId={ctx.connId} guest={x} index={i}
+          {filtered.map((x) => (
+            <GuestCard key={guestKey(x)} connId={ctx.connId} guest={x}
               status={ctx.effectiveStatus(x)} busyLabel={ctx.busy[guestKey(x)]}
               onOpen={() => ctx.onOpenGuest(x)} onClone={() => ctx.onCloneGuest(x)}
               onAction={(a) => ctx.onGuestAction(x, a)} />

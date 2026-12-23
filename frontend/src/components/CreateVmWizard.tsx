@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Bridge, type Iso, type NodeInfo, type StorageInfo, type VmCreateBody } from "../lib/api";
@@ -52,6 +53,9 @@ export function CreateVmWizard({ connId, nodes, onClose }: { connId: number; nod
   const isos = useQuery({ queryKey: ["isos", connId, f.node], queryFn: () => api<Iso[]>(`${base}/nodes/${f.node}/isos`), enabled: !!f.node, ...q });
   const bridges = useQuery({ queryKey: ["bridges", connId, f.node], queryFn: () => api<Bridge[]>(`${base}/nodes/${f.node}/bridges`), enabled: !!f.node, ...q });
 
+  const witness = useWitness(connId);                                       // jamais de création sur un nœud témoin
+  const targets = nodes.filter((n) => !witness.has(n.node));
+  useEffect(() => { if (witness.has(f.node)) set("node", targets[0]?.node ?? ""); });
   useEffect(() => { if (nextId.data && !f.vmid) set("vmid", String(nextId.data.vmid)); }, [nextId.data]);          // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (stores.data?.length && !stores.data.some((s) => s.storage === f.storage)) set("storage", stores.data[0].storage); }, [stores.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (bridges.data?.length && !bridges.data.some((b) => b.name === f.bridge)) set("bridge", bridges.data[0].name); }, [bridges.data]);    // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,7 +108,7 @@ export function CreateVmWizard({ connId, nodes, onClose }: { connId: number; nod
 
         <div className="space-y-4 overflow-y-auto p-6">
           {step === 0 && <>
-            <Select label={tr("Nœud")} value={f.node} onChange={(e) => set("node", e.target.value)}>{nodes.map((n) => <option key={n.node} value={n.node}>{n.node}</option>)}</Select>
+            <Select label={tr("Nœud")} value={f.node} onChange={(e) => set("node", e.target.value)}>{targets.map((n) => <option key={n.node} value={n.node}>{n.node}</option>)}</Select>
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
               <Field label={tr("Nom")} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={tr("ma-vm")} hint={tr("Lettres, chiffres, - et . (sans espace)")} autoFocus />
               <Field label={tr("Identifiant")} type="number" min={100} value={f.vmid} onChange={(e) => set("vmid", e.target.value)} hint={nextId.data ? tr("Libre : {vmid}", { vmid: nextId.data.vmid }) : undefined} />

@@ -77,7 +77,7 @@ export function TaskDrawer({ connId, task, label, onClose }: { connId: number; t
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <aside role="dialog" aria-modal="true" aria-label={tr("Tâche : {label}", { label })} onClick={(e) => e.stopPropagation()}
-        className="panel rise flex h-full w-[min(56rem,100vw)] flex-col gap-4 !rounded-none !rounded-l-2xl p-6">
+        className="panel drawer-right flex h-full w-[min(56rem,100vw)] flex-col gap-4 !rounded-none !rounded-l-2xl p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{label}</h2>

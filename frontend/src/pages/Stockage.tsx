@@ -48,13 +48,12 @@ function Space({ row }: { row: StorageRow }) {
     : <p className="text-xs text-muted">{tr("Espace : information indisponible")}</p>;
 }
 
-function StorageCard({ card, index, onOpen }: { card: Card; index: number; onOpen: () => void }) {
+function StorageCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
   const r = card.row;
   return (
     <button type="button" onClick={onOpen} disabled={!r.active} aria-haspopup="dialog"
       title={r.active ? tr("Ouvrir le contenu") : tr("Stockage inactif : contenu indisponible")}
-      className="panel card-hover rise block w-full space-y-4 p-5 text-left disabled:cursor-not-allowed disabled:opacity-60"
-      style={{ animationDelay: `${index * 50}ms` }}>
+      className="panel card-hover block w-full space-y-4 p-5 text-left disabled:cursor-not-allowed disabled:opacity-60">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-semibold">{r.storage}</h3>
@@ -264,7 +263,7 @@ export function Stockage({ onGoConnections }: { onGoConnections: () => void }) {
 
       <section className="space-y-3" aria-label={tr("Stockages")}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.isLoading ? <Skeleton n={3} h="h-44" /> : cards.map((c, i) => <StorageCard key={c.key} card={c} index={i} onOpen={() => setOpened(c.key)} />)}
+          {rows.isLoading ? <Skeleton n={3} h="h-44" /> : cards.map((c) => <StorageCard key={c.key} card={c} onOpen={() => setOpened(c.key)} />)}
           {!rows.isLoading && !rows.error && cards.length === 0 && <div className="panel p-6 text-muted sm:col-span-2 lg:col-span-3">{tr("Aucun stockage trouvé sur ce cluster.")}</div>}
         </div>
         {cards.length > 0 && <p className="text-sm text-muted">{tr("Clique sur un stockage pour ouvrir son contenu.")}</p>}
