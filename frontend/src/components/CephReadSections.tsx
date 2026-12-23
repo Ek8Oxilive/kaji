@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { tr } from "../lib/i18n";
 import type { Ceph, CephConfig, CephLog } from "../lib/types/ceph";
@@ -11,10 +11,16 @@ const LINES = 200;
 export function CephReadSections({ connId }: { connId: number }) {
   return <>
     <Lazy<CephConfig> connId={connId} title={tr("Configuration")} path="config" view={(d) => <Config d={d} />} />
-    <Lazy<CephLog> connId={connId} title={tr("Journal de Ceph")} path={`log?limit=${LINES}`}
-      view={(d) => <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-line bg-surface2 p-3 text-xs" tabIndex={0}>
-        {d.lines.map((l) => l.text).join("\n") || tr("Journal vide.")}</pre>} />
+    <Lazy<CephLog> connId={connId} title={tr("Journal de Ceph")} path={`log?limit=${LINES}`} view={(d) => <Log d={d} />} />
   </>;
+}
+
+/** Ouvert sur la fin : les lignes récentes sont en bas. */
+function Log({ d }: { d: CephLog }) {
+  const box = useRef<HTMLPreElement>(null);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [d]);
+  return <pre ref={box} className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-line bg-surface2 p-3 text-xs" tabIndex={0}>
+    {d.lines.map((l) => l.text).join("\n") || tr("Journal vide.")}</pre>;
 }
 
 function Lazy<T>({ connId, title, path, view }: { connId: number; title: string; path: string; view: (d: T) => React.ReactNode }) {
