@@ -1,4 +1,5 @@
 /** Rendu modulaire des widgets d'un tableau de bord personnalisé. */
+import { useWitness } from "../lib/useWitness";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api, type ClusterStatus, type Guest, type GuestAction, type NodeInfo } from "../lib/api";
@@ -182,13 +183,14 @@ function SectionHeaderWidget({ cfg, title }: { cfg: SectionHeaderConfig; title: 
 }
 
 function NodesGridWidget({ cfg, ctx }: { cfg: NodesGridConfig; ctx: WidgetContext }) {
+  const witness = useWitness(ctx.connId);
   const list = cfg.nodes.length ? ctx.nodes.filter((n) => cfg.nodes.includes(n.node)) : ctx.nodes;
   if (!list.length) return <p className="text-sm text-muted">{tr("Aucun nœud à afficher.")}</p>;
   const cols = NODES_COLS[cfg.columns ?? 3] ?? NODES_COLS[3];
   return (
     <div className={`grid gap-4 ${cols}`}>
       {list.map((x) => (
-        <NodeCard key={x.node} node={x} onOpen={() => ctx.onOpenNode(x.node)}
+        <NodeCard key={x.node} node={x} witness={witness.has(x.node)} onOpen={() => ctx.onOpenNode(x.node)}
           ip={ctx.clusterStatus?.nodes.find((s) => s.name === x.node)?.ip} />
       ))}
     </div>

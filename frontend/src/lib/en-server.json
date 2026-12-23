@@ -600,5 +600,10 @@
  "Nœud inconnu ou hors ligne : mise à jour refusée": "Unknown or offline node: upgrade refused",
  "Machines du nœud illisibles : mise à jour refusée par précaution": "Node guests unreadable: upgrade refused as a precaution",
  "Des machines ne sont pas arrêtées sur ce nœud : migre-les ou arrête-les d'abord": "Some guests are not stopped on this node: migrate or stop them first",
- "Réponse inattendue de Proxmox pour le terminal de mise à jour": "Unexpected Proxmox response for the upgrade terminal"
+ "Réponse inattendue de Proxmox pour le terminal de mise à jour": "Unexpected Proxmox response for the upgrade terminal",
+ "Nœud témoin (vote seulement) : Kaji n'y place aucune machine": "Witness node (voting only): Kaji places no machine on it",
+ "nœud témoin (vote seulement)": "witness node (voting only)",
+ "Impossible : au moins un nœud doit rester capable de porter des machines": "Not possible: at least one node must remain able to host machines",
+ "Ce nœud porte déjà des machines : elles y restent. Confirme pour le désigner témoin quand même": "This node already hosts machines: they stay there. Confirm to make it a witness anyway",
+ "Ce nœud n'est pas témoin": "This node is not a witness"
 }

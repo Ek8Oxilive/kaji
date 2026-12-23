@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, witness
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser
@@ -78,6 +78,15 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
             "bind_mounts": [], "devices": []}
 
 
+def without_witnesses(out: dict, witnesses: set[str], source: str, nodes: list[str]) -> dict:
+    """Les nœuds témoins ne sont jamais proposés : ils passent parmi les refusés, avec la raison."""
+    hit = sorted(witnesses & set(nodes) - {source})
+    if not hit:
+        return out
+    return {**out, "allowed_nodes": [n for n in out["allowed_nodes"] if n not in hit],
+            "not_allowed": [x for x in out["not_allowed"] if x["node"] not in hit] + [{"node": n, "reasons": [witness.REASON]} for n in hit]}
+
+
 def lxc_local(config) -> dict:
     """Ce que la configuration d'un conteneur lie à son nœud : montages de dossiers de l'hôte non partagés, périphériques transmis."""
     cfg = config if isinstance(config, dict) else {}
@@ -102,7 +111,7 @@ async def preflight(conn_id: int, node: str = Path(pattern=NODE), gtype: Literal
             out.update(lxc_local(await _px(db, factory, conn_id, "get", f"/nodes/{node}/lxc/{vmid}/config")))
         except HTTPException:
             pass                                    # configuration illisible : Proxmox refusera lui-même à la migration
-    return out
+    return without_witnesses(out, witness.witness_nodes(db, conn_id), node, [n["node"] for n in nodes])
 
 
 @router.post(BASE, status_code=status.HTTP_202_ACCEPTED)

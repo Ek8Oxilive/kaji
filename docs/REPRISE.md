@@ -27,6 +27,8 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Ceph (#454)** : lecture vue en réel le 23/12 (#607) ; écritures jamais essayées (Ceph jetable requis) ; restent #606 (configuration et journal non affichés) et la liste des OSD en 502 sur un nœud (#608).
 
+**Nœud témoin (#611)** : réglage de Kaji seul (`docs/api/noeud-temoin.md`) ; placements refusés non rejoués sur un vrai cluster.
+
 **3 nœuds (#452)** : lecture et VM jetable faites le 23/12 (#609) ; restent la HA en écriture et la perte d'un nœud (plan à valider par Enzo ; le nœud 3 n'a pas démarré la VM d'essai).
 
 **Matériel absent** : #453 ZFS, #454 Ceph jetable, #455 PBS ; M10 en écriture (banc d'essai imbriqué, pas assez de RAM) ; vrai téléphone, Safari.

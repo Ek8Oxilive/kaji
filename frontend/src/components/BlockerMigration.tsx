@@ -1,5 +1,6 @@
 /** Page « Mises à jour » : les machines qui empêchent la mise à jour d'un nœud, avec les boutons pour les migrer.
  *  Une par une : la fenêtre de migration de la page Machine. Toutes : la migration groupée du nœud (mêmes contrôles serveur, nom retapé). */
+import { useWitness } from "../lib/useWitness";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type ClusterStatus } from "../lib/api";
@@ -70,7 +71,8 @@ function MigrateAllDialog({ connId, node, machines, kept, onClose, onStarted }: 
   connId: number; node: string; machines: Blocker[]; kept: Blocker[]; onClose: () => void; onStarted: (upid: string | null) => void;
 }) {
   const cluster = useQuery({ queryKey: ["cluster-status", connId], queryFn: () => api<ClusterStatus>(`/api/connections/${connId}/cluster/status`) });
-  const nodes = (cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== node).map((n) => n.name);
+  const witness = useWitness(connId);
+  const nodes = (cluster.data?.nodes ?? []).filter((n) => n.online && n.name !== node && !witness.has(n.name)).map((n) => n.name);
   const pre = useQueries({ queries: machines.map((g) => ({ queryKey: ["migrate", connId, node, g.vmid], retry: false, staleTime: 0, queryFn: () => api<Preflight>(`${base(connId, node, g)}/migrate`) })) });
   const [picked, setPicked] = useState(""), [localDisks, setLocalDisks] = useState(true), [accept, setAccept] = useState(false), [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);

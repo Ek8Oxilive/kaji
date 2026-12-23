@@ -6,12 +6,14 @@ que de données déjà validées ; `verdict` dit si l'action réelle est permise
 """
 import re
 
+from .witness import REFUSAL
+
 ACTIONS = ("startall", "stopall", "migrateall")
 MAX_VMS = 50
 NODE = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,62})")
 
 
-def plan(action: str, node: str, vmids: list[int], guests: list[dict], protected: set[int], cluster: dict, target: str | None) -> dict:
+def plan(action: str, node: str, vmids: list[int], guests: list[dict], protected: set[int], cluster: dict, target: str | None, witnesses: set[str] = frozenset()) -> dict:
     """`guests` : sortie de `shape_guests` ; `cluster` : sortie de `shape_status`. Ne renvoie jamais de valeur saisie telle quelle."""
     nodes = cluster.get("nodes") or []
     me = next((n for n in nodes if n.get("name") == node), None)
@@ -34,7 +36,7 @@ def plan(action: str, node: str, vmids: list[int], guests: list[dict], protected
         "apply": apply, "skipped": skipped, "unknown": unknown,
         "protected": sorted(g["vmid"] for g in apply if g["vmid"] in protected) if action != "startall" else [],
         "running": [g["vmid"] for g in apply if g.get("status") == "running"],
-        "target": target, "target_ok": (bool(t and t.get("online")) and target != node) if action == "migrateall" else None,
+        "target": target, "target_witness": action == "migrateall" and target in witnesses, "target_ok": (bool(t and t.get("online")) and target != node) if action == "migrateall" else None,
     }
 
 
@@ -46,6 +48,8 @@ def verdict(p: dict, confirm: bool, typed: str | None, accept_running: bool) -> 
         return 409, "Le nœud est hors ligne"
     if p["unknown"]:
         return 422, "Machine absente de ce nœud (ou modèle) : " + ", ".join(str(v) for v in p["unknown"])
+    if p["target_witness"]:
+        return 409, REFUSAL
     if p["action"] == "migrateall" and not p["target_ok"]:
         return 422, "Nœud cible invalide : il doit être en ligne et différent du nœud source"
     if p["protected"]:

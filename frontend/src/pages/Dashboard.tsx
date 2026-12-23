@@ -1,3 +1,4 @@
+import { useWitness } from "../lib/useWitness";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { CloneDialog } from "../components/CloneDialog";
@@ -100,6 +101,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
   useEffect(() => { try { if (id) localStorage.setItem(CONN_KEY, String(id)); } catch { /* ignoré */ } }, [id]);
 
   const { status, nodes, guests, live, problem } = useCluster(id);
+  const witness = useWitness(id);
   const { setTheme } = useTheme();
   const { run, busy, effectiveStatus } = useGuestActions(id, problem);
   const [pending, setPending] = useState<{ guest: Guest; action: Exclude<GuestAction, "start"> } | null>(null);
@@ -274,7 +276,7 @@ export function Dashboard({ onGoConnections, onOpenGuest, onOpenNode, onNavigate
                 <section className="space-y-3">
                   <h2 className="text-lg font-semibold">{tr("Nœuds")}</h2>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
+                    {nodes.isLoading ? <Skeleton n={2} h="h-52" /> : n.map((x) => <NodeCard key={x.node} node={x} witness={witness.has(x.node)} onOpen={() => onOpenNode(x.node)} ip={status.data?.nodes.find((s) => s.name === x.node)?.ip} />)}
                   </div>
                 </section>
 

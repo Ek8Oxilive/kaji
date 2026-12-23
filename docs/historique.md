@@ -238,3 +238,8 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - Le troisième nœud est un vrai membre votant (pas un QDevice). HA déjà en service sur le cluster : aucune écriture HA (condition « au moindre doute, non »).
 - VM jetable : création, démarrage, snapshot, migration à chaud 1↔2 ; vers le nœud 3 la migration reste sur « starting VM on remote node » (arrêt de la tâche depuis Kaji : nettoyage propre la première fois).
 - Corrigés (#609) : pré-vérification des conteneurs (clés à tirets chez Proxmox), raisons de refus en clair, bandeau HA à 3 nœuds, journal système sans date (504) lu par `/journal`.
+
+## 2026-12-23 : nœud témoin, vote seulement (#611)
+- Demande du propriétaire. Réglage par connexion (table `witness_nodes`), administrateur, audité ; rien n'est écrit chez Proxmox.
+- Garde unique dans `_px` (`app/witness.py::placed_on`) plus refus explicites avant les aperçus `dry_run` ; pré-vérification de migration filtrée ; test qui oblige à classer toute route nouvelle qui choisit un nœud.
+- Mutations : toutes détectées. Rendu vérifié à 390 / 768 / 1400 px sur faux Proxmox à 3 nœuds. Limites dans `docs/api/noeud-temoin.md`.
