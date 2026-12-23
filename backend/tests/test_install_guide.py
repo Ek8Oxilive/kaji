@@ -75,9 +75,9 @@ def test_the_files_and_commands_cited_by_the_guide_exist():
 
 
 def test_the_guide_says_what_it_has_not_proven():
-    """Honnêteté : le guide dit qu'il n'a jamais été rejoué par un tiers et que la restauration n'est pas éprouvée (tickets #428 et #429)."""
+    """Honnêteté : le rejeu par un tiers n'est que déclaré par le propriétaire, sans compte rendu (tickets #428, #461) ; la restauration renvoie à #429."""
     assert "#428" in GUIDE and "#429" in GUIDE
-    assert "jamais rejoué de zéro" in GUIDE and "Pas encore éprouvé" in GUIDE
+    assert GUIDE.count("sans compte rendu joint") == 2 and "aucune relecture de sécurité par un tiers" in GUIDE
 
 
 def test_the_short_version_comes_first_and_uses_the_three_scripts():

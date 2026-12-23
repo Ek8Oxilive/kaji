@@ -13,12 +13,23 @@ function messageOf(body: unknown, status: number): string {
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const write = !!init.method && init.method !== "GET";
+  if (write && !navigator.onLine) throw new Error(tr("Hors ligne. Aucune commande envoyée."));
   const res = await fetch(path, {
     method: init.method ?? "GET",
     headers: init.body !== undefined ? { "content-type": "application/json" } : undefined,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     credentials: "same-origin",
+    cache: "no-store",
+    signal: (path === "/api/auth/status" || path === "/api/auth/me") && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(12_000) : undefined,
+  }).catch(() => {
+    window.dispatchEvent(new Event(write ? "kaji:uncertain" : "kaji:offline"));
+    throw new Error(write ? tr("Résultat inconnu. Vérifiez les tâches avant de recommencer.") : tr("Connexion interrompue."));
   });
+  if (res.status === 401 && !path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/ldap/login")) {
+    window.dispatchEvent(new Event("kaji:expired"));
+  }
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, messageOf(body, res.status));

@@ -1,5 +1,6 @@
+import { WitnessBadge } from "../components/WitnessBadge";
+import { useWitness } from "../lib/useWitness";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { NodeCharts } from "../components/charts/MetricsPanels";
 import { NotesPanel } from "../components/NotesPanel";
 import { NodeConsole } from "../components/ConsoleTab";
@@ -10,7 +11,7 @@ import { NodeReplication } from "../components/NodeReplication";
 import { NodeBulk } from "../components/NodeBulk";
 import { NodeSystem } from "../components/NodeSystem";
 import { Gauge } from "../components/Gauge";
-import { Button, Notice, ProxmoxProblem } from "../components/ui";
+import { Button, Notice, ProxmoxProblem, StatusDot } from "../components/ui";
 import { api, type Bridge } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
 import { bytes, pct, uptime } from "../lib/format";
@@ -34,9 +35,9 @@ export function NodePage({ params, go, onGoConnections }: { params: string[]; go
   const valid = !!node && NODE.test(node);
   const { active, id, conns } = useActiveConnection();
   const { status, nodes, guests, problem } = useCluster(id);
-  const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
 
+
+  const witness = useWitness(id ?? null);
   const info = valid ? nodes.data?.find((n) => n.node === node) : undefined;
   const online = info?.status === "online";
   const storages = useQuery({
@@ -69,11 +70,11 @@ export function NodePage({ params, go, onGoConnections }: { params: string[]; go
       <header className="panel space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{info.node}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{info.node}{witness.has(info.node) && <WitnessBadge />}</h1>
             <p className="text-sm text-muted">{ip ?? "—"} · {online ? `actif depuis ${uptime(info.uptime)}` : "hors ligne"}</p>
           </div>
           <span className={`flex items-center gap-1.5 text-sm ${online ? "text-ok" : "text-danger"}`}>
-            <span className={`size-2 rounded-full ${online ? "bg-ok dot-live" : "bg-danger"}`} />{online ? tr("En ligne") : tr("Hors ligne")}
+            <StatusDot tone={online ? "bg-ok" : "bg-danger"} />{online ? tr("En ligne") : tr("Hors ligne")}
           </span>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">

@@ -1,12 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type Bridge, type HwConfig, type HwDisk, type HwNet, type HwUpdate, type Iso, type MigratePreflight, type StorageInfo } from "../lib/api";
+import { api, type Bridge, type HwConfig, type HwDisk, type HwNet, type HwUpdate, type Iso, type StorageInfo } from "../lib/api";
 import { LONG_TASK_SECONDS, runTask } from "../lib/tasks";
 import { bytes, mem } from "../lib/format";
 import { Modal } from "./Modal";
 import { Field } from "./ui";
 
 import { parseCpu } from "../lib/cpu";
+import { hardBlock, type Preflight } from "../lib/migration";
 import { tr } from "../lib/i18n";
 export type Save = (body: HwUpdate) => Promise<void>;
 type Common = { onClose: () => void; save: Save; cfg: HwConfig };
@@ -400,11 +401,13 @@ export function DeleteGuestDialog({ cfg, name, node, connId, base, onDeleted, on
   );
 }
 
-export function MigrateDialog({ connId, node, gtype, vmid, name, running, base, onDone, onClose }: {
-  connId: number; node: string; gtype: "qemu" | "lxc"; vmid: number; name: string; running: boolean; base: string; onDone: (target: string) => Promise<void>; onClose: () => void;
+export function MigrateDialog({ connId, node, gtype, vmid, name, running, base, warning, onDone, onClose }: {
+  connId: number; node: string; gtype: "qemu" | "lxc"; vmid: number; name: string; running: boolean; base: string;
+  /** Avertissement d'une machine protégée (dont le conteneur de Kaji) : le suivi survit alors à une coupure de Kaji. */
+  warning?: string; onDone: (target: string) => Promise<void>; onClose: () => void;
 }) {
   const lxc = gtype === "lxc";
-  const pre = useQuery({ queryKey: ["migrate", connId, node, vmid], retry: false, staleTime: 0, queryFn: () => api<MigratePreflight>(`${base}/migrate`) });
+  const pre = useQuery({ queryKey: ["migrate", connId, node, vmid], retry: false, staleTime: 0, queryFn: () => api<Preflight>(`${base}/migrate`) });
   const [target, setTarget] = useState("");
   const [localDisks, setLocalDisks] = useState(true);
   const [storage, setStorage] = useState("");
@@ -415,14 +418,19 @@ export function MigrateDialog({ connId, node, gtype, vmid, name, running, base, 
   const stores = useStorages(connId, chosen || node, lxc);
   const hasLocal = (pre.data?.local_disks.length ?? 0) > 0;
   const blocked = (pre.data?.local_resources.length ?? 0) > 0;
-  const canSubmit = !!chosen && (!running || sure) && !(blocked && running && !lxc);
+  const hard = pre.data ? hardBlock(pre.data) : null;
+  const qc = useQueryClient();
+  const canSubmit = !!chosen && (!running || sure) && !(blocked && running && !lxc) && !hard;
   const body = { target_node: chosen, online: running && !lxc, with_local_disks: running && !lxc && hasLocal && localDisks,
     ...(!lxc && storage ? { target_storage: storage } : {}), confirm: running };
   return (
     <Modal title={tr("Migrer « {name} »", { name })} subtitle={tr("Depuis {node}", { node })} onClose={onClose} busy={busy} error={error} canSubmit={canSubmit} submitLabel={tr("Migrer")}
-      onSubmit={() => run(() => runTask(connId, node, () => api(`${base}/migrate`, { method: "POST", body }), tr("Migration"), LONG_TASK_SECONDS).then(() => onDone(chosen)))}>
+      onSubmit={() => run(() => runTask(connId, node, () => api<{ upid: string }>(`${base}/migrate`, { method: "POST", body }).then((r) => { void qc.invalidateQueries({ queryKey: ["taskbar", connId] }); return r; }), tr("Migration"), LONG_TASK_SECONDS, !!warning).then(() => onDone(chosen)))}>
       {pre.isLoading && <p className="text-sm text-muted">{tr("Vérifications de Proxmox en cours…")}</p>}
       {pre.isError && <p className="text-sm text-danger">{(pre.error as Error).message}</p>}
+      {warning && <p className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm">{warning}</p>}
+      {hard && <p className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm">{hard}</p>}
+      {(pre.data?.devices?.length ?? 0) > 0 && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{tr("Périphériques transmis au conteneur ({p}) : ils doivent aussi exister sur le nœud de destination.", { p: pre.data!.devices!.join(", ") })}</p>}
       {pre.data && <>
         {!pre.data.preflight && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{tr("Les vérifications préalables de Proxmox sont indisponibles : tous les nœuds en ligne sont proposés, sans garantie que la migration aboutisse.")}</p>}
         {allowed.length === 0

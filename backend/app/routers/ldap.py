@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, authconfig, ldaplogin, rolemap, totpstore
 from ..db import get_db
-from ..security import throttle
+from ..security import account_key, throttle
 from .auth import _ip, _start_session
 
 router = APIRouter(prefix="/api/auth/ldap", tags=["auth"])
@@ -34,11 +34,13 @@ def ldap_login(body: LdapCredentials, request: Request, response: Response, db: 
     if not ldaplogin.enabled(s):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Annuaire non configuré")
     key = f"ldap:{_ip(request)}"
-    if throttle.blocked(key):
+    account = account_key("ldapu", body.username)
+    if throttle.blocked(key) or throttle.blocked(account):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Trop de tentatives, réessaie plus tard")
 
     def refuse(reason: str, who: str = "ldap"):
         throttle.fail(key)
+        throttle.fail(account)
         audit.record(db, username=who[:64], connection_id=None, action="login-ldap", target="ldap", status="error", detail=reason[:150])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiants invalides")
 
@@ -54,7 +56,7 @@ def ldap_login(body: LdapCredentials, request: Request, response: Response, db: 
     if totpstore.is_enabled(db, user.id):
         from .totp import begin_totp_login
         return begin_totp_login(user)
-    throttle.reset(key)
+    throttle.reset(account)                                                  # jamais la clé de l'adresse (voir routers/auth.py)
     _start_session(db, response, user.id)
     audit.record(db, username=user.username, connection_id=None, action="login-ldap", target="ldap", status="started", detail="connexion par l'annuaire")
     return {"username": user.username}

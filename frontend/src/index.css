@@ -66,11 +66,11 @@
 :root[data-theme="glass"] {
   color-scheme: dark;
   --canvas: #0b0a1f;
-  --surface: rgb(255 255 255 / 0.07);
+  --surface: rgb(29 29 57 / 0.91);
   --surface2: rgb(255 255 255 / 0.12);
   --option-bg: #1f1b3f;
   --fg: #f4f1ff;
-  --muted: #b3acd6;
+  --muted: #c6c3e3;
   --line: rgb(255 255 255 / 0.18);
   --accent: #a78bfa;
   --accentfg: #14072e;
@@ -99,14 +99,13 @@ body {
   transition: background-color 0.3s, color 0.3s;
 }
 
-/* Carte / panneau : plat et net en « dark », translucide avec flou en « glass ». */
+/* Carte / panneau : plat et net en « dark », translucide en « glass ». */
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(var(--blur));
-  backdrop-filter: blur(var(--blur));
+
 }
 
 .field {
@@ -120,7 +119,7 @@ body {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-.field::placeholder { color: var(--muted); opacity: 0.7; }
+.field::placeholder { color: var(--muted); opacity: 1; }
 
 /* Listes déroulantes natives (tous les <select> de l'application) : fond opaque et texte lisible dans CHAQUE thème.
    Tout nouveau thème doit définir `--option-bg` (opaque) ; à défaut, on retombe sur `--canvas` du thème.
@@ -130,17 +129,85 @@ select option, select optgroup { background-color: var(--option-bg, var(--canvas
 select option:checked, select option:hover { background-color: var(--accent); color: var(--accentfg); }
 select option:disabled { color: var(--muted); }
 
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
-.dot-live { animation: pulse-ring 2s ease-out infinite; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise 0.35s ease-out both; }
-.card-hover { transition: transform 0.2s, border-color 0.2s; }
-.card-hover:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+/* Le verre reste sur les surfaces de navigation, jamais sur une liste de cartes. */
+[data-theme="glass"] body { background: transparent; }
+[data-theme="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--page-bg);
+  will-change: transform;
+  pointer-events: none;
 }
-
+[data-theme="glass"] :is(.side-menu, header.panel.sticky, footer.panel) { background: rgb(34 30 62 / .96); }
+[data-theme="glass"] :is(#menu-tiroir, .appearance-pop) {
+  background: rgb(36 33 67 / .77);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+[data-theme="glass"] :is(dialog, [role="dialog"].panel) { background-color: #1d1d39; }
+.panel { min-width: 0; }
+main h1 { letter-spacing: -.035em; overflow-wrap: anywhere; }
+main h2 { letter-spacing: -.018em; }
+.summary-tile {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 75%), var(--surface);
+  border-top-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+}
+.summary-tile > p:first-child { font-weight: 600; }
+.side-item[aria-current] { box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.side-item { display: flex; align-items: center; gap: .65rem; }
+.side-item svg { flex: none; }
+:where(button, a, summary) { touch-action: manipulation; }
+button:enabled { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes pulse-ring { from { opacity: .45; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+.dot-live { position: relative; }
+.dot-live::after { content: ""; position: absolute; inset: -2px; border-radius: 100%; background: inherit; opacity: 0; animation: pulse-ring .4s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(3px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes drawer { from { opacity: 0; transform: translateX(var(--entry, -8px)); } }
+.rise { animation: rise .15s ease-out; }
+#menu-tiroir, .drawer-right { animation: drawer .16s ease-out; }
+.drawer-right { --entry: 8px; }
+.palette-open { animation: fade .12s ease-out; }
+.menu-veil { animation: fade .1s ease-out; }
+.card-hover { transition: transform .12s ease-out, border-color .12s; }
+.card-hover:focus-within { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .card-hover:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-button:active:enabled { transform: scale(.98); }
+  @media (hover: hover) and (pointer: fine) { .card-hover:hover { transform: translateY(-2px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 767px) {
+  .summary-grid { gap: .625rem; }
+  .summary-tile { padding: .8rem; }
+  .summary-tile > p:nth-child(2) { font-size: 1.25rem; }
+  main > .space-y-8 > :not(:last-child) { margin-block-end: 1rem; }
+  main .field { max-width: 100%; }
+  .panel.sticky { padding-block: .35rem; }
+  footer.panel > div { gap: .25rem; padding-inline: 0; }
+  footer.panel > div > span { flex: 1; }
+  footer.panel > div > button:last-child { max-width: 6rem; }
+  .palette-open [role="option"] { flex-wrap: wrap; }
+  .palette-open [role="option"] > span { overflow-wrap: anywhere; max-width: 100%; }
+}
+@media (min-width: 360px) and (max-width: 639px) { .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (pointer: coarse) {
+  :is(.action-button, .side-item, [role="tab"], [aria-haspopup="menu"], [role^="menuitem"], footer button, header button, #menu-tiroir button, .appearance-pop button, .palette-open [role="option"]) {
+    min-height: 44px; min-width: 44px;
+  }
+  summary { padding-block: .65rem; }
+}
+body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+#root { padding-top: env(safe-area-inset-top); }
+footer.panel { bottom: env(safe-area-inset-bottom); }
+#menu-tiroir { padding-block: max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-bottom)); }
 /* Écrans tactiles : champs et listes assez hauts pour le doigt ; pas de débordement horizontal de la page elle-même. */
 @media (pointer: coarse) {
   .field, select.field { min-height: 2.75rem; font-size: 1rem; }     /* 16 px : évite le zoom automatique des champs sur iOS */
@@ -177,3 +244,43 @@ body { overflow-x: clip; }                                         /* `clip` et 
 @media (max-height: 760px) and (pointer: coarse) {
   .side-menu .side-item, .side-menu .side-actions button { padding-block: 0.5rem; }     /* au doigt : cibles plus hautes, la liste défile */
 }
+
+/* Le clavier réduit le viewport visuel sur iOS sans changer la hauteur CSS du document. */
+.vnc-stage, :fullscreen:has(> .vnc-keys) {
+  position: fixed; inset-inline: 0; z-index: 90; display: flex; flex-direction: column;
+  background: var(--canvas); height: 100dvh; padding: 4px env(safe-area-inset-right) 4px env(safe-area-inset-left);
+}
+.vnc-keys { display: flex; gap: .25rem; padding: .25rem; align-items: center; }
+.vnc-keys input, .vnc-keys button {
+  min-width: 44px; height: 44px; background: var(--surface2); border: 1px solid var(--line); border-radius: .65rem;
+  padding-inline: .625rem; white-space: nowrap; flex: none;
+}
+.vnc-keys input { width: 44px; font-size: 16px; color: transparent; caret-color: var(--accent); }
+.vnc-keys button[aria-pressed=true] { background: var(--accent); color: var(--accentfg); }
+body:has(.vnc-stage) { overflow: hidden; }
+
+/* Le contrôle de session masque aussi les portails et les dialogues au retour de veille. */
+.checking-session body, .checking-session dialog { visibility: hidden; }
+.checking-session { background-color: var(--canvas); }
+@media (max-width: 767px) {
+  .overflow-x-auto:has(table) {
+    background-image:
+      linear-gradient(to right, var(--option-bg), transparent),
+      linear-gradient(to left, var(--option-bg), transparent),
+      linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+      linear-gradient(to left, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+    background-position: left, right, left, right;
+    background-repeat: no-repeat;
+    background-size: 32px 100%, 32px 100%, 12px 100%, 12px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  .overflow-x-auto table button { min-height: 44px; }
+  main [role="tab"].border-b-2[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .65rem .65rem 0 0; }
+}
+
+/* Barre du haut et barre de tâches flottantes (petit écran) : ni le dernier contenu ni un champ pris au clavier ne restent dessous. */
+@media (max-width: 767px) {
+  html { scroll-padding-top: 5rem; scroll-padding-bottom: 6rem; }
+  main { padding-bottom: 1.5rem; }
+}
+#root { padding-bottom: env(safe-area-inset-bottom); }

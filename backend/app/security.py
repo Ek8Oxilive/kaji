@@ -1,5 +1,6 @@
 """Hachage des mots de passe, jetons de session et limitation des tentatives."""
 import ipaddress
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -65,7 +66,7 @@ def create_totp_challenge(secret_key: str, user_id: int, password_hash: str) -> 
     """Jeton de 5 minutes remis APRÈS un mot de passe correct, pour la seconde étape (le code TOTP). Ce n'est pas une session : il n'ouvre rien tout seul.
     Lié à l'empreinte du mot de passe : changer le mot de passe l'invalide."""
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "purpose": "totp", "pwf": _fingerprint(password_hash), "iat": now, "exp": now + timedelta(seconds=CHALLENGE_SECONDS)}
+    payload = {"sub": str(user_id), "purpose": "totp", "pwf": _fingerprint(password_hash), "jti": secrets.token_urlsafe(12), "iat": now, "exp": now + timedelta(seconds=CHALLENGE_SECONDS)}
     return jwt.encode(payload, _challenge_key(secret_key), algorithm="HS256")
 
 
@@ -78,6 +79,15 @@ def decode_totp_challenge(secret_key: str, token: str) -> tuple[int, str] | None
         return int(data["sub"]), data["pwf"]
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def challenge_id(secret_key: str, token: str) -> str | None:
+    """Identifiant unique d'un défi valide (pour le rendre à usage unique), ou None."""
+    try:
+        jti = jwt.decode(token, _challenge_key(secret_key), algorithms=["HS256"]).get("jti")
+    except jwt.PyJWTError:
+        return None
+    return jti if isinstance(jti, str) and 8 <= len(jti) <= 40 else None
 
 
 def challenge_matches(password_hash: str, fingerprint: str) -> bool:
@@ -97,15 +107,31 @@ def client_ip(request, trust_proxy: bool = False) -> str:
     return request.client.host if request.client else "unknown"
 
 
+RESERVED_PREFIXES = ("~", "^")                  # espaces de clés des limiteurs à fenêtre longue (TOTP)
+
+
 class LoginThrottle:
     """Limite les échecs de connexion par clé (adresse IP, `setup:IP`…), **de façon persistante** (table `login_failures`, lot #446) : un redémarrage de Kaji ne remet pas le compteur à zéro.
 
     `max_failures` échecs dans la fenêtre `window` (secondes) bloquent la clé ; les échecs plus vieux sont ignorés puis supprimés (la table ne grossit pas : une clé bloquée n'ajoute plus de ligne,
     car les routes refusent avant de vérifier). Ne garde que la clé et l'heure, jamais un identifiant ni un mot de passe. `session_factory` : tests (une autre base)."""
 
-    def __init__(self, max_failures: int = 5, window: int = 300, session_factory=None):
-        self.max_failures, self.window = max_failures, window
+    def __init__(self, max_failures: int = 5, window: int = 300, session_factory=None, prefix: str = ""):
+        """`prefix` : espace de clés à part (`~`, `^`…) pour une fenêtre plus longue : la purge d'une instance ne touche pas aux clés des autres (verrous croissants du TOTP)."""
+        self.max_failures, self.window, self.prefix = max_failures, window, prefix
         self._session_factory = session_factory
+
+    def _key(self, key: str) -> str:
+        return (self.prefix + key)[:80]
+
+    def _own_rows(self):
+        """Les lignes dont cette instance est responsable : son préfixe, ou (sans préfixe) toutes sauf les espaces réservés aux autres."""
+        from sqlalchemy import not_, or_
+
+        from .models import LoginFailure
+        if self.prefix:
+            return LoginFailure.key.startswith(self.prefix)
+        return not_(or_(*[LoginFailure.key.startswith(p) for p in RESERVED_PREFIXES]))
 
     def _session(self):
         if self._session_factory is not None:
@@ -123,7 +149,7 @@ class LoginThrottle:
 
         from .models import LoginFailure
         with self._session() as db:
-            n = db.scalar(select(func.count()).select_from(LoginFailure).where(LoginFailure.key == key[:80], LoginFailure.ts > self._cutoff()))
+            n = db.scalar(select(func.count()).select_from(LoginFailure).where(LoginFailure.key == self._key(key), LoginFailure.ts > self._cutoff()))
         return (n or 0) >= self.max_failures
 
     def fail(self, key: str) -> None:
@@ -131,8 +157,8 @@ class LoginThrottle:
 
         from .models import LoginFailure
         with self._session() as db:
-            db.execute(delete(LoginFailure).where(LoginFailure.ts <= self._cutoff()))          # purge de tout ce qui est hors fenêtre
-            db.add(LoginFailure(key=key[:80], ts=datetime.now(timezone.utc)))
+            db.execute(delete(LoginFailure).where(LoginFailure.ts <= self._cutoff(), self._own_rows()))          # purge de tout ce qui est hors fenêtre
+            db.add(LoginFailure(key=self._key(key), ts=datetime.now(timezone.utc)))
             db.commit()
 
     def reset(self, key: str | None = None) -> None:
@@ -140,8 +166,14 @@ class LoginThrottle:
 
         from .models import LoginFailure
         with self._session() as db:
-            db.execute(delete(LoginFailure) if key is None else delete(LoginFailure).where(LoginFailure.key == key[:80]))
+            db.execute(delete(LoginFailure).where(self._own_rows()) if key is None else delete(LoginFailure).where(LoginFailure.key == self._key(key)))
             db.commit()
+
+
+def account_key(prefix: str, name: str) -> str:
+    """Clé de limiteur « par compte » (indépendante de l'adresse). Le nom est haché : la table ne garde jamais un identifiant (ni, souvent, un mot de passe saisi dans le mauvais champ)."""
+    import hashlib
+    return f"{prefix}:{hashlib.sha256(name.strip().lower().encode()).hexdigest()[:16]}"
 
 
 throttle = LoginThrottle()

@@ -81,10 +81,14 @@ def shape_status(data) -> dict:
     total, used, avail = _int(pg.get("bytes_total")), _int(pg.get("bytes_used")), _int(pg.get("bytes_avail"))
     mgr = _dict(d.get("mgrmap"))
     quorum = [q for q in _list(d.get("quorum_names")) if isinstance(q, str)]
+    monmap = _dict(d.get("monmap"))
+    mons_total = _int(monmap.get("num_mons"))
+    if mons_total is None and isinstance(monmap.get("mons"), list):     # Octopus et après : Proxmox met ici la sortie de `mon dump`
+        mons_total = len(monmap["mons"])
     return {
         "health": {"status": _health(health.get("status")), "checks": checks},
         "osds": {"total": _int(osdmap.get("num_osds")), "up": _int(osdmap.get("num_up_osds")), "in": _int(osdmap.get("num_in_osds"))},
-        "mons": {"total": _int(_dict(d.get("monmap")).get("num_mons")) if "monmap" in d else None, "quorum": quorum},
+        "mons": {"total": mons_total, "quorum": quorum},
         "mgr": {"active": _str(mgr.get("active_name")), "standbys": len(_list(mgr.get("standbys"))), "available": _bool(mgr.get("available"))},
         "pgs": {"total": _int(pg.get("num_pgs")), "states": states,
                 "all_clean": bool(states) and all(s["state"] == "active+clean" for s in states)},
@@ -144,7 +148,8 @@ def shape_osds(data) -> dict:
                 "in": _bool(node.get("in")), "device_class": _str(node.get("device_class")),
                 "crush_weight": _num(node.get("crush_weight")), "reweight": _num(node.get("reweight")),
                 "percent_used": _num(node.get("percent_used")), "used": _int(node.get("bytes_used")),
-                "total": _int(node.get("total_space")), "pgs": _int(node.get("pgs")), "version": _str(node.get("version")),
+                "total": _int(node.get("total_space")), "pgs": _int(node.get("pgs")),
+                "version": _str(node.get("ceph_version_short")) or _str(node.get("version")),     # Proxmox : `ceph_version_short` sur un OSD, `version` sur un hôte
             })
             continue
         child_host = _str(node.get("name")) if kind == "host" else host

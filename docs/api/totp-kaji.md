@@ -3,7 +3,7 @@
 Chaque compte de Kaji peut protéger SA connexion par un code à usage unique (application d'authentification : Aegis, FreeOTP, Google Authenticator, 1Password, Bitwarden…), en plus du mot de passe. **Facultatif, par compte** : un compte sans TOTP se connecte comme avant. Ne pas confondre avec la double authentification des utilisateurs **Proxmox** (`docs/api/tfa.md`), qui est un autre sujet.
 
 ## Parcours
-1. **Activer** (fenêtre « Compte » → « Double authentification… ») : mot de passe demandé, Kaji génère un secret (affiché **une seule fois**, à saisir à la main dans l'application), puis l'utilisateur tape un premier code. Tant qu'il ne l'a pas fait, le TOTP n'est **pas** exigé (un enrôlement abandonné ne verrouille personne). À la confirmation, Kaji affiche **10 codes de secours**, une seule fois.
+1. **Activer** (page « Compte » → « Double authentification… ») : mot de passe demandé, Kaji génère un secret (affiché **une seule fois**, à saisir à la main dans l'application), puis l'utilisateur tape un premier code. Tant qu'il ne l'a pas fait, le TOTP n'est **pas** exigé (un enrôlement abandonné ne verrouille personne). À la confirmation, Kaji affiche **10 codes de secours**, une seule fois.
 2. **Se connecter** : le mot de passe ouvre une première étape qui renvoie un **défi** de 5 minutes, pas une session ; le code (ou un code de secours) ouvre la session.
 3. **Perte du téléphone** : un code de secours (usage unique), sinon un administrateur retire le TOTP du compte (« Retirer la 2FA… » dans « Gérer les utilisateurs… »).
 

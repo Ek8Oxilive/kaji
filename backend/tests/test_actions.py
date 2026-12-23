@@ -225,3 +225,29 @@ def test_task_exit_status_ok_and_warnings(api, status, ok, warnings):
     EXIT["v"] = status
     r = c.get(f"/api/connections/{cid}/tasks/enzo/{UPID}").json()
     assert (r["ok"], r["warnings"]) == (ok, warnings) and r["exitstatus"] == status
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_action_retransmission(api, failure):
+    from uuid import uuid4
+
+    c, cid = api
+    body = {"request_id": uuid4().hex}
+    if failure:
+        FAIL["code"] = 500
+    first = c.post(url(cid, "reboot"), json=body)
+    assert first.status_code == (502 if failure else 202)
+    FAIL.clear()
+    assert c.post(url(cid, "reboot"), json=body).status_code == 409
+    assert len(CALLS) == 1
+    assert c.get("/api/audit").json()[0]["detail"] == "requête répétée ou limite atteinte"
+    assert c.post(url(cid, "reboot"), json={"request_id": uuid4().hex}).status_code == 202
+    assert len(CALLS) == 2
+
+
+def test_bad_action_id_never_reflected(api):
+    c, cid = api
+    value = "invalid-request-marker"
+    response = c.post(url(cid, "shutdown"), json={"request_id": value})
+    assert response.status_code == 422 and not CALLS
+    assert value not in response.text and value not in c.get("/api/audit").text
