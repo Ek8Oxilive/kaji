@@ -9,6 +9,8 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 - Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574 (sécurité) : ouverte, **non déployée**.
 
 ## Reste, et qui peut le faire
+**Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : pages et onglets sans erreur HTTP ni console ; quatre défauts d'affichage corrigés (#604). Aucune écriture rejouée ; #574 reste le principal manque avant « stable ».
+
 **Aucune fonctionnalité planifiée** : un agent qui a une idée intéressante la propose à Enzo et ne la développe qu'avec son accord.
 
 **Agent seul** : appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
