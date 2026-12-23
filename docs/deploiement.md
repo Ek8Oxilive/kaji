@@ -68,7 +68,7 @@ code », c'est que tu as redescendu de version : restaure une sauvegarde d'avant
 
 ### Mise à jour depuis une version d'avant les correctifs de sécurité #449 à #451
 À vérifier **avant** :
-- **SSO** : un administrateur n'y entre plus par défaut (`KAJI_OIDC_ALLOW_ADMIN=false`), et n'est jamais relié par son nom : garde un mot de passe local d'administrateur qui marche.
+- **SSO** : un compte administrateur n'est plus jamais relié par son nom seul (il faut un lien `(émetteur, sub)` déjà posé ou le groupe administrateur) : garde un mot de passe local d'administrateur qui marche. Les administrateurs entrent par le SSO par défaut (`KAJI_OIDC_ALLOW_ADMIN=false` pour le refuser).
 - **Webhooks d'alerte** vers le réseau interne : ils ne partent plus sans `KAJI_WEBHOOK_ALLOW_PRIVATE=true` dans `.env`.
 - **Proxy devant Kaji** : il doit transmettre le `Host` demandé par le navigateur et ne pas présenter l'application sur un autre nom d'hôte, sinon les écritures peuvent être refusées (403).
 - **Conteneurs** : backend en lecture seule (il n'écrit que dans `/data` et `/tmp`), capacités retirées, mémoire limitée ; un fichier ajouté à la main ailleurs n'est plus inscriptible.

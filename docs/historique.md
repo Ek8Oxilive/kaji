@@ -245,3 +245,7 @@ Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés
 - Demande du propriétaire. Réglage par connexion (table `witness_nodes`), administrateur, audité ; rien n'est écrit chez Proxmox.
 - Garde unique dans `_px` (`app/witness.py::placed_on`) plus refus explicites avant les aperçus `dry_run` ; pré-vérification de migration filtrée ; test qui oblige à classer toute route nouvelle qui choisit un nœud.
 - Mutations : toutes détectées. Rendu vérifié à 390 / 768 / 1400 px sur faux Proxmox à 3 nœuds. Limites dans `docs/api/noeud-temoin.md`.
+
+## 2026-12-23 : « Compte » devient une page de menu
+- Demande du propriétaire : la fenêtre « Compte » est remplacée par la page `#/account` (entrée sous « Accès » et « Connexions ») : Sécurité (mot de passe, double authentification, sessions), Proxmox (mon jeton), Administration (utilisateurs, authentification ; administrateurs). Mêmes droits, comptes restreints compris ; mêmes appels d'API.
+- Vérifié à 390 / 768 / 1400 px, thèmes clair et sombre, FR / EN, sur un Kaji local sans cluster. Pas de capture : les pages de compte sont exclues du dépôt public.
