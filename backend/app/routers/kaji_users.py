@@ -7,11 +7,11 @@ Aucun mot de passe n'est jamais renvoyé ni journalisé.
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from pydantic import BaseModel, Field, StrictBool, StrictInt, field_validator
+from pydantic import BaseModel, Field, StrictBool, StrictInt, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, roles, scope, totpstore
+from .. import audit, passwordpolicy, roles, scope, totpstore
 from ..adminsession import sessions as admin_sessions
 from ..db import get_db
 from ..models import AdminUser, Connection, UserScope, UserSession, UserToken
@@ -28,10 +28,20 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=12, max_length=256)
     role: str = Field(pattern=r"^(admin|operator|viewer)$")
 
+    @model_validator(mode="after")
+    def _policy(self):
+        passwordpolicy.check(self.password, self.username)
+        return self
+
 
 class UserUpdate(BaseModel):
     role: str | None = Field(default=None, pattern=r"^(admin|operator|viewer)$")
     password: str | None = Field(default=None, min_length=12, max_length=256)
+
+    @field_validator("password")
+    @classmethod
+    def _policy(cls, v):
+        return None if v is None else passwordpolicy.check(v)
 
 
 def _out(u: AdminUser, totp_on: bool = False, scoped: bool = False) -> dict:

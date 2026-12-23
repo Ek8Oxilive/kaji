@@ -34,6 +34,8 @@ Les machines protégées (`KAJI_PROTECTED_VMIDS`) restent refusées par Kaji que
 - Stockage : table `service_tokens` (un jeton par connexion), chiffré avec la **clé séparée** `KAJI_TOKEN_KEY` (comme les jetons personnels : `docs/api/jetons-utilisateur.md`) ; rotation (`rotate-token-key`), `verify` et `restore` les couvrent. Supprimer la connexion le supprime.
 - Audit : `service-token-set` / `service-token-removed` (compte et identifiant du jeton, échéance, « droits limités vérifiés »), **jamais le secret**.
 
+**Connexion déplacée** : changer l'hôte ou le port d'une connexion retire son jeton de service ; il faut le saisir de nouveau.
+
 ## Réglages
 | Variable | Rôle |
 |---|---|

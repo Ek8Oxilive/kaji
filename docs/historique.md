@@ -234,6 +234,8 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - Barrières de destruction rejouées hors ligne sur les réponses lues (aucune requête d'écriture) : pool avec volumes refusé, OSD actif refusé, moniteur permis avec l'alerte « 2 restants ».
 - Non couvert : écritures, CephFS, MDS, Ceph dégradé, aperçu de destruction par l'interface.
 
+## 2026-12-23 : #451, PR #574 (correctifs de sécurité)
+Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés : connexion déplacée = jetons personnels et de service retirés ; mot de passe actuel compté par compte. Mutations : 10/10 tuées (limiteur, SSO, jeton, les deux restes). #428, #449, #450, #461, #462 : déclarés validés par le propriétaire, sans compte rendu.
 ## 2026-12-23 : passe sur un cluster de 3 nœuds (#452, #609)
 - Le troisième nœud est un vrai membre votant (pas un QDevice). HA déjà en service sur le cluster : aucune écriture HA (condition « au moindre doute, non »).
 - VM jetable : création, démarrage, snapshot, migration à chaud 1↔2 ; vers le nœud 3 la migration reste sur « starting VM on remote node » (arrêt de la tâche depuis Kaji : nettoyage propre la première fois).
