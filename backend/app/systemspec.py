@@ -123,6 +123,13 @@ def shape_subscription(raw) -> dict:
     return {"status": _t(r.get("status"), 30)}
 
 
+def shape_journal(raw, limit: int) -> list[dict]:
+    """Réponse de `/journal` : des lignes de texte encadrées par deux curseurs (début, fin), sans numéro."""
+    rows = raw[1:-1] if isinstance(raw, list) else []
+    texts = [_t(r, 1000) or "" for r in rows if isinstance(r, str)][-limit:]
+    return [{"n": i + 1, "text": t} for i, t in enumerate(texts)]
+
+
 def shape_syslog(raw, limit: int) -> list[dict]:
     out = []
     for r in raw if isinstance(raw, list) else []:

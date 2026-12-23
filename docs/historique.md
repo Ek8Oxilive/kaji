@@ -233,3 +233,8 @@ Perdre une route par accident (fusion, conflit mal résolu) : `backend/tests/tes
 - Formes de `status`, moniteurs, gestionnaires, OSD, pools, règles, configuration et journal confirmées sur un vrai Ceph ; corrigés : total des moniteurs (#605), version des OSD (#607).
 - Barrières de destruction rejouées hors ligne sur les réponses lues (aucune requête d'écriture) : pool avec volumes refusé, OSD actif refusé, moniteur permis avec l'alerte « 2 restants ».
 - Non couvert : écritures, CephFS, MDS, Ceph dégradé, aperçu de destruction par l'interface.
+
+## 2026-12-23 : passe sur un cluster de 3 nœuds (#452, #609)
+- Le troisième nœud est un vrai membre votant (pas un QDevice). HA déjà en service sur le cluster : aucune écriture HA (condition « au moindre doute, non »).
+- VM jetable : création, démarrage, snapshot, migration à chaud 1↔2 ; vers le nœud 3 la migration reste sur « starting VM on remote node » (arrêt de la tâche depuis Kaji : nettoyage propre la première fois).
+- Corrigés (#609) : pré-vérification des conteneurs (clés à tirets chez Proxmox), raisons de refus en clair, bandeau HA à 3 nœuds, journal système sans date (504) lu par `/journal`.

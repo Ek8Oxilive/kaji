@@ -43,6 +43,8 @@ class MigrateBody(BaseModel):
 
 def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> dict:
     """Vérifications préalables de Proxmox, ou repli (tous les autres nœuds en ligne) si elles sont indisponibles."""
+    if isinstance(raw, dict) and "allowed-nodes" in raw:           # conteneurs : mêmes champs que les VM, avec des tirets
+        raw = {**raw, "allowed_nodes": raw["allowed-nodes"], "not_allowed_nodes": raw.get("not-allowed-nodes")}
     if not isinstance(raw, dict) or "allowed_nodes" not in raw:
         return {"preflight": False, "running": None, "allowed_nodes": [n for n in online_nodes if n != source],
                 "not_allowed": [], "local_disks": [], "local_resources": [],
@@ -50,9 +52,16 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
     def reasons_of(v: dict | None) -> list[str]:
         v = v or {}
         out = [f"stockage indisponible : {st}" for st in v.get("unavailable_storages", []) or []]
-        if v.get("unavailable_resources"):
+        if v.get("unavailable-resources") or v.get("unavailable_resources"):
             out.append("ressources locales non transférables")
-        out += [f"{k}" for k, val in v.items() if val and k not in ("unavailable_storages", "unavailable_resources")]
+        for b in v.get("blocking-ha-resources") or []:
+            if isinstance(b, dict):
+                rule = "règle d'affinité entre ressources" if b.get("cause") == "resource-affinity" else "règle d'affinité de nœud"
+                out.append(f"la HA bloque ce nœud ({b.get('sid')}, {rule})")
+        if v.get("guest-identity-unsupported"):
+            out.append("identité de la machine non prise en charge par ce nœud")
+        known = ("unavailable_storages", "unavailable-resources", "unavailable_resources", "blocking-ha-resources", "guest-identity-unsupported")
+        out += [f"{k}" for k, val in v.items() if val and k not in known]
         return out
 
     allowed = [n for n in raw.get("allowed_nodes", []) if n != source]

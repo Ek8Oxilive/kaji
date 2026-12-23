@@ -194,3 +194,23 @@ def test_audit_trail_without_secrets(api):
     log = c.get("/api/audit").json()[::-1]
     assert [(e["action"], e["status"]) for e in log] == [("migrate", "error"), ("migrate", "started"), ("migrate", "error")]
     assert "-> enzo2" in log[1]["detail"] and log[1]["upid"] == UPID and SECRET not in c.get("/api/audit").text
+
+
+# Forme réelle des conteneurs (`PVE/API2/LXC.pm`) : tirets ; raisons HA des VM et des conteneurs (`PVE/API2/Qemu.pm`).
+LXC_RAW = {"running": 1, "allowed-nodes": ["enzo3"],
+           "not-allowed-nodes": {"enzo2": {"blocking-ha-resources": [{"sid": "ct:200", "cause": "node-affinity"}]}}}
+
+
+def test_container_preflight_uses_the_hyphenated_keys():
+    p = shape_preflight(LXC_RAW, "enzo", ["enzo", "enzo2", "enzo3"])
+    assert p["preflight"] is True and p["running"] is True and p["allowed_nodes"] == ["enzo3"]
+    assert p["not_allowed"] == [{"node": "enzo2", "reasons": ["la HA bloque ce nœud (ct:200, règle d'affinité de nœud)"]}]
+
+
+def test_blockers_are_explained_not_shown_as_raw_keys():
+    raw = {"allowed_nodes": [], "not_allowed_nodes": {"enzo2": {
+        "blocking-ha-resources": [{"sid": "vm:101", "cause": "resource-affinity"}],
+        "unavailable-resources": ["hostpci0"], "guest-identity-unsupported": "x"}}}
+    reasons = shape_preflight(raw, "enzo", ["enzo", "enzo2"])["not_allowed"][0]["reasons"]
+    assert reasons == ["ressources locales non transférables", "la HA bloque ce nœud (vm:101, règle d'affinité entre ressources)",
+                       "identité de la machine non prise en charge par ce nœud"]
