@@ -400,6 +400,7 @@
  "Confirmation requise : Kaji ne signalera plus cette machine et ne la supprimera pas": "Confirmation required: Kaji will stop reporting this machine and will not delete it",
  "Sauvegarde de VM invalide": "Invalid VM backup",
  "Trop d'essais planifiés sur cette connexion": "Too many scheduled tests on this connection",
+ "Un essai de restauration est en cours ou sa copie est encore sur ce cluster : termine le nettoyage d'abord (Sauvegardes › Essais)": "A restore test is running or its copy is still on this cluster: finish cleaning up first (Backups › Tests)",
  "Une mise à jour du cluster est en cours : aucun essai de restauration": "A cluster update is in progress: no restore test",
  "Un élément à ajouter est déjà dans ce pool": "An item to add is already in this pool",
  "Un élément à retirer n'appartient pas à ce pool": "An item to remove does not belong to this pool",

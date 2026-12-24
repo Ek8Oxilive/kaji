@@ -443,6 +443,11 @@ def test_no_backup_is_only_said_when_everything_was_read(lab):
     assert restoretest.NO_BACKUP not in reasons(p)
 
 
+def test_a_right_that_is_not_propagated_does_not_prove_the_storage_list(lab):
+    ST["backups"], ST["perms"] = [], {"/storage": {"Datastore.Audit": 0}}      # 0 : droit sur `/storage` seul, un stockage peut manquer dans la liste
+    assert restoretest.NO_BACKUP not in reasons(_blocked(lab, restoretest.BLIND))
+
+
 def test_masked_backups_are_unreadable_not_absent(lab):
     ST["perms"] = {"/vms/100": {}, "/storage/nas": {"Datastore.AllocateSpace": 1}}
     p = _blocked(lab, restoretest.BLIND)
@@ -598,13 +603,14 @@ def test_failed_restore_that_left_an_unmarked_machine_is_reported_not_deleted(la
     _blocked(lab, restoretest.LEFTOVER)                                        # pas d'accumulation
 
 
-def test_restore_call_without_an_answer_still_looks_for_the_copy(lab):
+@pytest.mark.parametrize("lost", ["timeout", 595, 596])                          # 595 et plus : le nœud contacté n'a pas eu la réponse du nœud visé
+def test_restore_call_without_an_answer_still_looks_for_the_copy(lab, lost):
     """Proxmox a lancé la restauration mais la réponse s'est perdue : la copie doit être retrouvée et supprimée."""
     def restored_anyway():
         data = WRITES[-1][2]
         ST["guests"][117] = {"node": "a", "type": "qemu", "name": "x", "status": "stopped", "config": {"lock": "create"}}
         _task("a", "qmrestore", 117, lambda: ST["guests"][117].update(config=_restored(data)))
-    ST["on"]["POST /nodes/a/qemu"], ST["fail"]["POST /nodes/a/qemu"] = restored_anyway, "timeout"
+    ST["on"]["POST /nodes/a/qemu"], ST["fail"]["POST /nodes/a/qemu"] = restored_anyway, lost
     r = run(lab)
     assert (r["status"], r["cleanup"]) == ("failed", "done") and set(ST["guests"]) == {100}
 
@@ -762,10 +768,15 @@ def test_only_one_test_at_a_time(lab):
 def test_two_simultaneous_starts_create_one_copy(lab):
     conn = int(lab[1].rsplit("/", 1)[1])
 
+    async def slow(request):
+        await asyncio.sleep(0.002)                                             # sans attente, le second lancement ne commencerait qu'après le premier
+        return _handler(request)
+    factory = lambda **kw: ProxmoxClient(**kw, transport=httpx.MockTransport(slow))      # noqa: E731
+
     async def both():
         async def one():
             with Session(get_engine(), expire_on_commit=False) as db:
-                return await restoretest.start(db, BASE_FACTORY, conn, "x", vmid=100, node="a", storage="local-lvm")
+                return await restoretest.start(db, factory, conn, "x", vmid=100, node="a", storage="local-lvm")
         out = await asyncio.gather(one(), one(), return_exceptions=True)
         await asyncio.gather(*restoretest._tasks.values())
         return out
@@ -783,6 +794,8 @@ def test_stop_during_the_restore_waits_for_its_end(lab):
     assert c.post(f"{base}/restore-tests/{now['id']}/cleanup", json={"confirm": True}).status_code == 409
     time.sleep(0.05)
     assert c.get(f"{base}/restore-tests").json()["running"]                    # la tâche n'est pas annulée
+    with Session(get_engine()) as db:
+        assert restoretest.recover(db, service_factory(BASE_FACTORY)) == []    # essai vivant : le planificateur ne le « reprend » pas (il le nettoierait en pleine restauration)
     ST["hold"] = set()
     r = finished(lab)
     assert (r["status"], r["cleanup"]) == ("stopped", "done") and verbs() == [("POST", "/qemu"), ("DELETE", "/qemu/117")]
@@ -799,6 +812,12 @@ def _interrupted(lab, step, upid=None, cleanup="pending", outcome=None):
         db.add(row)
         db.commit()
         return row.id, marker
+
+
+def test_stop_is_refused_once_the_result_is_known(lab):
+    run_id, _ = _interrupted(lab, "delete", outcome="failed")                  # il ne reste que le nettoyage : rien à arrêter
+    r = lab[0].post(f"{lab[1]}/restore-tests/{run_id}/stop")
+    assert r.status_code == 409 and r.json()["detail"] == restoretest.NOT_RUNNING
 
 
 def _copy(marker, status="stopped", **config):
