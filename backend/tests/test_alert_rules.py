@@ -47,7 +47,7 @@ def test_create_list_update_delete_and_history_cleanup(api):
     r = create(c, cid)
     assert r.status_code == 201
     j = r.json()
-    assert j == {"id": j["id"], "name": "CPU haut", "kind": "cpu", "threshold": 80, "minutes": 5, "enabled": True, "has_webhook": False, "created_by": "admin"}
+    assert j == {"id": j["id"], "name": "CPU haut", "kind": "cpu", "threshold": 80, "minutes": 5, "enabled": True, "has_webhook": False, "open_ticket": False, "created_by": "admin"}
     assert c.get(u(cid, "/rules")).json() == [j]
     r = c.put(u(cid, f"/rules/{j['id']}"), json={**OK, "threshold": 90, "enabled": False})
     assert r.status_code == 200 and r.json()["threshold"] == 90 and r.json()["enabled"] is False

@@ -55,12 +55,18 @@ def _v5_branding_height(conn: Connection) -> None:
         add_column(conn, "app_branding", "logo_height INTEGER NOT NULL DEFAULT 48")
 
 
+def _v6_alert_ticket(conn: Connection) -> None:
+    if inspect(conn).has_table("alert_rules"):
+        add_column(conn, "alert_rules", "open_ticket BOOLEAN NOT NULL DEFAULT 0")      # tickets GLPI (#640) : décoché pour les règles existantes
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "schéma initial"),
     Migration(2, "épinglage du certificat Proxmox", _v2_tls_pin),
     Migration(3, "rôles des utilisateurs de Kaji", _v3_roles),
     Migration(4, "identité Proxmox dans l'audit", _v4_audit_identity),
     Migration(5, "taille du logo d'entreprise", _v5_branding_height),
+    Migration(6, "ticket GLPI par règle d'alerte", _v6_alert_ticket),
 ]
 
 

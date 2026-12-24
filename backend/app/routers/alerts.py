@@ -12,13 +12,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import alerts as engine
-from .. import audit
+from .. import audit, glpi
 from ..alertspec import MAX_RULES_PER_CONNECTION, RuleBody, check_rule
 from ..config import get_settings
 from ..crypto import decrypt, encrypt
 from ..db import get_db
 from ..isospec import check_public_literal, check_url
-from ..models import AdminUser, AlertEvent, AlertRule
+from ..models import AdminUser, AlertEvent, AlertRule, GlpiTicket
 from .auth import current_user
 from .connections import _get_or_404
 
@@ -32,7 +32,7 @@ def _iso(d: datetime | None) -> str | None:
 
 
 def _rule_out(r: AlertRule) -> dict:
-    return {"id": r.id, "name": r.name, "kind": r.kind, "threshold": r.threshold, "minutes": r.minutes, "enabled": bool(r.enabled), "has_webhook": bool(r.webhook_enc), "created_by": r.created_by}
+    return {"id": r.id, "name": r.name, "kind": r.kind, "threshold": r.threshold, "minutes": r.minutes, "enabled": bool(r.enabled), "has_webhook": bool(r.webhook_enc), "open_ticket": bool(r.open_ticket), "created_by": r.created_by}
 
 
 def _log(db, user, conn_id, action, target, st, detail=None):
@@ -76,10 +76,10 @@ def create_rule(body: RuleBody, conn_id: int, db: Session = Depends(get_db), use
     if (db.scalar(select(func.count()).select_from(AlertRule).where(AlertRule.conn_id == conn_id)) or 0) >= MAX_RULES_PER_CONNECTION:
         _refuse(db, user, conn_id, "alert-rule-create", body.name, f"{MAX_RULES_PER_CONNECTION} règles au plus par connexion", status.HTTP_409_CONFLICT)
     enc = _validated(db, user, conn_id, "alert-rule-create", body)
-    r = AlertRule(conn_id=conn_id, name=body.name, kind=body.kind, threshold=body.threshold, minutes=body.minutes, enabled=body.enabled, webhook_enc=enc, created_by=user.username)
+    r = AlertRule(conn_id=conn_id, name=body.name, kind=body.kind, threshold=body.threshold, minutes=body.minutes, enabled=body.enabled, webhook_enc=enc, open_ticket=bool(body.open_ticket), created_by=user.username)
     db.add(r)
     db.commit()
-    _log(db, user, conn_id, "alert-rule-create", r.name, "started", f"#{r.id} {r.kind} seuil {r.threshold} {r.minutes} min{', webhook défini' if enc else ''}")
+    _log(db, user, conn_id, "alert-rule-create", r.name, "started", f"#{r.id} {r.kind} seuil {r.threshold} {r.minutes} min{', webhook défini' if enc else ''}{', ticket GLPI' if r.open_ticket else ''}")
     return _rule_out(r)
 
 
@@ -92,8 +92,10 @@ def update_rule(body: RuleBody, conn_id: int, rid: int = Path(ge=1), db: Session
         r.webhook_enc = None
     elif enc is not None:
         r.webhook_enc = enc
+    if body.open_ticket is not None:
+        r.open_ticket = body.open_ticket
     db.commit()
-    _log(db, user, conn_id, "alert-rule-update", r.name, "started", f"#{r.id} {r.kind} seuil {r.threshold} {r.minutes} min{'' if r.enabled else ' (désactivée)'}")
+    _log(db, user, conn_id, "alert-rule-update", r.name, "started", f"#{r.id} {r.kind} seuil {r.threshold} {r.minutes} min{', ticket GLPI' if r.open_ticket else ''}{'' if r.enabled else ' (désactivée)'}")
     return _rule_out(r)
 
 
@@ -103,6 +105,7 @@ def delete_rule(conn_id: int, rid: int = Path(ge=1), confirm: StrictBool = Query
     if not confirm:
         _refuse(db, user, conn_id, "alert-rule-delete", r.name, "Suppression : renvoie la requête avec confirm=true", status.HTTP_400_BAD_REQUEST)
     name = r.name
+    glpi.forget(db, r.id)
     db.execute(delete(AlertEvent).where(AlertEvent.rule_id == r.id))
     db.delete(r)
     db.commit()
@@ -116,9 +119,10 @@ def list_events(conn_id: int, limit: int = Query(default=50, ge=1, le=200), db: 
     _get_or_404(db, conn_id)
     rules = {r.id: r for r in db.scalars(select(AlertRule).where(AlertRule.conn_id == conn_id))}
     rows = db.scalars(select(AlertEvent).where(AlertEvent.conn_id == conn_id).order_by(AlertEvent.id.desc()).limit(limit)).all()
+    tickets = {t.event_id: t for t in db.scalars(select(GlpiTicket).where(GlpiTicket.event_id.in_([e.id for e in rows])))}
     return [{"id": e.id, "rule_id": e.rule_id, "rule": rules[e.rule_id].name if e.rule_id in rules else "(règle supprimée)",
              "kind": rules[e.rule_id].kind if e.rule_id in rules else None, "subject": e.subject, "status": e.status, "since": _iso(e.since),
-             "fired_at": _iso(e.fired_at), "resolved_at": _iso(e.resolved_at), "value": e.value, "detail": e.detail} for e in rows]
+             "fired_at": _iso(e.fired_at), "resolved_at": _iso(e.resolved_at), "value": e.value, "detail": e.detail, "ticket": glpi.view(tickets.get(e.id))} for e in rows]
 
 
 @router.post("/rules/{rid}/test")

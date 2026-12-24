@@ -244,7 +244,7 @@ def test_migration_3_gives_existing_accounts_the_admin_role(tmp_path):
 
     from app import models  # noqa: F401
     from app.db import Base
-    from app.migrations import run_migrations
+    from app.migrations import MIGRATIONS, run_migrations
     e = create_engine(f"sqlite:///{tmp_path / 'kaji.db'}")
     Base.metadata.create_all(e)
     with e.begin() as c:
@@ -254,7 +254,7 @@ def test_migration_3_gives_existing_accounts_the_admin_role(tmp_path):
         c.execute(text("INSERT INTO schema_migrations VALUES (1, 'a', '2026-01-01'), (2, 'b', '2026-01-02')"))
     assert "role" not in {col["name"] for col in inspect(e).get_columns("admin_users")}
     r = run_migrations(e)
-    assert r["applied"] == [3, 4, 5] and r["backup"] is not None
+    assert r["applied"] == [m.version for m in MIGRATIONS if m.version > 2] and r["backup"] is not None
     with e.connect() as c:
         assert c.execute(text("SELECT username, role FROM admin_users")).one() == ("enzo", "admin")
     assert run_migrations(e)["applied"] == []                                                      # rejouable sans effet
