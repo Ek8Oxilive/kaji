@@ -107,7 +107,7 @@ TASK_TPL = re.compile(r"/api/connections/\{conn_id\}/tasks/\{node\}/\{upid\}(?:/
 def _expected(method: str, tpl: str, in_scope: bool) -> bool:
     if tpl.startswith(("/api/auth/", "/api/me/")):
         return True
-    if (method, tpl) == ("GET", "/api/connections") or (method == "GET" and tpl in ("/api/connections/{conn_id}/guests", "/api/connections/{conn_id}/events")):
+    if (method, tpl) == ("GET", "/api/connections") or (method == "GET" and tpl in ("/api/connections/{conn_id}/guests", "/api/connections/{conn_id}/events", "/api/connections/{conn_id}/backup-coverage")):
         return True
     if GUEST_TPL.fullmatch(tpl):
         return in_scope

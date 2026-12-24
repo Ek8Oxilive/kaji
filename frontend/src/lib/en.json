@@ -3136,5 +3136,19 @@
   "Aucun nœud en ligne à simuler.": "No online node to simulate.",
   "Nœuds témoins, non comptés (vote seulement) :": "Witness nodes, not counted (vote only):",
   "Nœuds hors ligne, non comptés : {nodes}": "Offline nodes, not counted: {nodes}",
-  "Calcul de mémoire seule : il ne vérifie ni le quorum, ni le stockage partagé, ni les règles HA.": "Memory-only calculation: it checks neither quorum, nor shared storage, nor HA rules."
+  "Calcul de mémoire seule : il ne vérifie ni le quorum, ni le stockage partagé, ni les règles HA.": "Memory-only calculation: it checks neither quorum, nor shared storage, nor HA rules.",
+  "Aucune sauvegarde": "No backup",
+  "Dernière sauvegarde il y a {days} j": "Last backup {days} d ago",
+  "dans aucun job planifié": "in no scheduled job",
+  "{count} machine(s) sans sauvegarde de moins de {days} j": "{count} machine(s) without a backup newer than {days} d",
+  "Voir la liste": "Show list",
+  "Ouvrir les sauvegardes": "Open backups",
+  "Certains stockages n'ont pas pu être lus : la liste peut être fausse.": "Some storages could not be read: the list may be wrong.",
+  "Sans sauvegarde": "Not backed up",
+  "Âge maximal (jours)": "Maximum age (days)",
+  "Toutes les machines ({total}) ont une sauvegarde de moins de {days} j.": "All machines ({total}) have a backup newer than {days} d.",
+  "{count} machine(s) sur {total}": "{count} machine(s) out of {total}",
+  "L'âge vient des fichiers présents sur les stockages de sauvegarde. Les modèles sont ignorés. Pour être averti, crée une règle « Sauvegarde trop ancienne ou absente » dans Tâches › Alertes.": "Age comes from the files on the backup storages. Templates are ignored. To be notified, create an \"Old or missing backup\" rule in Tasks › Alerts.",
+  "Sauvegarde trop ancienne ou absente": "Old or missing backup",
+  "j": "d"
 }

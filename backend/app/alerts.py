@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, pveidentity
+from . import audit, backupcoverage, pveidentity
 from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, read_measures
 from .config import get_settings
 from .crypto import decrypt
@@ -29,7 +29,10 @@ from .routers.cluster import Factory, _px
 log = logging.getLogger("kaji.alerts")
 ACTOR = "alertes"
 Notifier = Callable[[str, str, dict], Awaitable[bool]]
-LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœud hors ligne", "task_failed": "tâche en échec"}
+LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœud hors ligne", "task_failed": "tâche en échec", "backup": "sauvegarde"}
+BACKUP_EVERY = timedelta(minutes=10)                            # lire le contenu des stockages coûte cher : pas à chaque minute
+_BACKUPS: dict[int, tuple[datetime, dict]] = {}
+UNREADABLE = "Lecture impossible"
 
 
 async def _resolve(host: str) -> list[str]:
@@ -75,7 +78,14 @@ async def send_webhook(url: str, text: str, payload: dict) -> bool:
 
 def _message(rule: AlertRule, subject: str, value: int | None, state: str) -> str:
     what = LABEL.get(rule.kind, rule.kind)
-    if rule.kind in THRESHOLD_KINDS:
+    if rule.kind == "backup":
+        if subject == UNREADABLE:
+            base = "sauvegardes à nouveau lisibles" if state == "resolved" else "sauvegardes illisibles (droits du jeton ou stockages) : aucune surveillance possible"
+        elif state == "resolved":
+            base = f"{subject} : plus en défaut de sauvegarde"
+        else:
+            base = f"{subject} : " + ("aucune sauvegarde" if not value else f"dernière sauvegarde il y a {value} j (maximum {rule.threshold} j)")
+    elif rule.kind in THRESHOLD_KINDS:
         base = f"{what} {value} % sur {subject} (seuil {rule.threshold} %, depuis {rule.minutes} min)"
     else:
         base = f"{what} : {subject}"
@@ -98,12 +108,16 @@ async def _notify(db: Session, notifier: Notifier, rule: AlertRule, ev: AlertEve
 
 
 async def _threshold_rule(db: Session, notifier: Notifier, rule: AlertRule, m: dict, now: datetime, out: list) -> None:
-    current = breaches(rule.kind, rule.threshold, m)
     opened = {e.subject: e for e in db.scalars(select(AlertEvent).where(AlertEvent.rule_id == rule.id, AlertEvent.status.in_(("pending", "firing"))))}
+    if rule.kind == "backup" and m["backup"] is None:      # lecture impossible : on le SIGNALE, sans déclencher ni résoudre aucune machine
+        current = {s: e.value for s, e in opened.items()} | {UNREADABLE: 0}
+    else:
+        current = breaches(rule.kind, rule.threshold, m)
     for subject, value in current.items():
         ev = opened.get(subject)
         if ev is None:
-            ev = AlertEvent(rule_id=rule.id, conn_id=rule.conn_id, subject=subject, status="pending", since=now, value=value)
+            ev = AlertEvent(rule_id=rule.id, conn_id=rule.conn_id, subject=subject, status="pending", since=now, value=value,
+                            detail=m.get("labels", {}).get(subject) if rule.kind == "backup" else None)
             db.add(ev)
             opened[subject] = ev
         ev.value = value
@@ -141,6 +155,25 @@ async def _task_rule(db: Session, notifier: Notifier, rule: AlertRule, tasks, no
     db.commit()
 
 
+async def _backup_data(db: Session, factory: Factory, conn_id: int, resources, now: datetime) -> dict | None:
+    """Sauvegardes de la connexion (mises en cache `BACKUP_EVERY`) ; `None` si on ne peut rien conclure (rien de lisible, droits insuffisants)."""
+    cached = _BACKUPS.get(conn_id)
+    if cached and timedelta() <= now - cached[0] < BACKUP_EVERY:
+        return cached[1]
+
+    async def px(path, /, **params):
+        return await _px(db, factory, conn_id, "get", path, **params)
+    try:
+        data = await backupcoverage.collect(px, resources)
+    except Exception:
+        log.exception("alertes: sauvegardes")
+        return None
+    if backupcoverage.blind(data):
+        return None
+    _BACKUPS[conn_id] = (now, data)
+    return data
+
+
 async def evaluate(db: Session, factory: Factory, now: datetime | None = None, notifier: Notifier = send_webhook) -> list[dict]:
     """Évalue toutes les règles actives ; renvoie les changements d'état (déclenchée, résolue)."""
     now = now or datetime.now(timezone.utc)
@@ -160,6 +193,11 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                 log.exception("alertes: lecture")
                 continue
             m = read_measures(resources)
+            if any(r.kind == "backup" for r in group):
+                data = await _backup_data(db, factory, conn_id, resources, now)
+                m["backup"] = None if data is None else (data, now)
+                if data is not None:
+                    m["labels"] = {f"{'VM' if g['type'] == 'qemu' else 'CT'} {g['vmid']}": g["name"] for g in data["guests"]}
             for rule in group:
                 try:
                     if rule.kind == "task_failed":

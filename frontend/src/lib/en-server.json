@@ -607,5 +607,9 @@
  "nœud témoin (vote seulement)": "witness node (voting only)",
  "Impossible : au moins un nœud doit rester capable de porter des machines": "Not possible: at least one node must remain able to host machines",
  "Ce nœud porte déjà des machines : elles y restent. Confirme pour le désigner témoin quand même": "This node already hosts machines: they stay there. Confirm to make it a witness anyway",
- "Ce nœud n'est pas témoin": "This node is not a witness"
+ "Ce nœud n'est pas témoin": "This node is not a witness",
+  "Stockage inactif": "Inactive storage",
+  "Droits insuffisants pour voir toutes les sauvegardes": "Not enough permissions to see all backups",
+  "Nœud hors ligne": "Node offline",
+  "Âge maximal obligatoire : 1 à 365 (jours)": "Maximum age required: 1 to 365 (days)"
 }
