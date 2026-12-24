@@ -3,6 +3,8 @@
 Menu « Mises à jour » (`#/updates`) : paquets à mettre à jour par nœud, actualisation de la liste, mise à jour vérifiée. Le tableau de
 bord affiche un avis (nœud, nombre de paquets, lien) dès qu'au moins un paquet est disponible.
 
+Pour enchaîner tous les nœuds (vider, mettre à jour, redémarrer, remettre) : `mise-a-jour-cluster.md`.
+
 ## Utilisation
 1. « Actualiser la liste » (`apt update`, droit `Sys.Modify` sur `/nodes`).
 2. Migrer ou arrêter **toutes** les VM et tous les conteneurs du nœud (le conteneur de Kaji aussi : migre-le d'abord).

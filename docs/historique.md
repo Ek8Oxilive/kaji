@@ -275,3 +275,8 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - Essayé avec un vrai Zabbix 7.0.33 jetable (Docker), à travers le Caddy de Kaji, faux Proxmox. Il a trouvé deux fautes que le YAML seul cachait : `error_handler_params` est un texte (pas une liste) et `#{$MACRO}` n'est pas accepté dans `count()`.
 - Pièges Zabbix : vérification TLS désactivée par défaut ; `SSLCALocation` est un dossier à noms hachés ; en conteneur, l'autorité doit être en `644` sinon le serveur ne démarre pas ; `{ITEM.LASTVALUE}` tronqué à 20 caractères sans `regsub` ; ressources découvertes désactivées dès qu'elles manquent (d'où `DISABLE_NEVER`).
 - `alerts.LAST_EVALUATED` : heure de la dernière évaluation complète par connexion (mémoire), pour ne pas dire « 0 alerte » quand elles ne tournent plus.
+## 2026-12-24 : mise à jour du cluster nœud par nœud (#635)
+- `app/clusterupdate.py` + page « Mises à jour » : vérifications préalables, puis par nœud vider (mode maintenance), terminal `root@pam`, redémarrer, contrôler quorum et Ceph, remettre. État dans `cluster_updates`, arrêt au moindre problème, reprise à la main.
+- L'API de Proxmox n'installe aucun paquet : Kaji s'arrête à chaque nœud, il ne tape rien dans le terminal root.
+- Arrêt : plus aucune écriture (`request_stop(..., cancel_task=False)`, la migration déjà partie se termine). Un redémarrage demandé n'est jamais renvoyé sur un doute.
+- Faux Proxmox seulement ; aucun nœud vidé, mis à jour ni redémarré en réel, rien de redéployé.
