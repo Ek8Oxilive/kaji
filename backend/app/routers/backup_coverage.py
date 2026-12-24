@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .. import roles, scope
-from ..backupcoverage import collect, problems
+from ..backupcoverage import blind, collect, problems
 from ..db import get_db
 from ..deps import get_client_factory
 from ..models import AdminUser
@@ -30,8 +30,10 @@ async def backup_coverage(conn_id: int, days: int = Query(default=7, ge=1, le=36
         outside = {r.get("vmid") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else None
     except HTTPException:
         outside = None
-    items = problems(data, days, datetime.now(timezone.utc))
+    unsure = blind(data)                                        # lecture impossible : aucune machine n'est accusée
+    items = [] if unsure else problems(data, days, datetime.now(timezone.utc))
     for i in items:
         i["in_job"] = None if outside is None else i["vmid"] not in outside
-    return {"days": days, "total": len(data["guests"]), "items": items, "complete": not data["unreadable"],
+    return {"days": days, "total": len(data["guests"]), "items": items, "complete": not unsure and not data["unreadable"],
+            "blind": unsure, "no_storage": data["no_storage"],
             "unreadable": [] if limits is not None else data["unreadable"]}     # noms de stockages et de nœuds : hors périmètre

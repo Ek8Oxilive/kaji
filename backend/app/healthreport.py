@@ -174,12 +174,13 @@ async def _backup_section(say: Say, row: HealthReport, client, resources, now: d
         where = " / ".join(x for x in (u["node"], u["storage"]) if x)
         s.lines.append(Line("unread", say("{where} : sauvegardes non lues en entier (nœud hors ligne, stockage en panne ou droits insuffisants)",
                                           "{where}: backups not fully read (node offline, storage failing or missing privileges)", where=where)))
+    if data["hidden"]:
+        s.lines.append(Line("unread", say("Aucun stockage de sauvegarde visible : droits du jeton insuffisants pour les voir.", "No backup storage visible: the token lacks the privileges to see them.")))
     if blind(data):                                                       # rien ne permet de conclure : aucune machine n'est accusée à tort
         s.lines.append(Line("unread", say("Lecture impossible : aucune machine n'est déclarée sans sauvegarde.", "Could not be read: no machine is reported as lacking a backup.")))
         return s
-    if data["read"] == 0 and data["guests"]:                              # aucun stockage listé : aucun configuré, ou tous cachés au jeton
-        s.lines.append(Line("warn", say("Aucun stockage de sauvegarde visible (aucun configuré, ou droits insuffisants).", "No backup storage visible (none configured, or missing privileges).")))
-        return s
+    if data["no_storage"]:
+        s.lines.append(Line("warn", say("Aucun stockage de sauvegarde configuré sur ce cluster.", "No backup storage is configured on this cluster.")))
     for p in problems(data, row.backup_days, now):
         who = f"{'VM' if p['type'] == 'qemu' else 'CT'} {p['vmid']}" + (f" ({p['name']})" if p["name"] else "")
         if p["status"] == "none":
