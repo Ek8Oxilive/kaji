@@ -53,7 +53,7 @@ def handler(request: httpx.Request) -> httpx.Response:
         return ok([{"type": "cluster", "name": "c", "quorate": STATE["quorate"]},
                    *[{"type": "node", "name": n, "online": d["online"], "ip": f"10.0.0.{i + 1}"} for i, (n, d) in enumerate(STATE["nodes"].items())]])
     if path == "/cluster/resources":
-        return ok([*[{"type": "node", "node": n, "status": "online"} for n in STATE["nodes"]], *STATE["guests"]])
+        return ok([*[{"type": "node", "node": n, "status": "online" if STATE["nodes"][n]["online"] else "offline"} for n in STATE["nodes"]], *STATE["guests"]])
     if path == "/cluster/tasks":
         return ok(STATE["tasks"])
     if path == "/cluster/ha/status/current":
@@ -97,12 +97,13 @@ class FakeMaintenance:
     """Le mode maintenance vu de l'orchestration : vider, remettre, arrêter. Les machines changent de nœud dans le faux Proxmox."""
 
     def __init__(self):
-        self.run, self.calls, self.fail_drain, self.stuck = None, [], None, {}
+        self.run, self.calls, self.fail_drain, self.stuck, self.planned = None, [], None, {}, []
 
     def open_run(self, db, conn_id):
         return self.run if self.run and not self.run.closed else None
 
     async def build_plan(self, db, factory, conn_id, node, **kw):
+        self.planned.append(node)
         machines = [{"vmid": g["vmid"], "type": g["type"], "name": g.get("name"), "running": g["status"] == "running", "target": "n2",
                      "mode": None if g["vmid"] in self.stuck else "live", "reason": self.stuck.get(g["vmid"])}
                     for g in STATE["guests"] if g["node"] == node]
@@ -153,6 +154,8 @@ def env(client, monkeypatch):
     monkeypatch.setattr(cu, "maintenance", m)
     monkeypatch.setattr(cu, "spawn", lambda run_id, f, user: spawned.append(run_id))
     monkeypatch.setattr(cu, "POLL", 0)
+    for name, value in (("HEALTH_TIMEOUT", 0), ("REBOOT_TIMEOUT", 5), ("TASK_TIMEOUT", 5), ("MAINTENANCE_TIMEOUT", 5)):
+        monkeypatch.setattr(cu, name, value)                # une protection cassée doit faire échouer le test, pas le bloquer
     refresh = Session.refresh
     monkeypatch.setattr(Session, "refresh", lambda self, obj, *a, **k: None if isinstance(obj, SimpleNamespace) else refresh(self, obj, *a, **k))
     app.dependency_overrides[get_client_factory] = factory
@@ -234,6 +237,17 @@ def test_old_backup_blocks_unless_accepted(env):
     assert start(env, accept=("kaji_outside", "backups")).status_code == 202
 
 
+@pytest.mark.parametrize("break_it", [
+    lambda: STATE.update(perms={**STATE["perms"]}, fail={("GET", "/nodes/n3/storage"): 500}),
+    lambda: STATE["nodes"]["n3"].update(online=0),
+])
+def test_partly_unreadable_backups_are_unknown_not_missing(env, break_it):
+    STATE["guests"], STATE["backup_age"] = [guest()], 30 * 86400
+    break_it()
+    found = codes(checks(env))
+    assert "backups_unknown" in found and "backups" not in found
+
+
 def test_two_nodes_need_acceptance_and_ha_forbids_it(env):
     del STATE["nodes"]["n3"]
     assert "quorum_loss" in codes(checks(env))
@@ -282,7 +296,7 @@ def test_witness_node_goes_first_and_is_never_drained(env):
     start(env)
     run = run_engine(env)
     assert run["nodes"][0] == {**run["nodes"][0], "node": "n3", "witness": True} and run["wait"] == "upgrade"
-    assert env.m.calls == []
+    assert env.m.calls == [] and "n3" not in env.m.planned      # ni à la vérification, ni pendant la mise à jour
 
 
 def test_up_to_date_node_is_skipped_without_any_move_or_reboot(env):
@@ -420,6 +434,19 @@ def test_stop_means_no_further_write(env, when):
     run = run_engine(env)
     assert run["status"] == "stopped" and reboots() == []
     assert len(WRITES) <= seen[0] + (1 if when[0] == "POST" else 0)          # au plus la demande déjà en train de partir
+
+
+def test_stop_during_the_read_that_precedes_the_first_write(env):
+    start(env)
+    STATE["on"] = lambda method, path: _stop(env) if path == "/cluster/status" else None
+    assert run_engine(env)["status"] == "stopped" and WRITES == []
+
+
+def _stop(env):
+    with Session(get_engine()) as db:
+        run = db.get(ClusterUpdate, env.spawned[-1])
+        if run.status == "running":
+            cu.request_stop(db, run, "admin")
 
 
 def test_stop_route_stops_maintenance_without_cancelling_its_task(env):

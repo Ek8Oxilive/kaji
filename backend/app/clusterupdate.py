@@ -183,7 +183,11 @@ async def preflight(db: Session, factory: Factory, conn_id: int, *, backup_days:
             _check(checks, "backups_unknown", "block", accept="backups")
         else:
             late = problems(data, backup_days, datetime.now(timezone.utc))
-            _check(checks, "backups", "block" if late else "ok", detail=", ".join(str(g["vmid"]) for g in late[:40]), accept="backups" if late else None)
+            if late and data["unreadable"]:                 # lecture partielle : « pas vue » ne veut pas dire « aucune sauvegarde »
+                _check(checks, "backups_unknown", "block", detail=", ".join(sorted({u["message"] for u in data["unreadable"]})), accept="backups")
+                late = None
+            if late is not None:
+                _check(checks, "backups", "block" if late else "ok", detail=", ".join(str(g["vmid"]) for g in late[:40]), accept="backups" if late else None)
     except HTTPException as e:
         _check(checks, "backups_unknown", "block", detail=str(e.detail), accept="backups")
 
