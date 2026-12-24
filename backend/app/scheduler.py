@@ -104,7 +104,7 @@ async def run_due(db: Session, factory: Factory, now_utc: datetime | None = None
 async def loop(factory: Factory, session_factory, interval: float = 20.0, alerts_every: float = 60.0) -> None:
     """Réveille le planificateur toutes les `interval` secondes (la minute est dédoublonnée par `last_key`) et évalue les alertes toutes les `alerts_every` secondes
     (lot #413). Une erreur de l'un n'empêche jamais l'autre ni la boucle."""
-    from . import alerts
+    from . import alerts, healthreport
     last_alerts = -alerts_every                                 # première évaluation tout de suite
     while True:
         try:
@@ -114,6 +114,13 @@ async def loop(factory: Factory, session_factory, interval: float = 20.0, alerts
             raise
         except Exception:                                       # jamais de plantage de la boucle
             log.exception("planificateur")
+        try:
+            with session_factory() as db:
+                await healthreport.run_due(db, factory)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("rapport de santé")
         if time.monotonic() - last_alerts >= alerts_every:
             last_alerts = time.monotonic()
             try:

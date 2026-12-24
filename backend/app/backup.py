@@ -180,6 +180,12 @@ def verify(db_path: Path, secret_key: str, token_keys: list[str] | None = None) 
                 rep.problem(f"{len(hooks) - ok_hooks} webhook(s) d'alerte illisible(s) avec cette clé.")
         else:
             rep.line("Règles d'alerte : table absente (base d'une version plus ancienne)")
+        if "health_reports" in tables:                                          # rapport de santé (#628) : mot de passe SMTP et adresse Teams, même clé
+            blobs = [c for row in db.execute("SELECT smtp_password_enc, teams_url_enc FROM health_reports") for c in row if c]
+            ok_blobs = sum(1 for c in blobs if _readable(secret_key, c))
+            rep.line(f"Secrets du rapport de santé : {len(blobs)} ; déchiffrés : {ok_blobs}/{len(blobs)}")
+            if ok_blobs != len(blobs):
+                rep.problem(f"{len(blobs) - ok_blobs} secret(s) du rapport de santé illisible(s) avec cette clé (à ressaisir dans la page Tâches).")
         if "user_totp" in tables:                                               # double authentification de connexion (lot #444) : secrets chiffrés avec la même clé
             totp = list(db.execute("SELECT secret_enc FROM user_totp"))
             ok_totp = sum(1 for (c,) in totp if _readable(secret_key, c))
