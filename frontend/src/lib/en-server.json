@@ -740,5 +740,11 @@
  "Des vérifications préalables bloquent la mise à jour : relis-les": "Pre-checks block the update: read them again",
  "Cette mise à jour n'attend rien": "This update is not waiting for anything",
  "Cette mise à jour est terminée": "This update is finished",
- "Arrête d'abord la mise à jour": "Stop the update first"
+ "Arrête d'abord la mise à jour": "Stop the update first",
+ "5 jetons de supervision au plus : révoque celui qui ne sert plus": "5 monitoring tokens at most: revoke the one you no longer use",
+ "Un jeton de supervision porte déjà ce nom": "A monitoring token already has this name",
+ "Jeton de supervision inconnu": "Unknown monitoring token",
+ "Révocation : renvoie la requête avec confirm=true (Zabbix ne pourra plus lire Kaji avec ce jeton)": "Revocation: resend the request with confirm=true (Zabbix will no longer be able to read Kaji with this token)",
+ "Jeton de supervision absent ou invalide": "Missing or invalid monitoring token",
+ "Trop de lectures : 30 par minute au plus": "Too many reads: 30 per minute at most"
 }

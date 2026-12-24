@@ -65,6 +65,8 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `backend/app/metricsspec.py` — Serveurs de métriques Proxmox (Datacenter → Metric Server : InfluxDB, Graphite, OpenTelem…
 - `backend/app/migrations.py` — Migrations de schéma : versionnées, sauvegardées, transactionnelles
 - `backend/app/models.py` — Tables de la base (SQLAlchemy)
+- `backend/app/monitoring.py` — Supervision par un outil externe (Zabbix, #639) : jeton dédié et mesures en cache. La rou…
+- `backend/app/monitoringspec.py` — Supervision par un outil externe (Zabbix, #639) : mise en forme de la réponse, fonctions…
 - `backend/app/monitorspec.py` — Moniteur QEMU d'une VM (`qm monitor`), EN LECTURE SEULE : liste blanche de commandes « in…
 - `backend/app/networkspec.py` — Réseau d'un nœud et pare-feu Proxmox (lecture seule) : mise en forme tolérante, en liste…
 - `backend/app/networkwrite.py` — Réseau d'un nœud en écriture : bridges, bonds, VLAN et cartes (Linux uniquement), **en at…
@@ -176,6 +178,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `backend/app/routers/metrics_servers.py` — Serveurs de métriques (Datacenter → Metric Server) : lister, ajouter, modifier, supprimer… — GET,POST /metrics/servers; GET,PUT,DELETE /metrics/servers/{sid}
 - `backend/app/routers/migrate.py` — Migration d'une VM ou d'un LXC vers un autre nœud du cluster — GET,POST //guests/{node}/{gtype}/{vmid}/migrate
 - `backend/app/routers/monitor.py` — Moniteur QEMU d'une VM en lecture seule (`qm monitor`, commandes « info … » seulement), l… — GET,POST //guests/{node}/qemu/{vmid}/monitor
+- `backend/app/routers/monitoring.py` — Supervision par un outil externe (Zabbix, #639) : la route que Zabbix lit, et ses jetons… — GET /api/monitoring/status; GET,POST /api/monitoring/tokens; DELETE /api/monitoring/tokens/{token_id}
 - `backend/app/routers/net_write.py` — Réseau d'un nœud en écriture : préparer (en attente), appliquer, annuler. Validation et v… — POST /nodes/{node}/network/interfaces; PUT,DELETE /nodes/{node}/network/interfaces/{iface}; POST /nodes/{node}/network/apply; POST /nodes/{node}/network/revert
 - `backend/app/routers/nets.py` — Ajout et retrait de cartes réseau d'une VM ou d'un LXC — POST //guests/{node}/{gtype}/{vmid}/nets; DELETE //guests/{node}/{gtype}/{vmid}/nets/{key}
 - `backend/app/routers/network.py` — Réseau d'un nœud et pare-feu (LECTURE SEULE). Les écritures sont à risque élevé : banc d'… — GET /nodes/{node}/network; GET /firewall/cluster; GET /firewall/cluster/ipsets/{name}; GET /firewall/cluster/groups/{name}; GET /firewall/nodes/{node}; GET /firewall/guests/{node}/{gtype}/{vmid}
@@ -309,6 +312,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/components/MetricsServers.tsx` — Datacenter → Metric Server : InfluxDB, Graphite, OpenTelemetry. Secrets jamais relus : ch…
 - `frontend/src/components/Modal.tsx` — Fenêtre de formulaire : Échap ou clic à l'extérieur pour fermer ; erreur affichée dans la…
 - `frontend/src/components/MonitorTab.tsx` — Onglet « Moniteur » (VM) : le moniteur QEMU en LECTURE SEULE. Seules les commandes « info…
+- `frontend/src/components/MonitoringDialog.tsx` — Supervision par Zabbix (administrateurs) : adresse à lire, modèle à importer, jetons dédi…
 - `frontend/src/components/NetWriteDialog.tsx` — Réseau d'un nœud : préparer (en attente), appliquer, annuler. Chaque action montre d'abor…
 - `frontend/src/components/NewMachineChooser.tsx` — exporte NewMachineChooser
 - `frontend/src/components/NodeAcme.tsx` — Certificats automatiques (ACME). Contacte une autorité extérieure : adresse de contact tr…
@@ -436,6 +440,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `frontend/src/lib/types/snapshots.ts` — exporte OldSnapshot, OldSnapshots
 - `frontend/src/lib/types/stockage-config.ts` — exporte StorageKind, StorageConfig, FieldKind, FieldDef, KINDS, CONTENT_LABEL
 - `frontend/src/lib/types/stockage.ts` — exporte StorageContent, StorageRow, StorageVolume
+- `frontend/src/lib/types/supervision.ts` — exporte MonitoringToken, MonitoringTokens, NewMonitoringToken
 - `frontend/src/lib/types/systeme.ts` — exporte Section, Repo, RepoInfo, ServiceAction, Service, NodeSystem, SyslogLines
 - `frontend/src/lib/types/taches.ts` — exporte TaskState, TaskRow, TaskList, TaskDetail, TaskLine
 - `frontend/src/lib/types/tfa.ts` — exporte TfaEntry, TfaUser, TotpSetup, TFA_PHRASE, USERID, ENTRY_ID
@@ -588,6 +593,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/api/sso.md` — SSO par OpenID Connect (jalon J2, ticket #443)
 - `docs/api/stockage-config.md` — Configuration des stockages (ajouter, modifier, retirer)
 - `docs/api/stockage.md` — Stockage (lecture seule)
+- `docs/api/supervision-zabbix.md` — Supervision par Zabbix (#639)
 - `docs/api/systeme-noeud.md` — Système d'un nœud (M11, lecture seule)
 - `docs/api/taches.md` — Journal des tâches (lecture seule)
 - `docs/api/telechargement.md` — Téléverser ou télécharger une ISO, un modèle, une image

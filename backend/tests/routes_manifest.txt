@@ -65,6 +65,7 @@ DELETE /api/kaji-users/{user_id}
 DELETE /api/kaji-users/{user_id}/scope
 DELETE /api/kaji-users/{user_id}/totp
 DELETE /api/me/proxmox-tokens/{conn_id}
+DELETE /api/monitoring/tokens/{token_id}
 GET /api/audit
 GET /api/auth-settings
 GET /api/auth/ldap/status
@@ -204,6 +205,8 @@ GET /api/health
 GET /api/kaji-users
 GET /api/kaji-users/{user_id}/scope
 GET /api/me/proxmox-tokens
+GET /api/monitoring/status
+GET /api/monitoring/tokens
 PATCH /api/connections/{conn_id}
 PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/disks/{key}/options
 PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/options
@@ -366,6 +369,7 @@ POST /api/connections/{conn_id}/storage-config
 POST /api/connections/{conn_id}/test
 POST /api/dashboards
 POST /api/kaji-users
+POST /api/monitoring/tokens
 PUT /api/auth-settings/{provider}
 PUT /api/branding
 PUT /api/connections/{conn_id}/access/acl

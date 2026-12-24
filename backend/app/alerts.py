@@ -37,6 +37,7 @@ SNAPSHOT_RETRY = timedelta(minutes=2)                           # lecture incomp
 SNAPSHOT_BUDGET = 20.0                                          # secondes : la boucle exécute aussi les actions planifiées, à la minute
 _SNAPSHOTS: dict[int, tuple[datetime, dict]] = {}
 UNREADABLE = "Lecture impossible"
+LAST_EVALUATED: dict[int, datetime] = {}                        # connexion → dernière évaluation complète : la supervision (`app/monitoring.py`) sait si les alertes sont à jour
 
 
 async def _resolve(host: str) -> list[str]:
@@ -263,6 +264,7 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                 m["snapshot"] = None if data is None else (data, now)
                 if data is not None:
                     m.setdefault("labels", {})["snapshot"] = {guest_subject(g): g["name"] for g in data["guests"]} | {UNREADABLE: f"{len(data['unreadable'])} machine(s) non lue(s)" if data["unreadable"] else "droits du jeton insuffisants"}
+            complete = True
             for rule in group:
                 try:
                     if rule.kind == "task_failed":
@@ -270,6 +272,9 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                     else:
                         await _threshold_rule(db, notifier, rule, m, now, out)
                 except Exception:
+                    complete = False
                     db.rollback()
                     log.exception("alertes: règle %s", rule.id)
+            if complete:
+                LAST_EVALUATED[conn_id] = now
     return out
