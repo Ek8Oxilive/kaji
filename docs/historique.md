@@ -269,3 +269,9 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - `app/maintenance.py` (service, réutilisé par la mise à jour du cluster) : vider un nœud, remettre les machines, une à la fois, arrêt au premier échec, état en base (`maintenance_runs`, `maintenance_items`), une seule maintenance ouverte par connexion.
 - Piège : après redémarrage, la machine en cours de migration est verrouillée chez Proxmox ; la reprise suit la tâche au lieu de la classer « reste sur place ».
 - Faux Proxmox seulement ; aucune migration réelle, rien de redéployé.
+
+## 2026-12-24 : lien Zabbix (#639)
+- `GET /api/monitoring/status` (jeton dédié `kajimon_…`, empreinte seule en base, table `monitoring_tokens`, sans migration) ; `app/monitoring.py` (cache, une mesure à la fois par connexion), `app/monitoringspec.py` (états, valeurs `null` si non fiables) ; réglage dans « Compte » ; modèle `frontend/public/zabbix/kaji-zabbix-7.0.yaml`.
+- Essayé avec un vrai Zabbix 7.0.33 jetable (Docker), à travers le Caddy de Kaji, faux Proxmox. Il a trouvé deux fautes que le YAML seul cachait : `error_handler_params` est un texte (pas une liste) et `#{$MACRO}` n'est pas accepté dans `count()`.
+- Pièges Zabbix : vérification TLS désactivée par défaut ; `SSLCALocation` est un dossier à noms hachés ; en conteneur, l'autorité doit être en `644` sinon le serveur ne démarre pas ; `{ITEM.LASTVALUE}` tronqué à 20 caractères sans `regsub` ; ressources découvertes désactivées dès qu'elles manquent (d'où `DISABLE_NEVER`).
+- `alerts.LAST_EVALUATED` : heure de la dernière évaluation complète par connexion (mémoire), pour ne pas dire « 0 alerte » quand elles ne tournent plus.

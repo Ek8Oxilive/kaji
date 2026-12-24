@@ -33,6 +33,7 @@ LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœ
 BACKUP_EVERY = timedelta(minutes=10)                            # lire le contenu des stockages coûte cher : pas à chaque minute
 _BACKUPS: dict[int, tuple[datetime, dict]] = {}
 UNREADABLE = "Lecture impossible"
+LAST_EVALUATED: dict[int, datetime] = {}                        # connexion → dernière évaluation complète : la supervision (`app/monitoring.py`) sait si les alertes sont à jour
 
 
 async def _resolve(host: str) -> list[str]:
@@ -213,6 +214,7 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                 m["backup"] = None if data is None else (data, now)
                 if data is not None:
                     m["labels"] = {f"{'VM' if g['type'] == 'qemu' else 'CT'} {g['vmid']}": g["name"] for g in data["guests"]}
+            complete = True
             for rule in group:
                 try:
                     if rule.kind == "task_failed":
@@ -220,6 +222,9 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                     else:
                         await _threshold_rule(db, notifier, rule, m, now, out)
                 except Exception:
+                    complete = False
                     db.rollback()
                     log.exception("alertes: règle %s", rule.id)
+            if complete:
+                LAST_EVALUATED[conn_id] = now
     return out
