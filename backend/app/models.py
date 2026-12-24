@@ -319,3 +319,43 @@ class WitnessNode(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     connection_id: Mapped[int] = mapped_column(Integer, index=True)
     node: Mapped[str] = mapped_column(String(64))
+
+
+class MaintenanceRun(Base):
+    """Une mise en maintenance d'un nœud (`app/maintenance.py`) : ouverte tant que `closed` est faux. Survit à un redémarrage de Kaji (nouvelle table : pas de migration)."""
+
+    __tablename__ = "maintenance_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    node: Mapped[str] = mapped_column(String(64))
+    phase: Mapped[str] = mapped_column(String(8), default="drain")           # drain | restore
+    status: Mapped[str] = mapped_column(String(12), default="running")       # running | ok | stopped | failed | interrupted
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    cancel_task: Mapped[bool] = mapped_column(Boolean, default=True)        # à l'arrêt : annuler aussi la migration en cours
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    with_local_disks: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class MaintenanceItem(Base):
+    """Une machine d'une maintenance : son nœud d'origine, sa destination et où elle en est."""
+
+    __tablename__ = "maintenance_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(Integer, index=True)
+    pos: Mapped[int] = mapped_column(Integer)                                 # ordre de migration
+    vmid: Mapped[int] = mapped_column(Integer)
+    gtype: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    was_running: Mapped[bool] = mapped_column(Boolean, default=False)
+    live_ok: Mapped[bool] = mapped_column(Boolean, default=False)           # la coupure d'une machine en marche a été confirmée
+    origin: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(64), nullable=True)   # nœud de la tâche en cours
+    status: Mapped[str] = mapped_column(String(10), default="pending")      # pending | migrating | moved | returned | stayed | failed
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    upid: Mapped[str | None] = mapped_column(String(300), nullable=True)

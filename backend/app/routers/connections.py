@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
 from ..deps import get_client_factory
-from ..models import AdminUser, Connection, HealthReport, ServiceToken, UserToken, WitnessNode
+from ..models import AdminUser, Connection, HealthReport, MaintenanceItem, MaintenanceRun, ServiceToken, UserToken, WitnessNode
 from ..proxmox import ProxmoxClient
 from .auth import current_user
 
@@ -212,6 +212,8 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
     db.execute(delete(ServiceToken).where(ServiceToken.conn_id == conn_id))    # ni son jeton de service
     db.execute(delete(HealthReport).where(HealthReport.conn_id == conn_id))    # ni son rapport de santé (secrets d'envoi compris)
     db.execute(delete(WitnessNode).where(WitnessNode.connection_id == conn_id))  # ni ses nœuds témoins
+    db.execute(delete(MaintenanceItem).where(MaintenanceItem.run_id.in_(select(MaintenanceRun.id).where(MaintenanceRun.connection_id == conn_id))))
+    db.execute(delete(MaintenanceRun).where(MaintenanceRun.connection_id == conn_id))     # ni ses maintenances (l'identifiant de connexion peut être réutilisé)
     db.commit()
     audit.record(db, username=user.username, connection_id=None, action="connection-delete", target=name, status="started", detail=f"#{conn_id}")
 
