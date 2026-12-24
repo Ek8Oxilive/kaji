@@ -275,3 +275,7 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - L'API de Proxmox n'installe aucun paquet : Kaji s'arrête à chaque nœud, il ne tape rien dans le terminal root.
 - Arrêt : plus aucune écriture (`request_stop(..., cancel_task=False)`, la migration déjà partie se termine). Un redémarrage demandé n'est jamais renvoyé sur un doute.
 - Faux Proxmox seulement ; aucun nœud vidé, mis à jour ni redémarré en réel, rien de redéployé.
+## 2026-12-24 : vieux snapshots, liste et alerte (#638)
+- Onglet « Vieux snapshots » de « Sauvegardes », règle d'alerte `snapshot`, `GET …/old-snapshots` (`docs/api/vieux-snapshots.md`). `VM.Audit` suffit : le jeton de service convient.
+- Proxmox ne donne jamais la place prise par les disques d'un snapshot (code source lu) ; seulement le volume d'état mémoire. `snaptime` vaut `0` quand la date manque.
+- Alerte d'une machine non lue : gelée (ni déclenchée ni résolue), signalée par « Lecture impossible ». Faux Proxmox seulement, 28 mutations tuées ; ni essai réel, ni redéploiement, ni capture.
