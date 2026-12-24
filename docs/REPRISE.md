@@ -3,8 +3,9 @@
 Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perdre aucune fonction de l'interface Proxmox**. Détail et preuves : `grep -i mot docs/historique.md`. **Une session neuve par lot.**
 
 ## État (2026-12-24)
-- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). #628 : rapport de santé hebdomadaire par mail / Teams (`docs/api/rapport-sante.md`), faux serveurs seulement. Lots précédents : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel. « Compte » : page `#/account`.
+- Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). #628 : rapport de santé hebdomadaire par mail / Teams (`docs/api/rapport-sante.md`), faux serveurs seulement. #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel. « Compte » : page `#/account`.
 - #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`) ; #635 : mise à jour du cluster nœud par nœud (`docs/api/mise-a-jour-cluster.md`, paquets installés à la main dans le terminal root@pam). Faux Proxmox seulement.
+- #640 : tickets GLPI sur alerte (`docs/api/tickets-glpi.md`, migration 6), faux GLPI seulement.
 - Passe du 23/12 (#619 à #623, faux Proxmox seulement) : tâches actives reconnues, Ceph (repli de nœud, configuration, journal), compte à périmètre, finitions.
 - Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.

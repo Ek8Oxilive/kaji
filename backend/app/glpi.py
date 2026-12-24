@@ -31,8 +31,8 @@ DELAYS = [timedelta(minutes=m) for m in (2, 5, 15, 30, 60, 120, 240)]      # att
 MAX_ATTEMPTS = len(DELAYS) + 1
 PER_PASS = 20
 HOUR = timedelta(hours=1)
-CAPPED = "plafond de tickets par heure atteint : le ticket s'ouvrira si l'alerte dure encore"
-CAPPED_OVER = "alerte terminée avant qu'un ticket puisse s'ouvrir (plafond par heure)"
+CAPPED = "plafond par heure atteint"
+CAPPED_OVER = "terminée avant son tour, plafond par heure"
 TITLE_MAX = 250
 
 

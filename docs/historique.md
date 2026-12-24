@@ -275,3 +275,9 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - L'API de Proxmox n'installe aucun paquet : Kaji s'arrête à chaque nœud, il ne tape rien dans le terminal root.
 - Arrêt : plus aucune écriture (`request_stop(..., cancel_task=False)`, la migration déjà partie se termine). Un redémarrage demandé n'est jamais renvoyé sur un doute.
 - Faux Proxmox seulement ; aucun nœud vidé, mis à jour ni redémarré en réel, rien de redéployé.
+
+## 2026-12-24 : une alerte grave ouvre un ticket GLPI (#640)
+- `app/glpi.py` (file en base, boucle d'envoi à part), `app/glpiclient.py` (`apirest.php`, GLPI 9.4 à 11), `routers/glpi.py` (réglages, test sans ticket) ; case `open_ticket` par règle (migration 6). Interface : page « Tâches ».
+- Unicité : référence aléatoire dans le ticket, `posted_at` enregistré AVANT l'envoi, recherche avant tout nouvel essai. Plafond par heure, essais espacés, suivi à la résolution sans fermeture.
+- Pièges de GLPI (lus dans son code) : `changeActiveEntities` avec « all » vise l'entité 0 (omettre le champ) et répond 200 `false` en cas de refus ; la 9.5 décode `&lt;` à l'affichage (chevrons remplacés).
+- Faux GLPI seulement ; rien de redéployé.

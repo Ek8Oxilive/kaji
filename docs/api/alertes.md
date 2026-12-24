@@ -12,6 +12,8 @@ Pourquoi un webhook : l'API de notifications de Proxmox n'envoie pas de message 
 | `GET /events?limit=` | tout utilisateur de Kaji | Alertes en cours puis historique (1 à 200, plus récentes d'abord) |
 | `POST /rules/{id}/test?confirm=true` | **administrateurs** | Envoie UN message de test au webhook (une fois par minute et par règle) |
 
+`open_ticket` (décoché par défaut) : ouvrir un ticket GLPI au déclenchement, `docs/api/tickets-glpi.md`.
+
 ## Types de règle
 | `kind` | Se déclenche quand… | Seuil |
 |---|---|---|

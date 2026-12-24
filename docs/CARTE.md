@@ -585,6 +585,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/api/taches.md` — Journal des tâches (lecture seule)
 - `docs/api/telechargement.md` — Téléverser ou télécharger une ISO, un modèle, une image
 - `docs/api/tfa.md` — Double authentification des utilisateurs (M6, lot #384)
+- `docs/api/tickets-glpi.md` — Tickets GLPI ouverts par les alertes (#640)
 - `docs/api/tokens-ecriture.md` — Tokens d'API : lister, créer, révoquer
 - `docs/api/totp-kaji.md` — Double authentification (TOTP) pour se connecter à Kaji (jalon J2, ticket #444)
 - `docs/api/utilisateurs-ecriture.md` — Écrire des utilisateurs, des groupes et des appartenances

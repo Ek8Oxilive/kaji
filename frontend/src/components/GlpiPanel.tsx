@@ -7,6 +7,8 @@ import { when } from "./TaskDrawer";
 import { Button, Notice } from "./ui";
 
 const whole = (v: string, min: number, max: number) => /^[0-9]{1,10}$/.test(v) && Number(v) >= min && Number(v) <= max;
+/** Adresse par laquelle Kaji est ouvert, proposée pour le lien du ticket ; rien en local (le serveur la refuserait, et le lien ne mènerait nulle part). */
+const ownAddress = () => (/^(localhost|127\.|\[::1\])/.test(window.location.hostname) ? "" : window.location.origin);
 
 /** Réglages GLPI (administrateurs seulement ; `admin` faux : rien n'est demandé au serveur). */
 export function useGlpi() {
@@ -60,7 +62,7 @@ function GlpiForm({ initial }: { initial: GlpiSettings }) {
   const [s, setS] = useState(initial);
   const [enabled, setEnabled] = useState(initial.enabled), [url, setUrl] = useState(initial.url), [appToken, setAppToken] = useState(""), [userToken, setUserToken] = useState(""), [clearApp, setClearApp] = useState(false);
   const [entity, setEntity] = useState(initial.entity_id === null ? "" : String(initial.entity_id)), [category, setCategory] = useState(initial.category_id === null ? "" : String(initial.category_id));
-  const [ca, setCa] = useState(initial.ca_pem), [kajiUrl, setKajiUrl] = useState(initial.kaji_url || (initial.url ? "" : window.location.origin)), [max, setMax] = useState(String(initial.max_per_hour));
+  const [ca, setCa] = useState(initial.ca_pem), [kajiUrl, setKajiUrl] = useState(initial.kaji_url || (initial.url ? "" : ownAddress())), [max, setMax] = useState(String(initial.max_per_hour));
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null), [warnings, setWarnings] = useState<string[]>([]), [dirty, setDirty] = useState(false);
   const edit = (setter: (v: string) => void) => (e: { target: { value: string } }) => { setter(e.target.value); setDirty(true); };
   const flag = (setter: (v: boolean) => void) => (e: { target: { checked: boolean } }) => { setter(e.target.checked); setDirty(true); };
@@ -89,8 +91,8 @@ function GlpiForm({ initial }: { initial: GlpiSettings }) {
     <form className="panel space-y-4 p-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) void save(); }}>
       <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} onChange={flag(setEnabled)} />{tr("Ouvrir des tickets GLPI")}</label>
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="block text-xs text-muted">{tr("Adresse de GLPI (https)")}<input className="field mt-1" inputMode="url" value={url} onChange={edit(setUrl)} placeholder="https://glpi.example.org" autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
-        <label className="block text-xs text-muted">{tr("Adresse de Kaji (lien mis dans le ticket, facultatif)")}<input className="field mt-1" inputMode="url" value={kajiUrl} onChange={edit(setKajiUrl)} placeholder="https://kaji.example.org" autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
+        <label className="block text-xs text-muted">{tr("Adresse de GLPI (https)")}<input className="field mt-1" inputMode="url" value={url} onChange={edit(setUrl)} placeholder={"https://glpi.example.org"} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
+        <label className="block text-xs text-muted">{tr("Adresse de Kaji (lien mis dans le ticket, facultatif)")}<input className="field mt-1" inputMode="url" value={kajiUrl} onChange={edit(setKajiUrl)} placeholder={"https://kaji.example.org"} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
         <label className="block text-xs text-muted">{tr("Jeton utilisateur (user_token, écriture seule)")}<input className="field mt-1" type="password" value={userToken} onChange={edit(setUserToken)} placeholder={s.has_user_token ? tr("défini : laisser vide pour le garder") : ""} autoComplete="new-password" /></label>
         <label className="block text-xs text-muted">{tr("Jeton d'application (App-Token, écriture seule)")}<input className="field mt-1" type="password" value={appToken} onChange={edit(setAppToken)} placeholder={s.has_app_token ? tr("défini : laisser vide pour le garder") : tr("facultatif, selon le client d'API de GLPI")} autoComplete="new-password" /></label>
       </div>
@@ -102,7 +104,7 @@ function GlpiForm({ initial }: { initial: GlpiSettings }) {
       </div>
       <details>
         <summary className="cursor-pointer text-muted">{tr("Autorité de certification interne (facultatif)")}</summary>
-        <label className="mt-2 block text-xs text-muted">{tr("Certificat de l'autorité au format PEM (public, jamais la clé privée)")}<textarea className="field mt-1 font-mono text-xs" rows={5} value={ca} onChange={edit(setCa)} placeholder="-----BEGIN CERTIFICATE-----" autoComplete="off" spellCheck={false} /></label>
+        <label className="mt-2 block text-xs text-muted">{tr("Certificat de l'autorité au format PEM (public, jamais la clé privée)")}<textarea className="field mt-1 font-mono text-xs" rows={5} value={ca} onChange={edit(setCa)} placeholder={"-----BEGIN CERTIFICATE-----"} autoComplete="off" spellCheck={false} /></label>
       </details>
       <p className="text-xs text-muted">{s.allow_private
         ? tr("Les adresses internes sont permises sur ce Kaji (KAJI_WEBHOOK_ALLOW_PRIVATE=true).")
