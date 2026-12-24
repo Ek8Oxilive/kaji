@@ -257,3 +257,7 @@ Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés
 - #623 : un compte à périmètre ne lit plus les routes refusées et ne voit plus nœuds, « Nouvelle machine » ni « Cloner » sur le tableau de bord. Politique du serveur inchangée.
 - Tout vérifié sur faux Proxmox seulement ; CT 116 injoignable, rien de redéployé.
 
+
+## 2026-12-24 : rapport de santé hebdomadaire (#628)
+- Page « Tâches » : réglage (SMTP, Teams), aperçu, envoi de test ; disques, certificats, mises à jour ; envoi par la boucle du planificateur. Fiche `docs/api/rapport-sante.md`.
+- Vérifié sur faux Proxmox, faux SMTP (STARTTLS) et écran 390 / 1400 px ; aucun envoi réel, pas de redéploiement, pas de capture dans `docs/captures.md`.

@@ -48,29 +48,44 @@ def _never_allowed(ip) -> bool:
     return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved
 
 
-async def send_webhook(url: str, text: str, payload: dict) -> bool:
-    """POST JSON `{text, kaji}` (compatible Slack / Mattermost / Teams), 5 s, sans suivre de redirection. Renvoie True si le serveur répond 2xx. Jamais d'exception.
-    Revue #449 : le nom est résolu ICI, toutes les adresses doivent être publiques (sauf `KAJI_WEBHOOK_ALLOW_PRIVATE`), et la connexion se fait à l'adresse validée
-    (hôte remplacé par l'IP, `Host` et SNI conservés) : un changement de DNS entre le contrôle et l'envoi ne mène nulle part."""
+async def safe_address(host: str) -> str | None:
+    """Adresse à laquelle Kaji a le droit d'envoyer pour ce nom, ou None. Le nom est résolu ICI, toutes les adresses doivent être publiques (sauf `KAJI_WEBHOOK_ALLOW_PRIVATE`) ;
+    jamais la boucle locale, le lien local (169.254.169.254) ni le réservé, qu'on les écrive ou qu'un nom y mène (revue #449). Sert aux webhooks et au SMTP."""
+    try:
+        ips = [ipaddress.ip_address(a.split("%")[0]) for a in await _resolve(host)]
+    except Exception:
+        return None
+    if not ips or (not get_settings().kaji_webhook_allow_private and not all(is_public_ip(i) for i in ips)):
+        return None
+    if any(_never_allowed(i) for i in ips):
+        return None
+    return str(ips[0])
+
+
+async def post_json(url: str, body: dict) -> bool:
+    """POST JSON, 5 s, sans suivre de redirection. Renvoie True si le serveur répond 2xx. Jamais d'exception.
+    La connexion se fait à l'adresse validée par `safe_address` (hôte remplacé par l'IP, `Host` et SNI conservés) : un changement de DNS entre le contrôle et l'envoi ne mène nulle part."""
     try:
         check_url(url)                                          # défense en profondeur : même contrôle qu'à l'enregistrement
         parts = urlsplit(url)
         host = (parts.hostname or "").rstrip(".")
-        ips = [ipaddress.ip_address(a.split("%")[0]) for a in await _resolve(host)]
-        if not ips or (not get_settings().kaji_webhook_allow_private and not all(is_public_ip(i) for i in ips)):
+        ip = await safe_address(host)
+        if ip is None:
             return False
-        if any(_never_allowed(i) for i in ips):                 # même avec KAJI_WEBHOOK_ALLOW_PRIVATE : jamais la boucle locale, le lien local (169.254.169.254) ni le réservé, qu'on les écrive ou qu'un nom y mène
-            return False
-        ip = ips[0]
-        netloc = f"[{ip}]" if ip.version == 6 else str(ip)
+        netloc = f"[{ip}]" if ":" in ip else ip
         if parts.port:
             netloc += f":{parts.port}"
         headers = {"Host": parts.netloc}
         async with httpx.AsyncClient(timeout=5, follow_redirects=False) as c:
-            r = await c.post(urlunsplit(parts._replace(netloc=netloc)), json={"text": text, "kaji": payload}, headers=headers, extensions={"sni_hostname": host})
+            r = await c.post(urlunsplit(parts._replace(netloc=netloc)), json=body, headers=headers, extensions={"sni_hostname": host})
         return 200 <= r.status_code < 300
     except Exception:
         return False
+
+
+async def send_webhook(url: str, text: str, payload: dict) -> bool:
+    """Webhook d'alerte : `{text, kaji}` (compatible Slack / Mattermost)."""
+    return await post_json(url, {"text": text, "kaji": payload})
 
 
 def _message(rule: AlertRule, subject: str, value: int | None, state: str) -> str:

@@ -138,6 +138,37 @@ class ScheduledAction(Base):
     last_detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
+class HealthReport(Base):
+    """Rapport de santé hebdomadaire d'une connexion (#628) : réglages, envoi et dernier résultat. Mot de passe SMTP et adresse Teams chiffrés avec `KAJI_SECRET_KEY`, jamais renvoyés.
+    Nouvelle table : `create_all` la crée."""
+
+    __tablename__ = "health_reports"
+
+    conn_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    weekday: Mapped[int] = mapped_column(Integer, default=0)                 # 0 = lundi
+    time: Mapped[str] = mapped_column(String(5), default="08:00")
+    timezone: Mapped[str] = mapped_column(String(64), default="Europe/Paris")
+    lang: Mapped[str] = mapped_column(String(2), default="fr")
+    cert_days: Mapped[int] = mapped_column(Integer, default=30)              # certificat signalé s'il expire avant
+    wear_percent: Mapped[int] = mapped_column(Integer, default=80)           # disque signalé à partir de cette usure
+    email_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    smtp_host: Mapped[str] = mapped_column(String(253), default="")
+    smtp_port: Mapped[int] = mapped_column(Integer, default=587)
+    smtp_security: Mapped[str] = mapped_column(String(8), default="starttls")  # starttls, tls, none
+    smtp_user: Mapped[str] = mapped_column(String(200), default="")
+    smtp_password_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mail_from: Mapped[str] = mapped_column(String(200), default="")
+    mail_to: Mapped[str] = mapped_column(Text, default="")                   # adresses séparées par des virgules
+    teams_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    teams_url_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_key: Mapped[str | None] = mapped_column(String(16), nullable=True)  # minute locale déjà traitée : jamais rejouée
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[str | None] = mapped_column(String(10), nullable=True)   # ok, error
+    last_detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+
+
 class UserToken(Base):
     """Jeton Proxmox PERSONNEL d'un utilisateur de Kaji pour une connexion (lot #440, option A du cadrage). Le secret est chiffré avec la clé SÉPARÉE
     `KAJI_TOKEN_KEY` (`app/tokenkey.py`), jamais avec `KAJI_SECRET_KEY` ; il n'est jamais renvoyé par l'API ni journalisé."""
