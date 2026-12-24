@@ -1,15 +1,17 @@
 """Alertes (lot #413) : validation des règles et lecture des mesures. Fonctions pures, testables sans Proxmox ni horloge.
 
 Types de règle : `cpu` et `mem` (% d'un nœud en ligne, pendant `minutes`), `storage` (% utilisé d'un stockage actif, pendant `minutes`), `node_offline` (nœud qui n'est pas
-« online », pendant `minutes`), `task_failed` (chaque tâche terminée en échec, une alerte par tâche).
+« online », pendant `minutes`), `task_failed` (chaque tâche terminée en échec, une alerte par tâche), `backup` (VM ou conteneur sans sauvegarde, ou dont la dernière
+a plus de `threshold` jours : `app/backupcoverage.py`).
 Tout ce qui vient de Proxmox est traité comme non fiable : types vérifiés, valeurs bornées, noms assainis.
 """
 import re
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
-KINDS = ("cpu", "mem", "storage", "node_offline", "task_failed")
-THRESHOLD_KINDS = ("cpu", "mem", "storage")
+KINDS = ("cpu", "mem", "storage", "node_offline", "task_failed", "backup")
+THRESHOLD_KINDS = ("cpu", "mem", "storage", "backup")      # pour `backup`, le seuil est un âge en JOURS
+MAX_DAYS = 365
 MAX_RULES_PER_CONNECTION = 50
 NAME = re.compile(r"^[^\x00-\x1f\x7f]{3,80}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -17,8 +19,8 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 class RuleBody(BaseModel):
     name: str = Field(min_length=3, max_length=80)
-    kind: str = Field(pattern=r"^(cpu|mem|storage|node_offline|task_failed)$")
-    threshold: StrictInt = Field(default=0, ge=0, le=100)
+    kind: str = Field(pattern=r"^(cpu|mem|storage|node_offline|task_failed|backup)$")
+    threshold: StrictInt = Field(default=0, ge=0, le=MAX_DAYS)
     minutes: StrictInt = Field(default=5, ge=1, le=120)
     enabled: StrictBool = True
     webhook_url: str | None = Field(default=None, max_length=500)          # écriture seule : jamais renvoyée
@@ -29,7 +31,9 @@ def check_rule(b: RuleBody) -> str | None:
     """Message d'erreur, ou None. Un seuil est obligatoire (1 à 100) pour cpu, mem, storage ; sans objet pour les autres."""
     if not NAME.fullmatch(b.name):
         return "Nom invalide (3 à 80 caractères, sans caractère de contrôle)"
-    if b.kind in THRESHOLD_KINDS and not 1 <= b.threshold <= 100:
+    if b.kind == "backup" and not 1 <= b.threshold <= MAX_DAYS:
+        return "Âge maximal obligatoire : 1 à 365 (jours)"
+    if b.kind in THRESHOLD_KINDS and b.kind != "backup" and not 1 <= b.threshold <= 100:
         return "Seuil obligatoire : 1 à 100 (%)"
     if b.kind not in THRESHOLD_KINDS and b.threshold != 0:
         return "Ce type de règle n'a pas de seuil"
@@ -79,6 +83,10 @@ def breaches(kind: str, threshold: int, m: dict) -> dict[str, int]:
         return {s: v for s, v in m["storages"].items() if v >= threshold}
     if kind == "node_offline":
         return {n: 0 for n, v in m["nodes"].items() if not v["online"]}
+    if kind == "backup":                                        # `m["backup"]` : lu à part (stockages de sauvegarde) ; valeur = âge en jours, 0 sans sauvegarde
+        from .backupcoverage import problems                  # import tardif : backupcoverage importe `clean` d'ici
+        data, now = m["backup"]
+        return {f"{'VM' if p['type'] == 'qemu' else 'CT'} {p['vmid']}": p["age_days"] or 0 for p in problems(data, threshold, now)}
     return {}
 
 
