@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, backupcoverage, oldsnapshots, pveidentity
+from . import audit, backupcoverage, glpi, oldsnapshots, pveidentity
 from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, guest_subject, read_measures
 from .config import get_settings
 from .crypto import decrypt
@@ -121,6 +121,7 @@ def _message(rule: AlertRule, subject: str, value: int | None, state: str) -> st
 
 async def _notify(db: Session, notifier: Notifier, rule: AlertRule, ev: AlertEvent, state: str) -> None:
     text = _message(rule, ev.subject, ev.value, state)
+    glpi.on_alert(db, rule, ev, state, text, ev.resolved_at if state == "resolved" else ev.fired_at)      # ticket GLPI (#640) : mis en file ici, envoyé à part ; AVANT l'audit, qui valide la transaction
     audit.record(db, username=ACTOR, connection_id=rule.conn_id, action=f"alert-{state}", target=f"{rule.name}: {ev.subject}"[:200], status="started", detail=text[:200])
     if not rule.webhook_enc:
         return

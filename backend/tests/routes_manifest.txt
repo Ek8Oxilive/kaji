@@ -34,6 +34,7 @@ DELETE /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/nets/{key}
 DELETE /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots/{name}
 DELETE /api/connections/{conn_id}/ha/resources/{sid}
 DELETE /api/connections/{conn_id}/ha/rules/{rule}
+DELETE /api/connections/{conn_id}/health-report
 DELETE /api/connections/{conn_id}/mappings/{mtype}/{mid}
 DELETE /api/connections/{conn_id}/metrics/servers/{sid}
 DELETE /api/connections/{conn_id}/nodes/{node}/certificates/custom
@@ -59,10 +60,12 @@ DELETE /api/connections/{conn_id}/tasks/{node}/{upid}
 DELETE /api/connections/{conn_id}/tls
 DELETE /api/connections/{conn_id}/witness-nodes/{node}
 DELETE /api/dashboards/{dash_id}
+DELETE /api/glpi
 DELETE /api/kaji-users/{user_id}
 DELETE /api/kaji-users/{user_id}/scope
 DELETE /api/kaji-users/{user_id}/totp
 DELETE /api/me/proxmox-tokens/{conn_id}
+DELETE /api/monitoring/tokens/{token_id}
 GET /api/audit
 GET /api/auth-settings
 GET /api/auth/ldap/status
@@ -106,6 +109,8 @@ GET /api/connections/{conn_id}/ceph/osds
 GET /api/connections/{conn_id}/ceph/pools
 GET /api/connections/{conn_id}/ceph/rules
 GET /api/connections/{conn_id}/ceph/status
+GET /api/connections/{conn_id}/cluster-update
+GET /api/connections/{conn_id}/cluster-update/checks
 GET /api/connections/{conn_id}/cluster/config
 GET /api/connections/{conn_id}/cluster/log
 GET /api/connections/{conn_id}/cluster/status
@@ -134,6 +139,8 @@ GET /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots
 GET /api/connections/{conn_id}/ha/resources
 GET /api/connections/{conn_id}/ha/rules
 GET /api/connections/{conn_id}/ha/status
+GET /api/connections/{conn_id}/health-report
+GET /api/connections/{conn_id}/health-report/preview
 GET /api/connections/{conn_id}/maintenance
 GET /api/connections/{conn_id}/mappings/{mtype}
 GET /api/connections/{conn_id}/mappings/{mtype}/{mid}
@@ -193,10 +200,13 @@ GET /api/connections/{conn_id}/tls
 GET /api/connections/{conn_id}/updates
 GET /api/connections/{conn_id}/witness-nodes
 GET /api/dashboards
+GET /api/glpi
 GET /api/health
 GET /api/kaji-users
 GET /api/kaji-users/{user_id}/scope
 GET /api/me/proxmox-tokens
+GET /api/monitoring/status
+GET /api/monitoring/tokens
 PATCH /api/connections/{conn_id}
 PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/disks/{key}/options
 PATCH /api/connections/{conn_id}/guests/{node}/lxc/{vmid}/options
@@ -249,6 +259,10 @@ POST /api/connections/{conn_id}/ceph/nodes/{node}/osds/{osd_id}/out
 POST /api/connections/{conn_id}/ceph/nodes/{node}/services/{kind}/{name}/start
 POST /api/connections/{conn_id}/ceph/nodes/{node}/services/{kind}/{name}/stop
 POST /api/connections/{conn_id}/ceph/pools
+POST /api/connections/{conn_id}/cluster-update
+POST /api/connections/{conn_id}/cluster-update/{run_id}/close
+POST /api/connections/{conn_id}/cluster-update/{run_id}/continue
+POST /api/connections/{conn_id}/cluster-update/{run_id}/stop
 POST /api/connections/{conn_id}/cluster/create
 POST /api/connections/{conn_id}/cluster/join
 POST /api/connections/{conn_id}/firewall/cluster/aliases
@@ -288,6 +302,7 @@ POST /api/connections/{conn_id}/ha/resources
 POST /api/connections/{conn_id}/ha/resources/{sid}/migrate
 POST /api/connections/{conn_id}/ha/resources/{sid}/relocate
 POST /api/connections/{conn_id}/ha/rules
+POST /api/connections/{conn_id}/health-report/test
 POST /api/connections/{conn_id}/maintenance/{run_id}/close
 POST /api/connections/{conn_id}/maintenance/{run_id}/restore
 POST /api/connections/{conn_id}/maintenance/{run_id}/resume
@@ -348,7 +363,9 @@ POST /api/connections/{conn_id}/sdn/zones
 POST /api/connections/{conn_id}/storage-config
 POST /api/connections/{conn_id}/test
 POST /api/dashboards
+POST /api/glpi/test
 POST /api/kaji-users
+POST /api/monitoring/tokens
 PUT /api/auth-settings/{provider}
 PUT /api/branding
 PUT /api/connections/{conn_id}/access/acl
@@ -378,6 +395,7 @@ PUT /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/notes
 PUT /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/tags
 PUT /api/connections/{conn_id}/ha/resources/{sid}
 PUT /api/connections/{conn_id}/ha/rules/{rule}
+PUT /api/connections/{conn_id}/health-report
 PUT /api/connections/{conn_id}/mappings/{mtype}/{mid}
 PUT /api/connections/{conn_id}/metrics/servers/{sid}
 PUT /api/connections/{conn_id}/nodes/{node}/acme/config
@@ -408,6 +426,7 @@ PUT /api/connections/{conn_id}/storage-config/{storage}
 PUT /api/connections/{conn_id}/tls
 PUT /api/connections/{conn_id}/witness-nodes/{node}
 PUT /api/dashboards/{dash_id}
+PUT /api/glpi
 PUT /api/kaji-users/{user_id}
 PUT /api/kaji-users/{user_id}/scope
 PUT /api/me/proxmox-tokens/{conn_id}

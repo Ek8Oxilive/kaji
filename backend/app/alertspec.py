@@ -26,6 +26,7 @@ class RuleBody(BaseModel):
     enabled: StrictBool = True
     webhook_url: str | None = Field(default=None, max_length=500)          # écriture seule : jamais renvoyée
     clear_webhook: StrictBool = False
+    open_ticket: StrictBool | None = None                                  # ticket GLPI au déclenchement (#640) ; absent d'une modification : inchangé
 
 
 def check_rule(b: RuleBody) -> str | None:

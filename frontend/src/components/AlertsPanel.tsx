@@ -2,11 +2,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { tr } from "../lib/i18n";
+import type { AlertTicket } from "../lib/types/glpi";
+import { TicketInfo, useGlpi } from "./GlpiPanel";
 import { when } from "./TaskDrawer";
 import { Button, Notice } from "./ui";
 
-type Rule = { id: number; name: string; kind: string; threshold: number; minutes: number; enabled: boolean; has_webhook: boolean; created_by: string };
-type Ev = { id: number; kind: string | null; rule: string; subject: string; status: "pending" | "firing" | "resolved"; since: string | null; fired_at: string | null; resolved_at: string | null; value: number | null; detail: string | null };
+type Rule = { id: number; name: string; kind: string; threshold: number; minutes: number; enabled: boolean; has_webhook: boolean; open_ticket: boolean; created_by: string };
+type Ev = { id: number; kind: string | null; rule: string; subject: string; status: "pending" | "firing" | "resolved"; since: string | null; fired_at: string | null; resolved_at: string | null; value: number | null; detail: string | null; ticket: AlertTicket | null };
 const KIND: Record<string, () => string> = {
   cpu: () => tr("CPU d'un nœud"), mem: () => tr("RAM d'un nœud"), storage: () => tr("Remplissage d'un stockage"), node_offline: () => tr("Nœud hors ligne"), task_failed: () => tr("Tâche en échec"), backup: () => tr("Sauvegarde trop ancienne ou absente"), snapshot: () => tr("Snapshot trop ancien"),
 };
@@ -24,7 +26,8 @@ export function AlertsPanel({ connId }: { connId: number }) {
   const rules = useQuery({ queryKey: ["alert-rules", connId], queryFn: () => api<Rule[]>(`${base}/rules`) });
   const events = useQuery({ queryKey: ["alert-events", connId], refetchInterval: 30_000, queryFn: () => api<Ev[]>(`${base}/events?limit=30`) });
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(""), [kind, setKind] = useState("cpu"), [thr, setThr] = useState("80"), [minutes, setMinutes] = useState("5"), [hook, setHook] = useState("");
+  const [name, setName] = useState(""), [kind, setKind] = useState("cpu"), [thr, setThr] = useState("80"), [minutes, setMinutes] = useState("5"), [hook, setHook] = useState(""), [ticket, setTicket] = useState(false);
+  const glpiOff = useGlpi().settings.data?.enabled === false;
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null), [del, setDel] = useState<number | null>(null);
   const hasThr = WITH_THRESHOLD.includes(kind);
   const valid = name.trim().length >= 3 && (!hasThr || (/^[0-9]{1,3}$/.test(thr) && Number(thr) >= 1 && Number(thr) <= (kind in AGE ? 365 : 100))) && /^[0-9]{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 120;
@@ -35,11 +38,11 @@ export function AlertsPanel({ connId }: { connId: number }) {
     catch (e) { setErr((e as Error).message); return false; } finally { setBusy(false); }
   };
   const create = async () => {
-    if (await call(() => api(`${base}/rules`, { method: "POST", body: { name: name.trim(), kind, threshold: hasThr ? Number(thr) : 0, minutes: Number(minutes), ...(hook ? { webhook_url: hook } : {}) } }), tr("Règle créée"))) {
-      setName(""); setHook(""); setOpen(false);                  // l'adresse du webhook ne reste pas dans l'état de l'interface
+    if (await call(() => api(`${base}/rules`, { method: "POST", body: { name: name.trim(), kind, threshold: hasThr ? Number(thr) : 0, minutes: Number(minutes), open_ticket: ticket, ...(hook ? { webhook_url: hook } : {}) } }), tr("Règle créée"))) {
+      setName(""); setHook(""); setTicket(false); setOpen(false);                  // l'adresse du webhook ne reste pas dans l'état de l'interface
     }
   };
-  const put = (r: Rule, enabled: boolean) => call(() => api(`${base}/rules/${r.id}`, { method: "PUT", body: { name: r.name, kind: r.kind, threshold: r.threshold, minutes: r.minutes, enabled } }));
+  const put = (r: Rule, change: { enabled?: boolean; open_ticket?: boolean }) => call(() => api(`${base}/rules/${r.id}`, { method: "PUT", body: { name: r.name, kind: r.kind, threshold: r.threshold, minutes: r.minutes, enabled: r.enabled, ...change } }));
   const test = async (r: Rule) => {
     setBusy(true); setErr(null); setMsg(null);
     try { const res = await api<{ sent: boolean }>(`${base}/rules/${r.id}/test?confirm=true`, { method: "POST" }); if (res.sent) setMsg(tr("Message de test envoyé")); else setErr(tr("L'envoi du message de test a échoué")); }
@@ -60,7 +63,7 @@ export function AlertsPanel({ connId }: { connId: number }) {
       {msg && <Notice kind="ok">{msg}</Notice>}
       {active.length > 0 && (
         <ul className="panel divide-y divide-line/60 border-danger/40">
-          {active.map((e) => <li key={e.id} className="p-3 text-sm"><span className="font-medium text-danger">{e.rule}</span> · {e.subject}{e.value !== null && e.value > 0 ? ` · ${e.value} ${unit(e.kind)}` : ""} <span className="text-xs text-muted">{e.fired_at ? when(e.fired_at) : ""}</span></li>)}
+          {active.map((e) => <li key={e.id} className="p-3 text-sm"><span className="font-medium text-danger">{e.rule}</span> · {e.subject}{e.value !== null && e.value > 0 ? ` · ${e.value} ${unit(e.kind)}` : ""} <span className="text-xs text-muted">{e.fired_at ? when(e.fired_at) : ""}</span><TicketInfo ticket={e.ticket} /></li>)}
         </ul>)}
       {open && (
         <form className="panel space-y-3 p-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) void create(); }}>
@@ -73,6 +76,8 @@ export function AlertsPanel({ connId }: { connId: number }) {
             {kind !== "task_failed" && <label className="block text-xs text-muted">{tr("Pendant (minutes)")}<input className="field mt-1" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.trim())} autoComplete="off" /></label>}
             <label className="block text-xs text-muted sm:col-span-3">{tr("Adresse du webhook (facultatif, écriture seule)")}<input className="field mt-1" type="password" value={hook} onChange={(e) => setHook(e.target.value.trim())} placeholder="https://…" autoComplete="off" spellCheck={false} /></label>
           </div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={ticket} onChange={(e) => setTicket(e.target.checked)} />{tr("Alerte grave : ouvrir un ticket GLPI")}</label>
+          {ticket && glpiOff && <p className="text-xs text-warn">{tr("GLPI n'est pas activé : règle-le plus bas, dans « Tickets GLPI ».")}</p>}
           <Button type="submit" disabled={busy || !valid}>{tr("Créer la règle")}</Button>
         </form>)}
       {rules.isLoading ? <div className="panel h-16 animate-pulse" /> : rules.error ? <Notice kind="error">{(rules.error as Error).message}</Notice>
@@ -84,9 +89,10 @@ export function AlertsPanel({ connId }: { connId: number }) {
                   <span className="font-medium">{r.name}</span>
                   <span className="text-muted">{" · "}{KIND[r.kind]?.() ?? r.kind}{WITH_THRESHOLD.includes(r.kind) ? ` ≥ ${r.threshold} ${unit(r.kind)}` : ""}{r.kind !== "task_failed" ? ` ${tr("pendant")} ${r.minutes} min` : ""}{r.has_webhook ? ` · ${tr("webhook")}` : ""}{r.enabled ? "" : ` · ${tr("désactivée")}`}</span>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-2 py-1 pr-2" title={tr("Ouvrir un ticket GLPI quand cette alerte se déclenche")}><input type="checkbox" checked={r.open_ticket} disabled={busy} onChange={() => put(r, { open_ticket: !r.open_ticket })} />{tr("Ticket GLPI")}{r.open_ticket && glpiOff && <span className="text-xs text-warn">{tr("(GLPI non activé)")}</span>}</label>
                   {r.has_webhook && <Button type="button" variant="ghost" className="!px-3 !py-1" disabled={busy} onClick={() => test(r)}>{tr("Tester le webhook")}</Button>}
-                  <Button type="button" variant="ghost" className="!px-3 !py-1" disabled={busy} onClick={() => put(r, !r.enabled)}>{r.enabled ? tr("Désactiver") : tr("Activer")}</Button>
+                  <Button type="button" variant="ghost" className="!px-3 !py-1" disabled={busy} onClick={() => put(r, { enabled: !r.enabled })}>{r.enabled ? tr("Désactiver") : tr("Activer")}</Button>
                   {del === r.id
                     ? <Button type="button" variant="danger" className="!px-3 !py-1" disabled={busy} onClick={async () => { if (await call(() => api(`${base}/rules/${r.id}?confirm=true`, { method: "DELETE" }))) setDel(null); }}>{tr("Confirmer la suppression")}</Button>
                     : <Button type="button" variant="danger" className="!px-3 !py-1" disabled={busy} onClick={() => setDel(r.id)}>{tr("Supprimer…")}</Button>}
@@ -99,7 +105,7 @@ export function AlertsPanel({ connId }: { connId: number }) {
           <ul className="mt-2 space-y-1">
             {(events.data ?? []).filter((e) => e.status !== "pending").map((e) => (
               <li key={e.id}><span className={STATE[e.status].cls}>{STATE[e.status].label()}</span> · {e.rule} · {e.subject}{e.value !== null && e.value > 0 ? ` · ${e.value} ${unit(e.kind)}` : ""}
-                <span className="text-xs text-muted"> · {when(e.fired_at ?? e.since)}{e.resolved_at ? ` → ${when(e.resolved_at)}` : ""}{e.detail ? ` · ${e.detail}` : ""}</span></li>))}
+                <span className="text-xs text-muted"> · {when(e.fired_at ?? e.since)}{e.resolved_at ? ` → ${when(e.resolved_at)}` : ""}{e.detail ? ` · ${e.detail}` : ""}</span><TicketInfo ticket={e.ticket} /></li>))}
           </ul>
         </details>)}
     </section>
