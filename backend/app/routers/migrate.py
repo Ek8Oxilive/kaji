@@ -78,6 +78,20 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
             "bind_mounts": [], "devices": []}
 
 
+def migrate_params(gtype: str, running: bool, target: str, with_local_disks: bool = False, target_storage: str | None = None) -> dict:
+    """Paramètres exacts envoyés à `POST …/migrate` : à chaud pour une VM en marche, avec redémarrage pour un conteneur en marche (partagé avec le mode maintenance)."""
+    params: dict = {"target": target}
+    if running and gtype == "qemu":
+        params["online"] = 1
+        if with_local_disks:
+            params["with-local-disks"] = 1
+    if running and gtype == "lxc":
+        params["restart"] = 1
+    if target_storage:
+        params["targetstorage"] = target_storage
+    return params
+
+
 def without_witnesses(out: dict, witnesses: set[str], source: str, nodes: list[str]) -> dict:
     """Les nœuds témoins ne sont jamais proposés : ils passent parmi les refusés, avec la raison."""
     hit = sorted(witnesses & set(nodes) - {source})
@@ -148,15 +162,7 @@ async def migrate(body: MigrateBody, conn_id: int, node: str = Path(pattern=NODE
     if running and gtype == "qemu" and not body.online:
         refuse("Une VM en marche ne peut migrer qu'à chaud (online=true) ; éteins-la pour une migration à froid", 422)
 
-    params: dict = {"target": body.target_node}
-    if running and gtype == "qemu":
-        params["online"] = 1
-        if body.with_local_disks:
-            params["with-local-disks"] = 1
-    if running and gtype == "lxc":
-        params["restart"] = 1
-    if body.target_storage:
-        params["targetstorage"] = body.target_storage
+    params = migrate_params(gtype, running, body.target_node, body.with_local_disks, body.target_storage)
     upid = await px("post", f"/nodes/{node}/{gtype}/{vmid}/migrate", **params)
     log("started", f"-> {body.target_node}" + (" · à chaud" if params.get("online") else " · avec redémarrage" if params.get("restart") else "")
         + (f" · stockage {body.target_storage}" if body.target_storage else ""), upid=upid if isinstance(upid, str) else None)
