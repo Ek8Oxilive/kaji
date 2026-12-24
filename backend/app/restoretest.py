@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, maintenance, pveidentity, witness
+from . import audit, clusterupdate, maintenance, pveidentity, witness
 from . import restoretestspec as spec
 from .backupspec import shape_backups
 from .config import get_settings
@@ -43,6 +43,7 @@ KEEP = 300                      # essais gardés par connexion
 BUSY = "Un essai de restauration est déjà en cours sur ce cluster"
 LEFTOVER = "Une copie d'un essai précédent est encore là : nettoie-la d'abord"
 MAINTENANCE = "Un nœud est en maintenance sur ce cluster : aucun essai de restauration"
+UPDATING = "Une mise à jour du cluster est en cours : aucun essai de restauration"
 OFFLINE = "Le nœud est inconnu ou hors ligne"
 CONTAINER = "Conteneur : seuls les essais de VM sont possibles (l'isolement d'un conteneur n'est pas aussi sûr)"
 NO_BACKUP = "Aucune sauvegarde de cette machine"
@@ -57,7 +58,7 @@ NO_ID = "Aucun identifiant libre et vierge trouvé"
 RIGHTS_UNKNOWN = "Les droits du jeton n'ont pas pu être lus"
 RIGHTS_MISSING = "Droits manquants pour cet essai"
 UNEXPECTED_REPLY = "Réponse de Proxmox inattendue"
-TRANSIENT = frozenset({BUSY, LEFTOVER, MAINTENANCE, NO_SPACE, NO_RAM, NO_ID, NOT_QUORATE})      # n'empêchent pas de PLANIFIER : tout est revérifié à l'heure dite
+TRANSIENT = frozenset({BUSY, LEFTOVER, MAINTENANCE, UPDATING, NO_SPACE, NO_RAM, NO_ID, NOT_QUORATE})      # n'empêchent pas de PLANIFIER : tout est revérifié à l'heure dite
 
 W_NEWER = "Une sauvegarde plus récente existe, illisible depuis ce nœud"
 W_UNREADABLE = "Des stockages n'ont pas pu être lus : une sauvegarde plus récente existe peut-être"
@@ -206,6 +207,13 @@ def leftovers(db: Session, conn_id: int) -> list[RestoreTest]:
     return list(db.scalars(select(RestoreTest).where(RestoreTest.connection_id == conn_id, RestoreTest.cleanup == "left").order_by(RestoreTest.id.desc())))
 
 
+def _under_works(db: Session, conn_id: int) -> str | None:
+    """Maintenance d'un nœud ou mise à jour du cluster ouverte : la raison de ne rien démarrer."""
+    if maintenance.open_run(db, conn_id):
+        return MAINTENANCE
+    return UPDATING if clusterupdate.is_open(clusterupdate.latest(db, conn_id)) else None
+
+
 async def build_plan(db: Session, factory: Factory, conn_id: int, *, vmid: int, node: str, storage: str, volid: str | None = None, hold: int = spec.HOLD_DEFAULT) -> dict:
     """Tout ce qui est vérifiable AVANT d'écrire, sans aucune écriture. `reasons` non vide : l'essai est refusé."""
     async def px(method, path, /, **kw):
@@ -230,8 +238,8 @@ async def build_plan(db: Session, factory: Factory, conn_id: int, *, vmid: int, 
         reasons.append(_r(BUSY))
     if left := leftovers(db, conn_id):
         reasons.append(_r(LEFTOVER, ", ".join(f"#{r.vmid}" for r in left)))
-    if maintenance.open_run(db, conn_id):
-        reasons.append(_r(MAINTENANCE))
+    if closed := _under_works(db, conn_id):
+        reasons.append(_r(closed))
     if node in witness.witness_nodes(db, conn_id):
         reasons.append(_r(witness.REFUSAL))
     try:
@@ -551,8 +559,8 @@ class _Test:
     async def boot(self) -> None:
         run = self.run
         self.step("start")
-        if maintenance.open_run(self.db, run.connection_id):     # ouverte pendant la restauration
-            raise _Fail(MAINTENANCE)
+        if closed := _under_works(self.db, run.connection_id):     # ouverte pendant la restauration
+            raise _Fail(closed)
         ha = await self.px("get", "/cluster/ha/resources")
         if not isinstance(ha, list) or any(isinstance(r, dict) and r.get("sid") in (f"vm:{run.vmid}", str(run.vmid)) for r in ha):
             raise _Fail(E_HA)

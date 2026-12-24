@@ -20,7 +20,7 @@ Page « Sauvegardes » → « Essais » (lancer, planifier, historique), ou « T
 Audit : `restore-test-*` pour chaque étape et chaque refus.
 
 ## Déroulement et garde-fous
-1. **Contrôles** : nœud en ligne et non témoin, quorum, aucune maintenance ouverte, aucun autre essai ni copie restante, place et mémoire (10 % réservés), droits du
+1. **Contrôles** : nœud en ligne et non témoin, quorum, aucune maintenance ni mise à jour du cluster ouverte, aucun autre essai ni copie restante, place et mémoire (10 % réservés), droits du
    jeton, configuration contenue dans la sauvegarde. Un réglage que Kaji ne sait pas isoler = refus avec la raison (liste blanche dans `restoretestspec.py`).
 2. **Restauration** sous un identifiant libre et vierge (ni volume, ni règle HA ou réplication à ce numéro). Jamais `force`, jamais `start` ; adresses MAC et
    identifiants neufs ; démarrage automatique coupé ; marque unique dans la description.

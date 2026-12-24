@@ -321,6 +321,25 @@ class WitnessNode(Base):
     node: Mapped[str] = mapped_column(String(64))
 
 
+class ClusterUpdate(Base):
+    """Mise à jour du cluster nœud par nœud (`app/clusterupdate.py`) : où elle en est, pour reprendre après un arrêt ou un redémarrage de Kaji. Aucun secret."""
+
+    __tablename__ = "cluster_updates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    status: Mapped[str] = mapped_column(String(20))                       # running | waiting | ok | stopped | failed | interrupted
+    wait: Mapped[str | None] = mapped_column(String(20), nullable=True)    # waiting : upgrade (terminal root@pam) | kaji (déplacer Kaji)
+    error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    current: Mapped[int] = mapped_column(Integer, default=0)
+    nodes_json: Mapped[str] = mapped_column(Text)                          # [{node, witness, step, …}] dans l'ordre de passage
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class MaintenanceRun(Base):
     """Une mise en maintenance d'un nœud (`app/maintenance.py`) : ouverte tant que `closed` est faux. Survit à un redémarrage de Kaji (nouvelle table : pas de migration)."""
 

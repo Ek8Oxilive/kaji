@@ -34,6 +34,7 @@ DELETE /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/nets/{key}
 DELETE /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots/{name}
 DELETE /api/connections/{conn_id}/ha/resources/{sid}
 DELETE /api/connections/{conn_id}/ha/rules/{rule}
+DELETE /api/connections/{conn_id}/health-report
 DELETE /api/connections/{conn_id}/mappings/{mtype}/{mid}
 DELETE /api/connections/{conn_id}/metrics/servers/{sid}
 DELETE /api/connections/{conn_id}/nodes/{node}/certificates/custom
@@ -44,6 +45,7 @@ DELETE /api/connections/{conn_id}/notifications/matchers/{name}
 DELETE /api/connections/{conn_id}/notifications/targets/{typ}/{name}
 DELETE /api/connections/{conn_id}/pools/{poolid}
 DELETE /api/connections/{conn_id}/replication/{job}
+DELETE /api/connections/{conn_id}/restore-tests/schedules/{sid}
 DELETE /api/connections/{conn_id}/schedules/{sid}
 DELETE /api/connections/{conn_id}/sdn/controllers/{controller}
 DELETE /api/connections/{conn_id}/sdn/dns/{dns}
@@ -106,6 +108,8 @@ GET /api/connections/{conn_id}/ceph/osds
 GET /api/connections/{conn_id}/ceph/pools
 GET /api/connections/{conn_id}/ceph/rules
 GET /api/connections/{conn_id}/ceph/status
+GET /api/connections/{conn_id}/cluster-update
+GET /api/connections/{conn_id}/cluster-update/checks
 GET /api/connections/{conn_id}/cluster/config
 GET /api/connections/{conn_id}/cluster/log
 GET /api/connections/{conn_id}/cluster/status
@@ -134,6 +138,8 @@ GET /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots
 GET /api/connections/{conn_id}/ha/resources
 GET /api/connections/{conn_id}/ha/rules
 GET /api/connections/{conn_id}/ha/status
+GET /api/connections/{conn_id}/health-report
+GET /api/connections/{conn_id}/health-report/preview
 GET /api/connections/{conn_id}/maintenance
 GET /api/connections/{conn_id}/mappings/{mtype}
 GET /api/connections/{conn_id}/mappings/{mtype}/{mid}
@@ -168,10 +174,12 @@ GET /api/connections/{conn_id}/notifications
 GET /api/connections/{conn_id}/notifications/field-values
 GET /api/connections/{conn_id}/notifications/matchers/{name}
 GET /api/connections/{conn_id}/notifications/targets/{typ}/{name}
+GET /api/connections/{conn_id}/old-snapshots
 GET /api/connections/{conn_id}/pools
 GET /api/connections/{conn_id}/pools/overview
 GET /api/connections/{conn_id}/pools/{poolid}
 GET /api/connections/{conn_id}/replication
+GET /api/connections/{conn_id}/restore-tests
 GET /api/connections/{conn_id}/schedules
 GET /api/connections/{conn_id}/sdn/controllers
 GET /api/connections/{conn_id}/sdn/dns
@@ -248,6 +256,10 @@ POST /api/connections/{conn_id}/ceph/nodes/{node}/osds/{osd_id}/out
 POST /api/connections/{conn_id}/ceph/nodes/{node}/services/{kind}/{name}/start
 POST /api/connections/{conn_id}/ceph/nodes/{node}/services/{kind}/{name}/stop
 POST /api/connections/{conn_id}/ceph/pools
+POST /api/connections/{conn_id}/cluster-update
+POST /api/connections/{conn_id}/cluster-update/{run_id}/close
+POST /api/connections/{conn_id}/cluster-update/{run_id}/continue
+POST /api/connections/{conn_id}/cluster-update/{run_id}/stop
 POST /api/connections/{conn_id}/cluster/create
 POST /api/connections/{conn_id}/cluster/join
 POST /api/connections/{conn_id}/firewall/cluster/aliases
@@ -287,6 +299,7 @@ POST /api/connections/{conn_id}/ha/resources
 POST /api/connections/{conn_id}/ha/resources/{sid}/migrate
 POST /api/connections/{conn_id}/ha/resources/{sid}/relocate
 POST /api/connections/{conn_id}/ha/rules
+POST /api/connections/{conn_id}/health-report/test
 POST /api/connections/{conn_id}/maintenance/{run_id}/close
 POST /api/connections/{conn_id}/maintenance/{run_id}/restore
 POST /api/connections/{conn_id}/maintenance/{run_id}/resume
@@ -333,6 +346,11 @@ POST /api/connections/{conn_id}/notifications/targets/{typ}
 POST /api/connections/{conn_id}/pools
 POST /api/connections/{conn_id}/replication
 POST /api/connections/{conn_id}/replication/{job}/now
+POST /api/connections/{conn_id}/restore-tests
+POST /api/connections/{conn_id}/restore-tests/schedules
+POST /api/connections/{conn_id}/restore-tests/{run_id}/cleanup
+POST /api/connections/{conn_id}/restore-tests/{run_id}/dismiss
+POST /api/connections/{conn_id}/restore-tests/{run_id}/stop
 POST /api/connections/{conn_id}/schedules
 POST /api/connections/{conn_id}/sdn/apply
 POST /api/connections/{conn_id}/sdn/controllers
@@ -377,6 +395,7 @@ PUT /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/notes
 PUT /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/tags
 PUT /api/connections/{conn_id}/ha/resources/{sid}
 PUT /api/connections/{conn_id}/ha/rules/{rule}
+PUT /api/connections/{conn_id}/health-report
 PUT /api/connections/{conn_id}/mappings/{mtype}/{mid}
 PUT /api/connections/{conn_id}/metrics/servers/{sid}
 PUT /api/connections/{conn_id}/nodes/{node}/acme/config
@@ -393,6 +412,7 @@ PUT /api/connections/{conn_id}/notifications/matchers/{name}
 PUT /api/connections/{conn_id}/notifications/targets/{typ}/{name}
 PUT /api/connections/{conn_id}/pools/{poolid}
 PUT /api/connections/{conn_id}/replication/{job}
+PUT /api/connections/{conn_id}/restore-tests/schedules/{sid}
 PUT /api/connections/{conn_id}/schedules/{sid}
 PUT /api/connections/{conn_id}/sdn/controllers/{controller}
 PUT /api/connections/{conn_id}/sdn/dns/{dns}

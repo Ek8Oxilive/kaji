@@ -5,6 +5,7 @@ import { JobsPanel } from "../components/BackupJobs";
 import { RestoreTestDialog } from "../components/RestoreTestDialog";
 import { LastTest, RestoreTestNotice } from "../components/RestoreTestNotice";
 import { RestoreTestPanel } from "../components/RestoreTestPanel";
+import { OldSnapshotsPanel } from "../components/OldSnapshots";
 import { Button, Notice } from "../components/ui";
 import { useActiveConnection } from "../lib/connection";
 import { bytes } from "../lib/format";
@@ -16,7 +17,7 @@ import { tr, locale } from "../lib/i18n";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }) : "–");
 const rowKey = (b: BackupRow) => `${b.node}/${b.storage}/${b.volid}`;
 
-type Tab = "list" | "coverage" | "jobs" | "tests";
+type Tab = "list" | "coverage" | "snapshots" | "jobs" | "tests";
 /** Onglet demandé par le tableau de bord (« Ouvrir les sauvegardes », « Voir les essais »). */
 const askedTab = (): Tab => { try { const t = sessionStorage.getItem("kaji.backupsTab"); return t === "coverage" || t === "tests" ? t : "list"; } catch { return "list"; } };
 
@@ -76,7 +77,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("Affichage")}>
-        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["jobs", tr("Planifiées")], ["tests", tr("Essais")]] as const).map(([t, label]) => (
+        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["snapshots", tr("Vieux snapshots")], ["jobs", tr("Planifiées")], ["tests", tr("Essais")]] as const).map(([t, label]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`rounded-full border px-4 py-1.5 text-sm transition ${tab === t ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>{label}</button>
         ))}
@@ -87,6 +88,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
       {tab === "tests" && <RestoreTestPanel connId={id} nodes={nodes.data ?? []} guests={guests.data ?? []} />}
       {tab === "jobs" && <JobsPanel connId={id} nodes={nodes.data ?? []} guests={launchable} stores={stores} />}
       {tab === "coverage" && <BackupCoveragePanel connId={id} />}
+      {tab === "snapshots" && <OldSnapshotsPanel key={id} connId={id} />}
       {tab === "list" && <>
 
       {error && <Notice kind="error">{(error as Error).message} — <button className="underline" onClick={refetch}>{tr("réessayer")}</button></Notice>}

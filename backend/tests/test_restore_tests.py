@@ -16,7 +16,7 @@ from app.config import get_settings
 from app.db import get_engine
 from app.deps import get_base_client_factory, service_factory
 from app.main import app
-from app.models import AuditLog, MaintenanceRun, RestoreTest, RestoreTestSchedule, WitnessNode
+from app.models import AuditLog, ClusterUpdate, MaintenanceRun, RestoreTest, RestoreTestSchedule, WitnessNode
 from app.proxmox import ProxmoxClient
 from app.witness import REFUSAL
 
@@ -376,6 +376,28 @@ def test_a_maintenance_opened_meanwhile_prevents_the_boot(lab):
     assert ("POST", "/qemu/117/status/start") not in verbs() and set(ST["guests"]) == {100}
 
 
+def _cluster_update(base, **kw):
+    with Session(get_engine()) as db:
+        db.add(ClusterUpdate(**{"connection_id": int(base.rsplit("/", 1)[1]), "status": "waiting", "nodes_json": "[]", "created_by": "x", **kw}))
+        db.commit()
+
+
+def test_refused_during_a_cluster_update(lab):
+    _cluster_update(lab[1])
+    _blocked(lab, restoretest.UPDATING)
+
+
+def test_a_finished_cluster_update_does_not_block(lab):
+    _cluster_update(lab[1], status="ok", closed=True)
+    assert plan(lab)["blocked"] is None
+
+
+def test_a_cluster_update_opened_meanwhile_prevents_the_boot(lab):
+    ST["on"]["PUT /nodes/a/qemu/ID/config"] = lambda: _cluster_update(lab[1])
+    r = run(lab)
+    assert (r["error"], r["error_step"], r["cleanup"]) == (restoretest.UPDATING, "start", "done") and ("POST", "/qemu/117/status/start") not in verbs()
+
+
 @pytest.mark.parametrize("storage", ["nas", "absent"])
 def test_destination_must_accept_vm_disks(lab, storage):
     _blocked(lab, restoretest.BAD_STORAGE, storage=storage)
@@ -611,6 +633,25 @@ def test_running_must_hold_for_the_whole_delay(lab):
     assert (r["status"], r["proof"]) == ("failed", "none")
     ST["dies"] = False
     assert run(lab)["status"] == "ok" and time.monotonic() - began > 1.4
+
+
+def test_a_passing_backup_lock_while_it_runs_is_not_a_failure(lab):
+    ST.update(hold_for=1, source=SOURCE.replace("agent: 1\n", ""))
+    launch(lab)
+    _until(lab, "verify")
+    config = ST["guests"][117]["config"]
+    config["lock"] = "backup"                                                  # une tâche de sauvegarde passe sur la copie, puis se termine
+    time.sleep(0.4)
+    del config["lock"]
+    r = finished(lab)
+    assert (r["status"], r["proof"], r["cleanup"]) == ("ok", "started", "done")
+
+
+def test_memory_gone_during_the_restore_prevents_the_boot(lab):
+    ST["on"]["PUT /nodes/a/qemu/ID/config"] = lambda: ST.update(mem=31 * GIB)
+    r = run(lab)
+    _never_booted(r)
+    assert (r["error"], r["error_step"]) == (restoretest.NO_RAM, "start")
 
 
 @pytest.mark.parametrize("qmp", ["paused", "io-error", "internal-error", "guest-panicked"])
