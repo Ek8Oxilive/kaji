@@ -18,8 +18,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, backupcoverage, pveidentity
-from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, read_measures
+from . import audit, backupcoverage, oldsnapshots, pveidentity
+from .alertspec import THRESHOLD_KINDS, breaches, failed_tasks, guest_subject, read_measures
 from .config import get_settings
 from .crypto import decrypt
 from .isospec import check_url, is_public_ip
@@ -29,9 +29,13 @@ from .routers.cluster import Factory, _px
 log = logging.getLogger("kaji.alerts")
 ACTOR = "alertes"
 Notifier = Callable[[str, str, dict], Awaitable[bool]]
-LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœud hors ligne", "task_failed": "tâche en échec", "backup": "sauvegarde"}
+LABEL = {"cpu": "CPU", "mem": "RAM", "storage": "stockage", "node_offline": "nœud hors ligne", "task_failed": "tâche en échec", "backup": "sauvegarde", "snapshot": "vieux snapshot"}
 BACKUP_EVERY = timedelta(minutes=10)                            # lire le contenu des stockages coûte cher : pas à chaque minute
 _BACKUPS: dict[int, tuple[datetime, dict]] = {}
+SNAPSHOT_EVERY = timedelta(minutes=10)                          # une requête par machine : pas à chaque minute
+SNAPSHOT_RETRY = timedelta(minutes=2)                           # lecture incomplète : réessayée plus tôt
+SNAPSHOT_BUDGET = 20.0                                          # secondes : la boucle exécute aussi les actions planifiées, à la minute
+_SNAPSHOTS: dict[int, tuple[datetime, dict]] = {}
 UNREADABLE = "Lecture impossible"
 LAST_EVALUATED: dict[int, datetime] = {}                        # connexion → dernière évaluation complète : la supervision (`app/monitoring.py`) sait si les alertes sont à jour
 
@@ -101,6 +105,13 @@ def _message(rule: AlertRule, subject: str, value: int | None, state: str) -> st
             base = f"{subject} : plus en défaut de sauvegarde"
         else:
             base = f"{subject} : " + ("aucune sauvegarde" if not value else f"dernière sauvegarde il y a {value} j (maximum {rule.threshold} j)")
+    elif rule.kind == "snapshot":
+        if subject == UNREADABLE:
+            base = "snapshots à nouveau lisibles" if state == "resolved" else "snapshots de certaines machines illisibles (nœud injoignable ou droits du jeton) : surveillance incomplète"
+        elif state == "resolved":
+            base = f"{subject} : plus de vieux snapshot"
+        else:
+            base = f"{subject} : snapshot vieux de {value} j (maximum {rule.threshold} j)"
     elif rule.kind in THRESHOLD_KINDS:
         base = f"{what} {value} % sur {subject} (seuil {rule.threshold} %, depuis {rule.minutes} min)"
     else:
@@ -123,9 +134,26 @@ async def _notify(db: Session, notifier: Notifier, rule: AlertRule, ev: AlertEve
         ev.detail = "notification échouée"[:200]
 
 
+def _snapshot_state(rule: AlertRule, data: tuple | None, m: dict, opened: dict) -> tuple[dict[str, int], set[str]]:
+    """`(sujets en défaut, sujets gelés)`. Gelé : la machine n'a pas pu être lue, ou n'est plus dans une liste que Proxmox filtre peut-être ; son alerte n'est ni déclenchée ni résolue."""
+    if data is None:
+        return {UNREADABLE: 0}, set(opened)
+    snaps = data[0]
+    current = breaches("snapshot", rule.threshold, m)
+    frozen = {guest_subject(g) for g in snaps["unreadable"]}
+    if snaps["hidden"]:
+        frozen |= set(opened) - {UNREADABLE} - {guest_subject(g) for g in snaps["guests"]}
+    if frozen or oldsnapshots.blind(snaps):
+        current[UNREADABLE] = 0
+    return current, frozen
+
+
 async def _threshold_rule(db: Session, notifier: Notifier, rule: AlertRule, m: dict, now: datetime, out: list) -> None:
     opened = {e.subject: e for e in db.scalars(select(AlertEvent).where(AlertEvent.rule_id == rule.id, AlertEvent.status.in_(("pending", "firing"))))}
-    if rule.kind == "backup" and m["backup"] is None:      # lecture impossible : on le SIGNALE, sans déclencher ni résoudre aucune machine
+    frozen: set[str] = set()
+    if rule.kind == "snapshot":
+        current, frozen = _snapshot_state(rule, m["snapshot"], m, opened)
+    elif rule.kind == "backup" and m["backup"] is None:      # lecture impossible : on le SIGNALE, sans déclencher ni résoudre aucune machine
         current = {s: e.value for s, e in opened.items()} | {UNREADABLE: 0}
     else:
         current = breaches(rule.kind, rule.threshold, m)
@@ -133,7 +161,7 @@ async def _threshold_rule(db: Session, notifier: Notifier, rule: AlertRule, m: d
         ev = opened.get(subject)
         if ev is None:
             ev = AlertEvent(rule_id=rule.id, conn_id=rule.conn_id, subject=subject, status="pending", since=now, value=value,
-                            detail=m.get("labels", {}).get(subject) if rule.kind == "backup" else None)
+                            detail=m.get("labels", {}).get(rule.kind, {}).get(subject))
             db.add(ev)
             opened[subject] = ev
         ev.value = value
@@ -143,7 +171,7 @@ async def _threshold_rule(db: Session, notifier: Notifier, rule: AlertRule, m: d
             await _notify(db, notifier, rule, ev, "firing")
             out.append({"rule": rule.id, "subject": subject, "state": "firing", "value": value})
     for subject, ev in opened.items():
-        if subject in current:
+        if subject in current or subject in frozen:
             continue
         if ev.status == "firing":
             ev.status, ev.resolved_at = "resolved", now
@@ -190,6 +218,23 @@ async def _backup_data(db: Session, factory: Factory, conn_id: int, resources, n
     return data
 
 
+async def _snapshot_data(db: Session, factory: Factory, conn_id: int, resources, now: datetime) -> dict | None:
+    """Snapshots de la connexion, gardés `SNAPSHOT_EVERY` (`SNAPSHOT_RETRY` si des machines n'ont pas pu être lues) ; `None` si la lecture a échoué."""
+    cached = _SNAPSHOTS.get(conn_id)
+    if cached and timedelta() <= now - cached[0] < (SNAPSHOT_RETRY if cached[1]["unreadable"] else SNAPSHOT_EVERY):
+        return cached[1]
+
+    async def px(path, /, **params):
+        return await _px(db, factory, conn_id, "get", path, **params)
+    try:
+        data = await oldsnapshots.collect(px, resources, budget=SNAPSHOT_BUDGET)
+    except Exception:
+        log.exception("alertes: snapshots")
+        return None
+    _SNAPSHOTS[conn_id] = (now, data)
+    return data
+
+
 async def evaluate(db: Session, factory: Factory, now: datetime | None = None, notifier: Notifier = send_webhook) -> list[dict]:
     """Évalue toutes les règles actives ; renvoie les changements d'état (déclenchée, résolue)."""
     now = now or datetime.now(timezone.utc)
@@ -213,7 +258,12 @@ async def evaluate(db: Session, factory: Factory, now: datetime | None = None, n
                 data = await _backup_data(db, factory, conn_id, resources, now)
                 m["backup"] = None if data is None else (data, now)
                 if data is not None:
-                    m["labels"] = {f"{'VM' if g['type'] == 'qemu' else 'CT'} {g['vmid']}": g["name"] for g in data["guests"]}
+                    m.setdefault("labels", {})["backup"] = {guest_subject(g): g["name"] for g in data["guests"]}
+            if any(r.kind == "snapshot" for r in group):
+                data = await _snapshot_data(db, factory, conn_id, resources, now)
+                m["snapshot"] = None if data is None else (data, now)
+                if data is not None:
+                    m.setdefault("labels", {})["snapshot"] = {guest_subject(g): g["name"] for g in data["guests"]} | {UNREADABLE: f"{len(data['unreadable'])} machine(s) non lue(s)" if data["unreadable"] else "droits du jeton insuffisants"}
             complete = True
             for rule in group:
                 try:
