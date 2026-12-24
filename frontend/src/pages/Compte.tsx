@@ -1,9 +1,10 @@
-/** Page Compte (`#/account`) : mon mot de passe, ma double authentification, mes sessions, mon jeton Proxmox et, pour un administrateur, les utilisateurs de Kaji et la connexion (SSO, LDAP).
+/** Page Compte (`#/account`) : mon mot de passe, ma double authentification, mes sessions, mon jeton Proxmox et, pour un administrateur, les utilisateurs de Kaji, la connexion (SSO, LDAP) et la supervision (Zabbix).
  *  Aucun mot de passe n'est conservé ailleurs que dans l'état du formulaire. */
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AuthSettingsDialog } from "../components/AuthSettingsDialog";
 import { KajiUsersDialog } from "../components/KajiUsersDialog";
+import { MonitoringDialog } from "../components/MonitoringDialog";
 import { TotpDialog } from "../components/TotpDialog";
 import { UserTokenDialog } from "../components/UserTokenDialog";
 import { useToast } from "../components/Toast";
@@ -14,7 +15,7 @@ import type { TotpStatus } from "../lib/types/totp";
 
 const ROLE_LABEL = { admin: () => tr("administrateur"), operator: () => tr("opérateur"), viewer: () => tr("lecture seule") };
 type Me = { username: string; role: keyof typeof ROLE_LABEL };
-type Open = "users" | "token" | "totp" | "auth" | null;
+type Open = "users" | "token" | "totp" | "auth" | "monitoring" | null;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -130,12 +131,16 @@ export function Compte({ onLoggedOut }: { onLoggedOut: () => void }) {
           <Card title={tr("Authentification")} text={tr("Régler la connexion à Kaji par le SSO (OpenID Connect) ou par un annuaire LDAP / Active Directory.")}>
             <Button variant="ghost" onClick={() => setOpen("auth")}>{tr("Authentification…")}</Button>
           </Card>
+          <Card title={tr("Supervision (Zabbix)")} text={tr("Laisser Zabbix lire l'état de Kaji (nœuds, quorum, Ceph, sauvegardes, alertes) avec un jeton dédié.")}>
+            <Button variant="ghost" onClick={() => setOpen("monitoring")}>{tr("Supervision…")}</Button>
+          </Card>
         </Section>)}
 
       {open === "users" && who.data && <KajiUsersDialog me={who.data.username} onClose={close} />}
       {open === "token" && <UserTokenDialog onClose={close} />}
       {open === "totp" && <TotpDialog onClose={close} />}
       {open === "auth" && <AuthSettingsDialog onClose={close} />}
+      {open === "monitoring" && <MonitoringDialog onClose={close} />}
     </div>
   );
 }
