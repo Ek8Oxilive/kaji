@@ -643,5 +643,9 @@
   "Kaji a redémarré pendant les migrations": "Kaji restarted during the migrations",
   "erreur inattendue (voir les journaux de Kaji)": "unexpected error (see Kaji's logs)",
   "Maintenance introuvable": "Maintenance not found",
-  "Confirme et retape le nom exact du nœud": "Confirm and retype the exact node name"
+  "Confirme et retape le nom exact du nœud": "Confirm and retype the exact node name",
+  "Stockage inactif": "Inactive storage",
+  "Droits insuffisants pour voir toutes les sauvegardes": "Not enough permissions to see all backups",
+  "Nœud hors ligne": "Node offline",
+  "Âge maximal obligatoire : 1 à 365 (jours)": "Maximum age required: 1 to 365 (days)"
 }

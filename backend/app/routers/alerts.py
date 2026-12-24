@@ -114,9 +114,10 @@ def delete_rule(conn_id: int, rid: int = Path(ge=1), confirm: StrictBool = Query
 def list_events(conn_id: int, limit: int = Query(default=50, ge=1, le=200), db: Session = Depends(get_db), _u: AdminUser = Depends(current_user)):
     """Alertes en cours (`pending`, `firing`) puis historique, plus récentes d'abord."""
     _get_or_404(db, conn_id)
-    names = {r.id: r.name for r in db.scalars(select(AlertRule).where(AlertRule.conn_id == conn_id))}
+    rules = {r.id: r for r in db.scalars(select(AlertRule).where(AlertRule.conn_id == conn_id))}
     rows = db.scalars(select(AlertEvent).where(AlertEvent.conn_id == conn_id).order_by(AlertEvent.id.desc()).limit(limit)).all()
-    return [{"id": e.id, "rule_id": e.rule_id, "rule": names.get(e.rule_id, "(règle supprimée)"), "subject": e.subject, "status": e.status, "since": _iso(e.since),
+    return [{"id": e.id, "rule_id": e.rule_id, "rule": rules[e.rule_id].name if e.rule_id in rules else "(règle supprimée)",
+             "kind": rules[e.rule_id].kind if e.rule_id in rules else None, "subject": e.subject, "status": e.status, "since": _iso(e.since),
              "fired_at": _iso(e.fired_at), "resolved_at": _iso(e.resolved_at), "value": e.value, "detail": e.detail} for e in rows]
 
 

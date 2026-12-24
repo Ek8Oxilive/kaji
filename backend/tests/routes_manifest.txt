@@ -92,6 +92,7 @@ GET /api/connections/{conn_id}/admin-session/kaji-token
 GET /api/connections/{conn_id}/admin-session/whoami
 GET /api/connections/{conn_id}/alerts/events
 GET /api/connections/{conn_id}/alerts/rules
+GET /api/connections/{conn_id}/backup-coverage
 GET /api/connections/{conn_id}/backup-jobs
 GET /api/connections/{conn_id}/backup-jobs/{job_id}
 GET /api/connections/{conn_id}/ceph/config

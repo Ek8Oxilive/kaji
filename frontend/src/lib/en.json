@@ -3150,5 +3150,19 @@
   "Quitter sans remettre…": "Leave without moving back…",
   "Lecture seule : seul un administrateur peut agir.": "Read only: only an administrator can act.",
   "Dernière maintenance : {node} · {status} · {date}": "Last maintenance: {node} · {status} · {date}",
-  "Pas d'aperçu à la reprise : coche ce qui s'applique, le serveur refuse si une case manque.": "No preview on resume: tick what applies, the server refuses if a box is missing."
+  "Pas d'aperçu à la reprise : coche ce qui s'applique, le serveur refuse si une case manque.": "No preview on resume: tick what applies, the server refuses if a box is missing.",
+  "Aucune sauvegarde": "No backup",
+  "Dernière sauvegarde il y a {days} j": "Last backup {days} d ago",
+  "dans aucun job planifié": "in no scheduled job",
+  "{count} machine(s) sans sauvegarde de moins de {days} j": "{count} machine(s) without a backup newer than {days} d",
+  "Voir la liste": "Show list",
+  "Ouvrir les sauvegardes": "Open backups",
+  "Certains stockages n'ont pas pu être lus : la liste peut être fausse.": "Some storages could not be read: the list may be wrong.",
+  "Sans sauvegarde": "Not backed up",
+  "Âge maximal (jours)": "Maximum age (days)",
+  "Toutes les machines ({total}) ont une sauvegarde de moins de {days} j.": "All machines ({total}) have a backup newer than {days} d.",
+  "{count} machine(s) sur {total}": "{count} machine(s) out of {total}",
+  "L'âge vient des fichiers présents sur les stockages de sauvegarde. Les modèles sont ignorés. Pour être averti, crée une règle « Sauvegarde trop ancienne ou absente » dans Tâches › Alertes.": "Age comes from the files on the backup storages. Templates are ignored. To be notified, create an \"Old or missing backup\" rule in Tasks › Alerts.",
+  "Sauvegarde trop ancienne ou absente": "Old or missing backup",
+  "j": "d"
 }
