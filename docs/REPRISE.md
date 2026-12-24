@@ -2,9 +2,9 @@
 
 Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perdre aucune fonction de l'interface Proxmox**. Détail et preuves : `grep -i mot docs/historique.md`. **Une session neuve par lot.**
 
-## État (2026-12-23)
+## État (2026-12-24)
 - Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). #628 : rapport de santé hebdomadaire par mail / Teams (`docs/api/rapport-sante.md`), faux serveurs seulement. Lots précédents : #561 à #565, parité partielle (#557) close ; #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4) ; #578 : « ouvrir avec le jeton de Kaji » n'est plus remplacé par le jeton personnel. « Compte » : page `#/account`.
-- #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`), faux Proxmox seulement.
+- #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`) ; #635 : mise à jour du cluster nœud par nœud (`docs/api/mise-a-jour-cluster.md`, paquets installés à la main dans le terminal root@pam). Faux Proxmox seulement.
 - Passe du 23/12 (#619 à #623, faux Proxmox seulement) : tâches actives reconnues, Ceph (repli de nœud, configuration, journal), compte à périmètre, finitions.
 - Version `v1.0.0-rc2` (préversion) ; **pas prêt pour la production** : preuves réelles et relectures tierces manquent (#463 : décision d'Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
@@ -13,7 +13,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 ## Reste, et qui peut le faire
 **Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : pages et onglets sans erreur HTTP ni console ; quatre défauts d'affichage corrigés (#604). Aucune écriture rejouée.
 
-**Accordé par Enzo (24/12), dans l'ordre** : mode maintenance, mise à jour du cluster en 1 clic, rapport de santé hebdo, prévision de capacité (#627 codée, faux Proxmox seulement : à voir en réel, puis captures) (#625 « sans sauvegarde » : fait). Toute autre idée : la lui proposer d'abord.
+**Accordé par Enzo (24/12)** : maintenance (#631), mise à jour du cluster (#635), rapport de santé, capacité (#627) et « sans sauvegarde » (#625) codés, **à voir en réel** puis captures. Toute autre idée : la lui proposer d'abord.
 
 **Agent seul** : boutons de la page d'une machine non filtrés par le rôle (le serveur refuse) ; appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 

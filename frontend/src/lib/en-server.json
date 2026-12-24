@@ -705,5 +705,12 @@
   "Pour activer les tickets : il faut l'adresse de GLPI et le jeton utilisateur": "To enable tickets, the GLPI address and the user token are required",
   "Autorité de certification : colle un ou plusieurs certificats PEM, rien d'autre": "Certificate authority: paste one or more PEM certificates, nothing else",
   "Enregistre d'abord l'adresse de GLPI et le jeton utilisateur": "First save the GLPI address and the user token",
-  "Un test toutes les 10 secondes : attends un peu": "One test every 10 seconds: wait a moment"
+  "Un test toutes les 10 secondes : attends un peu": "One test every 10 seconds: wait a moment",
+ "Mise à jour introuvable": "Update not found",
+ "Confirme la mise à jour et retape le nom exact de la connexion": "Confirm the update and retype the exact connection name",
+ "Une mise à jour du cluster est déjà ouverte : reprends-la ou abandonne-la": "A cluster update is already open: resume or abandon it",
+ "Des vérifications préalables bloquent la mise à jour : relis-les": "Pre-checks block the update: read them again",
+ "Cette mise à jour n'attend rien": "This update is not waiting for anything",
+ "Cette mise à jour est terminée": "This update is finished",
+ "Arrête d'abord la mise à jour": "Stop the update first"
 }
