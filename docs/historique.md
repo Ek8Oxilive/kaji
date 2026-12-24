@@ -268,3 +268,9 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - `app/maintenance.py` (service, réutilisé par la mise à jour du cluster) : vider un nœud, remettre les machines, une à la fois, arrêt au premier échec, état en base (`maintenance_runs`, `maintenance_items`), une seule maintenance ouverte par connexion.
 - Piège : après redémarrage, la machine en cours de migration est verrouillée chez Proxmox ; la reprise suit la tâche au lieu de la classer « reste sur place ».
 - Faux Proxmox seulement ; aucune migration réelle, rien de redéployé.
+
+## 2026-12-24 : mise à jour du cluster nœud par nœud (#635)
+- `app/clusterupdate.py` + page « Mises à jour » : vérifications préalables, puis par nœud vider (mode maintenance), terminal `root@pam`, redémarrer, contrôler quorum et Ceph, remettre. État dans `cluster_updates`, arrêt au moindre problème, reprise à la main.
+- L'API de Proxmox n'installe aucun paquet : Kaji s'arrête à chaque nœud, il ne tape rien dans le terminal root.
+- Arrêt : plus aucune écriture (`request_stop(..., cancel_task=False)`, la migration déjà partie se termine). Un redémarrage demandé n'est jamais renvoyé sur un doute.
+- Faux Proxmox seulement ; aucun nœud vidé, mis à jour ni redémarré en réel, rien de redéployé.

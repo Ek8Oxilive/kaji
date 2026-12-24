@@ -10,7 +10,7 @@ s'arrête, tu lances la mise à jour dans ce terminal, tu cliques « Mise à jou
 ## Déroulé d'un nœud
 1. Santé : quorum, tous les nœuds en ligne, HA sans erreur, Ceph `HEALTH_OK` (s'il est installé).
 2. `apt update`. Rien à installer et aucun redémarrage conseillé : nœud passé.
-3. Mode maintenance : les machines partent ailleurs (conteneurs en marche : redémarrage). Un nœud **témoin** n'a pas de machine : étape sautée.
+3. Mode maintenance (`maintenance.md`) : les machines partent ailleurs (conteneurs en marche : redémarrage). Un nœud **témoin** n'a pas de machine : étape sautée.
 4. Toutes les machines du nœud doivent être arrêtées, puis **pause** : mise à jour dans le terminal.
 5. `apt update` à nouveau : s'il reste un paquet, pas de redémarrage.
 6. Santé et nœud vide revérifiés, redémarrage, retour attendu (20 min au plus), santé à nouveau (30 min au plus).
