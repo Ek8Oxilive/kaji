@@ -23,11 +23,12 @@ function Guests({ items }: { items: UncoveredGuest[] }) {
   );
 }
 
-/** Tableau de bord : rien si tout est sauvegardé ou si la liste est illisible. */
+/** Tableau de bord : rien si tout est sauvegardé ou si la requête échoue ; un avis si rien ne permet de conclure. */
 export function BackupCoverageNotice({ connId, onOpen }: { connId: number | null; onOpen?: () => void }) {
   const { days, query } = useBackupCoverage(connId);
   const [open, setOpen] = useState(false);
   const items = query.data?.items ?? [];
+  if (query.data?.blind) return <Notice kind="warn">{tr("Sauvegardes : lecture impossible (aucun stockage visible ou droits insuffisants). Aucune machine n'est déclarée sans sauvegarde.")}</Notice>;
   if (items.length === 0) return null;
   return (
     <Notice kind="warn">
@@ -58,10 +59,11 @@ export function BackupCoveragePanel({ connId }: { connId: number }) {
         <Button variant="ghost" className="!px-3 !py-1.5" disabled={query.isFetching} onClick={() => query.refetch()}>{tr("Actualiser")}</Button>
       </div>
       {query.error && <Notice kind="error">{(query.error as Error).message}</Notice>}
-      {d && !d.complete && <Notice kind="warn">{tr("Certains stockages n'ont pas pu être lus : la liste peut être fausse.")}
+      {d?.no_storage && <Notice kind="warn">{tr("Aucun stockage de sauvegarde configuré sur ce cluster.")}</Notice>}
+      {d && !d.complete && <Notice kind="warn">{d.blind ? tr("Sauvegardes : lecture impossible (aucun stockage visible ou droits insuffisants). Aucune machine n'est déclarée sans sauvegarde.") : tr("Certains stockages n'ont pas pu être lus : la liste peut être fausse.")}
         {d.unreadable.map((u) => <span key={`${u.node}/${u.storage}`} className="block text-xs">{u.storage ? `${u.storage} · ` : ""}{u.node} : {tr(u.message)}</span>)}</Notice>}
       {query.isLoading ? <div className="panel h-24 animate-pulse" />
-        : !d ? null
+        : !d || d.blind ? null
         : d.items.length === 0 ? <div className="panel p-6 text-muted">{tr("Toutes les machines ({total}) ont une sauvegarde de moins de {days} j.", { total: d.total, days: d.days })}</div>
         : <div className="panel px-4 py-2"><p className="py-2 text-sm text-muted">{tr("{count} machine(s) sur {total}", { count: d.items.length, total: d.total })}</p><Guests items={d.items} /></div>}
       <p className="text-xs text-muted">{tr("L'âge vient des fichiers présents sur les stockages de sauvegarde. Les modèles sont ignorés. Pour être averti, crée une règle « Sauvegarde trop ancienne ou absente » dans Tâches › Alertes.")}</p>
