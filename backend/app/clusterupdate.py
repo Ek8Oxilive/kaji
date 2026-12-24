@@ -396,7 +396,7 @@ class Engine:
                 run = await maintenance.start_drain(self.db, self.factory, self.conn_id, name, self.username,
                                                     accept_running=True, accept_remaining=True)
             elif run.status in ("failed", "stopped", "interrupted"):
-                run = await maintenance.resume(self.db, self.factory, run, self.username, accept_running=True)
+                run = await maintenance.resume(self.db, self.factory, run, self.username, accept_running=True, accept_remaining=True)
         except HTTPException as e:
             raise Halt("maintenance", str(e.detail)) from None
         node["maintenance"] = run.id
@@ -411,7 +411,7 @@ class Engine:
         self.guard()
         try:
             if run.phase == "drain":
-                moved = any(i["status"] == "moved" for i in maintenance.shape_run(self.db, run)["items"])
+                moved = any(i["status"] in ("moved", "failed", "migrating") for i in maintenance.shape_run(self.db, run)["items"])
                 if not moved:
                     maintenance.close_run(self.db, run, self.username)
                     return

@@ -363,7 +363,7 @@ def test_failed_drain_stops_everything_then_resumes_it(env):
     env.m.fail_drain = None
     go(env)
     run = run_engine(env)
-    assert run["wait"] == "upgrade" and ("resume", "n1", {"accept_running": True}) in env.m.calls
+    assert run["wait"] == "upgrade" and ("resume", "n1", {"accept_running": True, "accept_remaining": True}) in env.m.calls
 
 
 def test_reboot_timeout_never_sends_a_second_reboot(env, monkeypatch):
