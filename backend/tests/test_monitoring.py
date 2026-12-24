@@ -277,7 +277,19 @@ def test_absent_ceph_is_not_asked_again_every_minute(client, token):
     assert "GET /nodes" in CALLS and not [c for c in CALLS if "ceph" in c]
 
 
+def test_ceph_refused_is_not_asked_to_every_node(client, token):
+    ST["ceph"].update(cluster=403, n1=CEPH_OK)
+    assert lab(read(client, token))["ceph"]["state"] == "unreadable"
+    assert [c for c in CALLS if "ceph" in c] == ["GET /cluster/ceph/status"]
+
+
 # ------------------------------------------------------------------ illisible, trop vieux
+
+def test_ceph_is_not_asked_when_the_cluster_is_silent(client, token):
+    DOWN.add("10.0.0.5")
+    assert lab(read(client, token))["ceph"]["state"] == "unreadable"
+    assert "GET /nodes" in CALLS and not [c for c in CALLS if "ceph" in c]
+
 
 def test_unreachable_connection_is_never_ok_and_does_not_hide_the_others(client, token):
     other = client.post("/api/connections", json={**BODY, "name": "coupé", "host": "10.0.0.9"}).json()["id"]
@@ -444,6 +456,10 @@ def test_disabled_rules_do_not_keep_an_alert_alive(client, cid, token):
     with Session(get_engine()) as db:
         db.add(AlertEvent(rule_id=rid, conn_id=cid, subject="n1", status="firing")); db.commit()
     assert lab(read(client, token))["alerts"]["state"] == "no_rules"
+    _rule(cid)                                                   # une autre règle active : l'alerte de la règle désactivée n'est pas comptée
+    AL.LAST_EVALUATED[cid] = datetime.now(timezone.utc)
+    a = lab(read(client, token))["alerts"]
+    assert (a["state"], a["firing"], a["items"]) == ("ok", 0, [])
 
 
 def test_last_use_is_noted(client, token):
