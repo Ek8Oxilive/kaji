@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { BackupCoveragePanel } from "../components/BackupCoverage";
 import { DeleteBackupDialog, LaunchBackupDialog, RestoreDialog } from "../components/BackupDialogs";
 import { JobsPanel } from "../components/BackupJobs";
+import { RestoreTestDialog } from "../components/RestoreTestDialog";
+import { LastTest, RestoreTestNotice } from "../components/RestoreTestNotice";
+import { RestoreTestPanel } from "../components/RestoreTestPanel";
 import { OldSnapshotsPanel } from "../components/OldSnapshots";
 import { Button, Notice } from "../components/ui";
 import { useActiveConnection } from "../lib/connection";
 import { bytes } from "../lib/format";
+import { isVmBackup, useRestoreTests } from "../lib/restoreTests";
 import type { BackupRow } from "../lib/types/sauvegardes";
 import { useBackupData } from "../lib/useBackups";
 
@@ -13,18 +17,22 @@ import { tr, locale } from "../lib/i18n";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }) : "–");
 const rowKey = (b: BackupRow) => `${b.node}/${b.storage}/${b.volid}`;
 
-/** Onglet demandé par le tableau de bord (« Ouvrir les sauvegardes »). */
-const askedTab = () => { try { return sessionStorage.getItem("kaji.backupsTab") === "coverage"; } catch { return false; } };
+type Tab = "list" | "coverage" | "snapshots" | "jobs" | "tests";
+/** Onglet demandé par le tableau de bord (« Ouvrir les sauvegardes », « Voir les essais »). */
+const askedTab = (): Tab => { try { const t = sessionStorage.getItem("kaji.backupsTab"); return t === "coverage" || t === "tests" ? t : "list"; } catch { return "list"; } };
 
 export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }) {
   const { conns, active, id } = useActiveConnection();
   const { nodes, guests, backups } = useBackupData(id);
   const [q, setQ] = useState(""), [machine, setMachine] = useState("all"), [storage, setStorage] = useState("all"), [kind, setKind] = useState("all");
-  const [tab, setTab] = useState<"list" | "coverage" | "snapshots" | "jobs">(() => (askedTab() ? "coverage" : "list"));
+  const [tab, setTab] = useState<Tab>(askedTab);
   useEffect(() => { try { sessionStorage.removeItem("kaji.backupsTab"); } catch { /* ignoré */ } }, []);
   const [launch, setLaunch] = useState(false);
   const [restore, setRestore] = useState<BackupRow | null>(null);
   const [del, setDel] = useState<BackupRow | null>(null);
+  const [test, setTest] = useState<BackupRow | null>(null);
+  const tests = useRestoreTests(id);
+  const testable = tests.admin && !!tests.query.data && !tests.query.data.running && tests.query.data.leftovers.length === 0;
 
   const names = useMemo(() => new Map((guests.data ?? []).map((g) => [g.vmid, g.name])), [guests.data]);
   const rows = backups.data?.rows ?? [];
@@ -69,12 +77,15 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("Affichage")}>
-        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["snapshots", tr("Vieux snapshots")], ["jobs", tr("Planifiées")]] as const).map(([t, label]) => (
+        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["snapshots", tr("Vieux snapshots")], ["jobs", tr("Planifiées")], ["tests", tr("Essais")]] as const).map(([t, label]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`rounded-full border px-4 py-1.5 text-sm transition ${tab === t ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>{label}</button>
         ))}
       </div>
 
+      <RestoreTestNotice connId={id} failures={tab !== "tests"} />
+
+      {tab === "tests" && <RestoreTestPanel connId={id} nodes={nodes.data ?? []} guests={guests.data ?? []} />}
       {tab === "jobs" && <JobsPanel connId={id} nodes={nodes.data ?? []} guests={launchable} stores={stores} />}
       {tab === "coverage" && <BackupCoveragePanel connId={id} />}
       {tab === "snapshots" && <OldSnapshotsPanel key={id} connId={id} />}
@@ -102,7 +113,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
         {loading ? <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="panel h-12 animate-pulse" />)}</div>
           : visible.length === 0 ? <div className="panel p-6 text-muted">{rows.length === 0 ? tr("Aucune sauvegarde sur les stockages du cluster.") : tr("Aucune sauvegarde ne correspond aux filtres.")}</div>
           : (
-            <div className="panel overflow-x-auto">
+            <div className="panel relative overflow-x-auto">
               <table className="w-full min-w-[52rem] text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-muted">
@@ -121,13 +132,15 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
                           <span className="block" title={b.name}>{b.vmid != null ? (name ?? tr("Machine absente")) : "–"}</span>
                           <span className="block text-xs text-muted">{b.vmid != null ? `#${b.vmid} · ` : ""}{b.type === "qemu" ? "VM" : b.type === "lxc" ? "LXC" : "type inconnu"}</span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2">{when(b.date)}</td>
+                        <td className="whitespace-nowrap px-4 py-2">{when(b.date)}<span className="block max-w-52 whitespace-normal text-xs"><LastTest connId={id} volid={b.volid} /></span></td>
                         <td className="px-4 py-2 text-muted">{b.storage}<span className="block text-xs">{b.shared ? tr("partagé") : b.node}</span></td>
                         <td className="px-4 py-2 text-muted">{b.format ?? "–"}</td>
                         <td className="px-4 py-2 text-right tabular-nums">{bytes(b.size)}</td>
                         <td className="max-w-xs truncate px-4 py-2 text-muted" title={b.notes ?? undefined}>{b.protected ? tr("Protégée") : ""}{b.protected && b.notes ? " · " : ""}{b.notes}</td>
                         <td className="whitespace-nowrap px-4 py-2 text-right">
                           <div className="flex justify-end gap-2">
+                            {tests.admin && isVmBackup(b) && b.vmid != null && <Button variant="ghost" className="!px-3 !py-1 text-xs" onClick={() => setTest(b)} disabled={!testable}
+                              title={testable ? tr("Restaurer dans une copie temporaire sans réseau, la démarrer puis la supprimer") : tr("Un essai est en cours, ou une copie est à nettoyer (onglet Essais)")}>{tr("Tester")}</Button>}
                             <Button variant="ghost" className="!px-3 !py-1 text-xs" onClick={() => setRestore(b)} disabled={!b.type}
                               title={b.type ? tr("Restaurer vers une nouvelle machine") : tr("Forme de sauvegarde non reconnue : restauration impossible ici")}>{tr("Restaurer")}</Button>
                             <Button variant="danger" className="!px-3 !py-1 text-xs" onClick={() => setDel(b)} disabled={!b.deletable}
@@ -147,6 +160,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
 
       {launch && <LaunchBackupDialog connId={id} guests={launchable} stores={stores} onClose={() => setLaunch(false)} />}
       {restore && <RestoreDialog connId={id} backup={restore} nodes={nodes.data ?? []} guestName={restore.vmid != null ? names.get(restore.vmid) ?? null : null} onClose={() => setRestore(null)} />}
+      {test && test.vmid != null && <RestoreTestDialog connId={id} guests={guests.data ?? []} nodes={nodes.data ?? []} preset={{ vmid: test.vmid, node: test.node, volid: test.volid, date: test.date }} onClose={() => { setTest(null); if (tests.query.data?.running) setTab("tests"); }} />}
       {del && <DeleteBackupDialog connId={id} backup={del} onClose={() => setDel(null)} />}
     </div>
   );

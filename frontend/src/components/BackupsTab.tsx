@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Guest } from "../lib/api";
 import { bytes } from "../lib/format";
 import type { Backup } from "../lib/types/sauvegardes";
+import { LastTest } from "./RestoreTestNotice";
 import { Notice } from "./ui";
 
 import { tr, locale } from "../lib/i18n";
@@ -32,6 +33,7 @@ export function BackupsTab({ connId, guest }: { connId: number; guest: Guest }) 
   if (rows.length === 0) return <div className="rounded-xl border border-line bg-surface2 p-6 text-muted">{tr("Aucune sauvegarde de cette machine sur les stockages du nœud {node}.", { node: guest.node })}</div>;
   return (
     <div className="space-y-2">
+      {guest.type === "qemu" && <p className="text-sm"><LastTest connId={connId} vmid={guest.vmid} none /></p>}
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[34rem] text-sm">
           <thead>

@@ -113,7 +113,7 @@ async def loop(factory: Factory, session_factory, interval: float = 20.0, alerts
 
 
 async def _ticks(factory: Factory, session_factory, interval: float, alerts_every: float) -> None:
-    from . import alerts, healthreport
+    from . import alerts, healthreport, restoretest
     last_alerts = -alerts_every                                 # première évaluation tout de suite
     while True:
         try:
@@ -130,6 +130,13 @@ async def _ticks(factory: Factory, session_factory, interval: float, alerts_ever
             raise
         except Exception:
             log.exception("rapport de santé")
+        try:
+            with session_factory() as db:
+                await restoretest.run_due(db, factory)          # chaque essai tourne dans sa propre tâche
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("essais de restauration")
         if time.monotonic() - last_alerts >= alerts_every:
             last_alerts = time.monotonic()
             try:

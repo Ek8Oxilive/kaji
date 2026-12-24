@@ -45,6 +45,7 @@ DELETE /api/connections/{conn_id}/notifications/matchers/{name}
 DELETE /api/connections/{conn_id}/notifications/targets/{typ}/{name}
 DELETE /api/connections/{conn_id}/pools/{poolid}
 DELETE /api/connections/{conn_id}/replication/{job}
+DELETE /api/connections/{conn_id}/restore-tests/schedules/{sid}
 DELETE /api/connections/{conn_id}/schedules/{sid}
 DELETE /api/connections/{conn_id}/sdn/controllers/{controller}
 DELETE /api/connections/{conn_id}/sdn/dns/{dns}
@@ -180,6 +181,7 @@ GET /api/connections/{conn_id}/pools
 GET /api/connections/{conn_id}/pools/overview
 GET /api/connections/{conn_id}/pools/{poolid}
 GET /api/connections/{conn_id}/replication
+GET /api/connections/{conn_id}/restore-tests
 GET /api/connections/{conn_id}/schedules
 GET /api/connections/{conn_id}/sdn/controllers
 GET /api/connections/{conn_id}/sdn/dns
@@ -349,6 +351,11 @@ POST /api/connections/{conn_id}/notifications/targets/{typ}
 POST /api/connections/{conn_id}/pools
 POST /api/connections/{conn_id}/replication
 POST /api/connections/{conn_id}/replication/{job}/now
+POST /api/connections/{conn_id}/restore-tests
+POST /api/connections/{conn_id}/restore-tests/schedules
+POST /api/connections/{conn_id}/restore-tests/{run_id}/cleanup
+POST /api/connections/{conn_id}/restore-tests/{run_id}/dismiss
+POST /api/connections/{conn_id}/restore-tests/{run_id}/stop
 POST /api/connections/{conn_id}/schedules
 POST /api/connections/{conn_id}/sdn/apply
 POST /api/connections/{conn_id}/sdn/controllers
@@ -412,6 +419,7 @@ PUT /api/connections/{conn_id}/notifications/matchers/{name}
 PUT /api/connections/{conn_id}/notifications/targets/{typ}/{name}
 PUT /api/connections/{conn_id}/pools/{poolid}
 PUT /api/connections/{conn_id}/replication/{job}
+PUT /api/connections/{conn_id}/restore-tests/schedules/{sid}
 PUT /api/connections/{conn_id}/schedules/{sid}
 PUT /api/connections/{conn_id}/sdn/controllers/{controller}
 PUT /api/connections/{conn_id}/sdn/dns/{dns}

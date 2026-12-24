@@ -435,3 +435,59 @@ class MaintenanceItem(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")      # pending | migrating | moved | returned | stayed | failed
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
     upid: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class RestoreTest(Base):
+    """Un test de restauration (`app/restoretest.py`) : la copie temporaire (identifiant ET marque), où il en est, son résultat et l'état du nettoyage. Nouvelle table : pas de migration."""
+
+    __tablename__ = "restore_tests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    schedule_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_vmid: Mapped[int] = mapped_column(Integer)
+    source_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    volid: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    backup_time: Mapped[int | None] = mapped_column(Integer, nullable=True)   # date de la sauvegarde (epoch)
+    node: Mapped[str] = mapped_column(String(64))
+    storage: Mapped[str] = mapped_column(String(64))
+    vmid: Mapped[int | None] = mapped_column(Integer, nullable=True)          # la COPIE
+    copy_name: Mapped[str] = mapped_column(String(64), default="")
+    marker: Mapped[str] = mapped_column(String(64), default="")               # aussi dans la description de la copie
+    hold_seconds: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), default="running")        # running | ok | failed | stopped | interrupted | refused
+    outcome: Mapped[str | None] = mapped_column(String(12), nullable=True)    # résultat décidé AVANT le nettoyage (survit à un redémarrage)
+    step: Mapped[str] = mapped_column(String(10), default="restore")          # check | restore | isolate | start | verify | stop | delete | done
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    error_what: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    error_step: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    proof: Mapped[str] = mapped_column(String(10), default="none")            # none | started | responds
+    agent: Mapped[str] = mapped_column(String(10), default="absent")          # absent | silent | denied | answered
+    restore_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    upid: Mapped[str | None] = mapped_column(String(300), nullable=True)      # tâche Proxmox en cours
+    cleanup: Mapped[str] = mapped_column(String(10), default="none")          # none | pending | done | left | dismissed
+    cleanup_detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    identity: Mapped[str | None] = mapped_column(String(200), nullable=True)  # compte ou jeton Proxmox utilisé (jamais de secret)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RestoreTestSchedule(Base):
+    """Test de restauration planifié : la dernière sauvegarde d'une VM, à jours et heure fixes."""
+
+    __tablename__ = "restore_test_schedules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    vmid: Mapped[int] = mapped_column(Integer)
+    node: Mapped[str] = mapped_column(String(64))
+    storage: Mapped[str] = mapped_column(String(64))
+    hold_seconds: Mapped[int] = mapped_column(Integer)
+    days: Mapped[str] = mapped_column(String(20))
+    time: Mapped[str] = mapped_column(String(5))
+    timezone: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    last_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
