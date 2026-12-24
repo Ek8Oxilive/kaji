@@ -1,0 +1,531 @@
+"""Mode maintenance : plan (ce qui part, ce qui reste et pourquoi), migrations une à une, arrêt, échec, redémarrage de Kaji, retour. Faux Proxmox STRICT et à état."""
+import asyncio
+import time
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import maintenance, maintenancespec as spec
+from app.config import get_settings
+from app.db import get_engine
+from app.deps import get_client_factory
+from app.main import app
+from app.models import AuditLog, MaintenanceItem, MaintenanceRun
+from app.proxmox import ProxmoxClient
+
+PWD = "un-mot-de-passe-solide"
+BODY = {"name": "lab", "host": "10.0.0.5", "user": "kaji@pve", "token_id": "kaji", "token_secret": "s3cr3t-value-xyz"}
+GIB = 1 << 30
+ST: dict = {}
+WRITES: list = []
+
+
+def guest(vmid, node="a", gtype="qemu", status="running", mem=GIB, **extra):
+    return {"vmid": vmid, "type": gtype, "node": node, "name": f"m{vmid}", "status": status, "maxmem": mem, "maxdisk": 8 * GIB, **extra}
+
+
+def reset():
+    WRITES.clear(); ST.clear()
+    ST.update(nodes={"a": 0, "b": 0, "c": 0}, offline=set(), quorate=1, guests={}, config={}, pre={}, polls={}, fail=set(), hold=False,
+              tasks={}, n=0, ignore_move=set())
+
+
+def add(*guests):
+    for g in guests:
+        ST["guests"][g["vmid"]] = g
+
+
+def _upid(node, vmid):
+    ST["n"] += 1
+    return f"UPID:{node}:0001A2B3:00C4D5E6:{ST['n']:08X}:qmigrate:{vmid}:kaji@pve!kaji:"
+
+
+def _handler(request: httpx.Request) -> httpx.Response:
+    p = request.url.path.removeprefix("/api2/json")
+    ok = lambda data: httpx.Response(200, json={"data": data})      # noqa: E731
+    parts = p.strip("/").split("/")
+    if request.method == "DELETE":
+        WRITES.append(("DELETE", p, {}))
+        ST["tasks"][parts[3]].update(status="stopped", exitstatus="interrupted by signal")
+        return ok(None)
+    if request.method == "POST":
+        data = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        WRITES.append(("POST", p, data))
+        _, node, gtype, vmid, verb = parts
+        g = ST["guests"][int(vmid)]
+        assert verb == "migrate" and g["node"] == node and g["type"] == gtype
+        if int(vmid) in ST["fail"]:
+            return httpx.Response(500, json={"data": None})
+        upid = _upid(node, vmid)
+        ST["tasks"][upid] = {"status": "running", "move": (int(vmid), data["target"])}
+        return ok(upid)
+    if p == "/cluster/status":
+        return ok([{"type": "cluster", "name": "lab", "quorate": ST["quorate"]}]
+                  + [{"type": "node", "name": n, "online": int(n not in ST["offline"])} for n in ST["nodes"]])
+    if p == "/nodes":
+        return ok([{"node": n, "status": "offline" if n in ST["offline"] else "online", "maxmem": 32 * GIB, "mem": used} for n, used in ST["nodes"].items()])
+    if p == "/cluster/resources":
+        stores = [{"type": "storage", "node": n, "storage": "local-lvm", "status": "available", "shared": 0, "maxdisk": 100 * GIB, "disk": ST.get("disk", {}).get(n, 0)} for n in ST["nodes"]]
+        stores += [{"type": "storage", "node": n, "storage": "nfs", "status": "available", "shared": 1, "maxdisk": 100 * GIB, "disk": 0} for n in ST["nodes"]]
+        kind = request.url.params.get("type")
+        busy = {t["move"][0] for t in ST["tasks"].values() if t["status"] == "running"}      # comme Proxmox : verrou pendant la migration
+        return ok([{**g, "lock": "migrate"} if v in busy else g for v, g in ST["guests"].items()] + ([] if kind == "vm" else stores))
+    if len(parts) == 5 and parts[2] == "tasks" and parts[4] == "status":
+        task = ST["tasks"][parts[3]]
+        if task["status"] == "running" and not ST["hold"]:
+            vmid, dest = task["move"]
+            bad = vmid in ST.get("task_fail", set())
+            task.update(status="stopped", exitstatus="migration aborted" if bad else "OK")
+            if not bad and vmid not in ST["ignore_move"]:
+                ST["guests"][vmid]["node"] = dest
+        return ok(task)
+    vmid = int(parts[3])
+    if parts[4] == "migrate":
+        pre = {"allowed_nodes": [n for n in ST["nodes"] if n != parts[1]], "running": 1, "local_disks": [], "local_resources": []}
+        return ok({**pre, **ST["pre"].get(vmid, {})})
+    if parts[4] == "config":
+        return ok(ST["config"].get(vmid, {"rootfs": "nfs:subvol-x,size=4G"}))
+    return httpx.Response(501, json={"data": None})
+
+
+@pytest.fixture
+def lab(client, monkeypatch):
+    reset()
+    monkeypatch.setattr(maintenance, "POLL", 0.01)
+    monkeypatch.setattr(maintenance, "ARRIVAL_SECONDS", 0.2)
+    app.dependency_overrides[get_client_factory] = lambda: (lambda **kw: ProxmoxClient(**kw, transport=httpx.MockTransport(_handler)))
+    client.post("/api/auth/setup", json={"username": "admin", "password": PWD})
+    cid = client.post("/api/connections", json=BODY).json()["id"]
+    yield client, f"/api/connections/{cid}"
+    app.dependency_overrides.clear()
+    maintenance._tasks.clear()
+
+
+GO = {"confirm": True, "type_name": "a", "accept_running": True, "accept_remaining": True}
+
+
+def plan(c, base, node="a", **kw):
+    r = c.post(f"{base}/nodes/{node}/maintenance", json={"dry_run": True, **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def by_vmid(p):
+    return {m["vmid"]: m for m in p["machines"]}
+
+
+def enter(c, base, node="a", **kw):
+    return c.post(f"{base}/nodes/{node}/maintenance", json={**GO, "type_name": node, **kw})
+
+
+def state(c, base):
+    return c.get(f"{base}/maintenance").json()
+
+
+def until(c, base, *statuses):
+    """Attend que la maintenance (ouverte, sinon la dernière) atteigne l'un de ces statuts."""
+    for _ in range(500):
+        s = state(c, base)
+        run = s["run"] or s["last"]
+        if run["status"] in statuses:
+            return run
+        time.sleep(0.01)
+    raise AssertionError(f"statut jamais atteint : {run}")
+
+
+def items(run):
+    return {i["vmid"]: i for i in run["items"]}
+
+
+def posts():
+    return [(p, d) for m, p, d in WRITES if m == "POST"]
+
+
+# ---------- plan ----------
+
+def test_dry_run_writes_nothing_and_places_every_machine(lab):
+    c, base = lab
+    add(guest(100), guest(101, gtype="lxc"), guest(102, status="stopped"), guest(103, node="b"))
+    p = plan(c, base)
+    assert p["blocked"] is None and sorted(by_vmid(p)) == [100, 101, 102]
+    assert [by_vmid(p)[v]["mode"] for v in (100, 101, 102)] == ["live", "restart", "offline"]
+    assert all(m["target"] in ("b", "c") for m in p["machines"]) and spec.WARN_DOWNTIME in p["warnings"]
+    assert not WRITES and state(c, base) == {"run": None, "last": None}
+
+
+def test_machines_that_cannot_move_are_listed_with_their_reason(lab, monkeypatch):
+    c, base = lab
+    monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "101")
+    add(guest(100), guest(101), guest(102, lock="backup"), guest(103), guest(104), guest(105, gtype="lxc"), guest(106, gtype="lxc"),
+        guest(107, template=1), guest(108), guest(109), guest(110, mem=64 * GIB))
+    ST["pre"][103] = {"local_resources": ["hostpci0"]}
+    ST["pre"][104] = {"local_disks": [{"volid": "local-lvm:vm-104-disk-0", "size": GIB, "cdrom": 0}]}
+    ST["config"][105] = {"rootfs": "nfs:x,size=4G", "mp0": "/srv/data,mp=/data"}
+    ST["config"][106] = {"rootfs": "nfs:x,size=4G", "dev0": "/dev/ttyUSB0"}
+    ST["pre"][108] = {"local_disks": [{"volid": "local:iso/x.iso", "size": GIB, "cdrom": 1}]}
+    ST["pre"][109] = {"allowed_nodes": [], "not_allowed_nodes": {"b": {"unavailable_storages": ["x"]}}}
+    m = by_vmid(plan(c, base, with_local_disks=False))
+    assert m[100]["reason"] is None
+    assert {v: m[v]["reason"] for v in m if v != 100} == {
+        101: spec.PROTECTED, 102: spec.LOCKED, 103: spec.PASSTHROUGH, 104: spec.LOCAL_DISK, 105: spec.BIND_MOUNT, 106: spec.PASSTHROUGH,
+        107: spec.MODEL, 108: spec.CDROM, 109: spec.NO_NODE, 110: spec.NO_RAM}
+    assert all(m[v]["target"] is None for v in m if v != 100)
+
+
+def test_ram_already_promised_is_counted(lab):
+    c, base = lab
+    add(guest(100, mem=20 * GIB), guest(101, mem=20 * GIB), guest(102, mem=20 * GIB))
+    m = by_vmid(plan(c, base))
+    assert sorted([m[100]["target"], m[101]["target"]]) == ["b", "c"] and m[102]["reason"] == spec.NO_RAM
+
+
+def test_local_disks_need_room_on_the_destination(lab):
+    c, base = lab
+    add(guest(100), guest(101, gtype="lxc"))
+    ST["pre"][100] = {"local_disks": [{"volid": "local-lvm:vm-100-disk-0", "size": 50 * GIB}]}
+    ST["config"][101] = {"rootfs": "local-lvm:subvol-101,size=50G"}
+    ST["disk"] = {"b": 99 * GIB, "c": 40 * GIB}                 # 60 Gio libres sur c seulement : la première y va, la seconde n'a plus de place
+    m = by_vmid(plan(c, base))
+    assert m[100]["target"] == "c" and m[101]["reason"] == spec.NO_STORAGE and m[100]["local_disks"] and m[101]["local_disks"]
+
+
+def test_unreadable_preflight_never_migrates_a_vm(lab):
+    c, base = lab
+    add(guest(100))
+    ST["pre"][100] = {"allowed_nodes": None}
+    original = _handler
+
+    def broken(request):
+        return httpx.Response(500, json={"data": None}) if request.url.path.endswith("/100/migrate") else original(request)
+
+    app.dependency_overrides[get_client_factory] = lambda: (lambda **kw: ProxmoxClient(**kw, transport=httpx.MockTransport(broken)))
+    assert by_vmid(plan(c, base))[100]["reason"] == spec.UNREADABLE
+
+
+def test_the_witness_is_never_a_destination(lab):
+    c, base = lab
+    add(guest(100), guest(101))
+    assert c.put(f"{base}/witness-nodes/b", json={"confirm": True}).status_code == 200
+    assert {m["target"] for m in plan(c, base)["machines"]} == {"c"}
+    assert plan(c, base, target="b")["blocked"] == spec.BAD_TARGET
+    assert enter(c, base, target="b").status_code == 409 and not WRITES
+    c.put(f"{base}/witness-nodes/c", json={"confirm": True})
+    assert plan(c, base)["blocked"] == spec.NO_TARGET
+    assert enter(c, base).status_code == 409 and not WRITES
+
+
+def test_a_witness_named_during_the_run_is_refused_at_the_next_machine(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    assert enter(c, base, target="b").status_code == 202
+    c.put(f"{base}/witness-nodes/b", json={"confirm": True})
+    ST["hold"] = False
+    run = until(c, base, "failed")
+    assert len(posts()) == 1 and items(run)[101]["status"] == "failed"
+
+
+def test_nothing_comes_back_to_a_node_that_became_a_witness_or_is_offline(lab):
+    c, base = lab
+    add(guest(100))
+    rid = enter(c, base).json()["id"]
+    until(c, base, "ok")
+    WRITES.clear()
+    for setup, reason in ((lambda: ST.update(offline={"a"}), maintenance.OFFLINE),
+                          (lambda: (ST.update(offline=set()), c.put(f"{base}/witness-nodes/a", json={"confirm": True})), "Nœud témoin (vote seulement) : Kaji n'y place aucune machine")):
+        setup()
+        r = c.post(f"{base}/maintenance/{rid}/restore", json=GO)
+        assert r.status_code == 409 and r.json()["detail"] == reason and not WRITES
+
+
+def test_quorum(lab):
+    c, base = lab
+    add(guest(100))
+    ST["quorate"] = 0
+    assert plan(c, base)["blocked"] == spec.NOT_QUORATE and enter(c, base).status_code == 409
+    ST["quorate"], ST["nodes"] = 1, {"a": 0, "b": 0}
+    assert spec.WARN_QUORUM in plan(c, base)["warnings"]
+    assert spec.quorum_at_risk(2, 2) and not spec.quorum_at_risk(3, 3) and spec.quorum_at_risk(3, 2)
+    assert not WRITES
+
+
+def test_offline_or_unknown_node(lab):
+    c, base = lab
+    ST["offline"] = {"a"}
+    assert c.post(f"{base}/nodes/a/maintenance", json={"dry_run": True}).status_code == 409
+    assert c.post(f"{base}/nodes/zz/maintenance", json={"dry_run": True}).status_code == 404
+
+
+# ---------- confirmations et rôles ----------
+
+@pytest.mark.parametrize("change", [{"confirm": False}, {"type_name": "A"}, {"accept_running": False}, {"accept_remaining": False}])
+def test_each_consent_is_required_and_audited(lab, change):
+    c, base = lab
+    add(guest(100), guest(101, lock="backup"))
+    r = enter(c, base, **change)
+    assert r.status_code in (400, 409) and not WRITES and state(c, base)["run"] is None
+    with Session(get_engine()) as db:
+        assert db.scalars(select(AuditLog).where(AuditLog.action == "maintenance-enter", AuditLog.status == "error")).all()
+
+
+def test_templates_alone_need_no_remaining_consent(lab):
+    c, base = lab
+    add(guest(100, status="stopped"), guest(107, template=1))
+    assert enter(c, base, accept_running=False, accept_remaining=False).status_code == 202
+
+
+@pytest.mark.parametrize("role", ["operator", "viewer"])
+def test_only_an_administrator_acts(lab, role):
+    c, base = lab
+    add(guest(100))
+    assert c.post("/api/kaji-users", json={"username": role, "password": PWD, "role": role}).status_code in (200, 201)
+    c.post("/api/auth/logout"); c.post("/api/auth/login", json={"username": role, "password": PWD})
+    assert c.get(f"{base}/maintenance").status_code == 200
+    for path in ("/nodes/a/maintenance", "/maintenance/1/stop", "/maintenance/1/restore", "/maintenance/1/resume", "/maintenance/1/close"):
+        assert c.post(base + path, json=GO).status_code == 403
+    assert not WRITES
+
+
+# ---------- exécution ----------
+
+def test_drain_then_restore(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101, gtype="lxc"), guest(102, status="stopped"), guest(103, lock="backup"))
+    r = enter(c, base)
+    assert r.status_code == 202 and r.json()["phase"] == "drain"
+    run = until(c, base, "ok")
+    assert {v: i["status"] for v, i in items(run).items()} == {100: "moved", 101: "moved", 102: "moved", 103: "stayed"}
+    assert not run["closed"] and all(ST["guests"][v]["node"] != "a" for v in (100, 101, 102))
+    sent = {p: d for p, d in posts()}
+    assert sent["/nodes/a/qemu/100/migrate"]["online"] == "1" and sent["/nodes/a/lxc/101/migrate"]["restart"] == "1"
+    assert set(sent["/nodes/a/qemu/102/migrate"]) == {"target"}
+    assert [p for p, _ in posts()][0] == "/nodes/a/qemu/100/migrate"                 # la plus grosse d'abord
+
+    WRITES.clear()
+    dry = c.post(f"{base}/maintenance/{run['id']}/restore", json={"dry_run": True}).json()
+    assert {m["vmid"]: m["target"] for m in dry["machines"]} == {100: "a", 101: "a", 102: "a"} and not WRITES
+    assert c.post(f"{base}/maintenance/{run['id']}/restore", json={**GO, "type_name": "b"}).status_code == 400 and not WRITES
+    assert c.post(f"{base}/maintenance/{run['id']}/restore", json=GO).status_code == 202
+    done = until(c, base, "ok")
+    assert done["closed"] and state(c, base)["run"] is None
+    assert all(g["node"] == "a" for g in ST["guests"].values()) and len(posts()) == 3
+    assert {i["status"] for i in done["items"] if i["vmid"] != 103} == {"returned"}
+
+
+def test_one_maintenance_at_a_time(lab):
+    c, base = lab
+    add(guest(100), guest(200, node="b"))
+    enter(c, base)
+    until(c, base, "ok")
+    r = enter(c, base, node="b")
+    assert r.status_code == 409 and r.json()["detail"] == maintenance.OPEN_ELSEWHERE
+
+
+@pytest.mark.parametrize("how", ["post", "task", "arrival"])
+def test_the_first_failure_stops_everything(lab, how):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101, mem=2 * GIB), guest(102))
+    {"post": lambda: ST.update(fail={101}), "task": lambda: ST.update(task_fail={101}), "arrival": lambda: ST["ignore_move"].add(101)}[how]()
+    enter(c, base)
+    run = until(c, base, "failed")
+    assert {v: i["status"] for v, i in items(run).items()} == {100: "moved", 101: "failed", 102: "pending"}
+    assert len(posts()) == 2 and run["error"] and items(run)[101]["detail"]
+
+
+def test_resume_after_a_failure(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["task_fail"] = {100}
+    enter(c, base)
+    run = until(c, base, "failed")
+    ST["task_fail"] = set()
+    assert c.post(f"{base}/maintenance/{run['id']}/resume", json={"accept_running": True}).status_code == 400
+    assert c.post(f"{base}/maintenance/{run['id']}/resume", json={"confirm": True}).status_code == 409
+    assert c.post(f"{base}/maintenance/{run['id']}/resume", json=GO).status_code == 202
+    run = until(c, base, "ok")
+    assert {i["status"] for i in run["items"]} == {"moved"}
+
+
+def test_stop_cancels_the_running_task_and_starts_nothing_else(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    rid = enter(c, base).json()["id"]
+    until_posts(1)
+    for path in ("restore", "resume"):
+        assert c.post(f"{base}/maintenance/{rid}/{path}", json=GO).status_code == 409
+    assert c.post(f"{base}/maintenance/{rid}/close", json=GO).status_code == 409
+    assert c.post(f"{base}/maintenance/{rid}/stop", json={}).status_code == 200
+    run = until(c, base, "stopped")
+    assert [m for m, _, _ in WRITES] == ["POST", "DELETE"] and {i["status"] for i in run["items"]} == {"pending"}
+    assert c.post(f"{base}/maintenance/{rid}/stop", json={}).status_code == 409
+
+
+def until_posts(n):
+    for _ in range(500):
+        if len(posts()) >= n:
+            return
+        time.sleep(0.01)
+    raise AssertionError("aucune migration lancée")
+
+
+def test_stop_without_cancelling_writes_nothing_more(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    rid = enter(c, base).json()["id"]
+    until_posts(1)
+    with Session(get_engine()) as db:
+        maintenance.request_stop(db, db.get(MaintenanceRun, rid), "admin", cancel_task=False)
+    time.sleep(0.05)
+    ST["hold"] = False
+    run = until(c, base, "stopped")
+    assert [m for m, _, _ in WRITES] == ["POST"]
+    assert items(run)[100]["status"] == "moved" and items(run)[101]["status"] == "pending"
+
+
+def test_a_restart_of_kaji_leaves_an_interrupted_run_that_resumes(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    rid = enter(c, base).json()["id"]
+    until_posts(1)
+    task = maintenance._tasks.pop(rid)                        # le processus meurt : la tâche disparaît, la base reste « running »
+    c.portal.call(_cancel, task)
+    run = state(c, base)["run"]
+    assert run["status"] == "interrupted" and items(run)[100]["status"] == "migrating"
+    ST["hold"] = False
+    assert c.post(f"{base}/maintenance/{rid}/resume", json=GO).status_code == 202
+    run = until(c, base, "ok")
+    assert {i["status"] for i in run["items"]} == {"moved"}
+
+
+async def _cancel(task):
+    task.cancel()
+    await asyncio.sleep(0)
+
+
+def test_resuming_while_the_old_task_still_runs_adopts_it(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    rid = enter(c, base).json()["id"]
+    until_posts(1)
+    c.portal.call(_cancel, maintenance._tasks.pop(rid))
+    assert c.post(f"{base}/maintenance/{rid}/resume", json={**GO, "accept_remaining": False}).status_code == 202
+    time.sleep(0.05)
+    assert len(posts()) == 1 and items(state(c, base)["run"])[100]["status"] == "migrating"      # ni relancée, ni classée « reste sur place »
+    ST["hold"] = False
+    run = until(c, base, "ok")
+    assert len(posts()) == 2 and {i["status"] for i in run["items"]} == {"moved"}
+
+
+def test_resuming_a_return_adopts_the_old_task_too(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    rid = enter(c, base).json()["id"]
+    until(c, base, "ok")
+    WRITES.clear()
+    ST["hold"] = True
+    c.post(f"{base}/maintenance/{rid}/restore", json=GO)
+    until_posts(1)
+    c.portal.call(_cancel, maintenance._tasks.pop(rid))
+    assert c.post(f"{base}/maintenance/{rid}/resume", json={**GO, "accept_remaining": False}).status_code == 202
+    ST["hold"] = False
+    done = until(c, base, "ok")
+    assert done["closed"] and len(posts()) == 2 and all(g["node"] == "a" for g in ST["guests"].values())
+
+
+def test_a_machine_that_cannot_come_back_keeps_the_maintenance_open(lab):
+    c, base = lab
+    add(guest(100), guest(101))
+    rid = enter(c, base).json()["id"]
+    until(c, base, "ok")
+    ST["pre"][101] = {"local_resources": ["hostpci0"]}
+    assert c.post(f"{base}/maintenance/{rid}/restore", json={**GO, "accept_remaining": False}).status_code == 409
+    assert c.post(f"{base}/maintenance/{rid}/restore", json=GO).status_code == 202
+    run = until(c, base, "failed")
+    assert not run["closed"] and items(run)[101]["status"] == "failed" and items(run)[101]["detail"] == spec.PASSTHROUGH
+    assert ST["guests"][100]["node"] == "a" and ST["guests"][101]["node"] != "a"
+    assert c.post(f"{base}/maintenance/{rid}/close", json={"confirm": True, "type_name": "b"}).status_code == 400
+    assert c.post(f"{base}/maintenance/{rid}/close", json={"confirm": True, "type_name": "a"}).status_code == 200
+    assert state(c, base)["run"] is None
+
+
+def test_a_machine_started_since_the_confirmation_is_not_cut(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101, status="stopped"))
+    ST["hold"] = True
+    enter(c, base)
+    until_posts(1)
+    ST["guests"][101]["status"] = "running"
+    ST["hold"] = False
+    run = until(c, base, "failed")
+    assert len(posts()) == 1 and items(run)[101]["detail"] == maintenance.STARTED_SINCE
+
+
+def test_quorum_lost_during_the_run_stops_before_the_next_migration(lab):
+    c, base = lab
+    add(guest(100, mem=4 * GIB), guest(101))
+    ST["hold"] = True
+    enter(c, base)
+    until_posts(1)
+    ST["quorate"], ST["hold"] = 0, False
+    run = until(c, base, "failed")
+    assert len(posts()) == 1 and run["error"] == spec.NOT_QUORATE
+
+
+def test_a_task_that_ends_in_error_is_reported_as_such(lab):
+    c, base = lab
+    add(guest(100))
+    ST["task_fail"] = {100}
+    enter(c, base)
+    assert maintenance.TASK_FAILED in until(c, base, "failed")["error"]
+
+
+def test_a_stop_during_the_checks_of_a_machine_prevents_its_migration(lab, monkeypatch):
+    c, base = lab
+    add(guest(100))
+    real = maintenance._assess
+    seen = []
+
+    async def stopping(db, *args):
+        out = await real(db, *args)
+        seen.append(1)
+        if len(seen) == 2:                       # 1er passage : le plan ; 2e : la revérification juste avant la migration
+            run = db.scalars(select(MaintenanceRun)).one()
+            maintenance.request_stop(db, run, "admin")
+        return out
+
+    monkeypatch.setattr(maintenance, "_assess", stopping)
+    enter(c, base)
+    assert until(c, base, "stopped") and not WRITES
+
+
+def test_a_maintenance_opened_while_planning_wins(lab, monkeypatch):
+    c, base = lab
+    add(guest(100))
+    real = maintenance.build_plan
+
+    async def racing(db, factory, conn_id, node, **kw):
+        out = await real(db, factory, conn_id, node, **kw)
+        db.add(MaintenanceRun(connection_id=conn_id, node="b", created_by="autre", status="ok"))
+        db.commit()
+        return out
+
+    monkeypatch.setattr(maintenance, "build_plan", racing)
+    r = enter(c, base)
+    assert r.status_code == 409 and r.json()["detail"] == maintenance.OPEN_ELSEWHERE and not WRITES
+
+
+def test_deleting_the_connection_forgets_its_maintenance(lab):
+    c, base = lab
+    add(guest(100))
+    enter(c, base)
+    until(c, base, "ok")
+    assert c.delete(base).status_code == 204
+    with Session(get_engine()) as db:
+        assert not db.scalars(select(MaintenanceRun)).all() and not db.scalars(select(MaintenanceItem)).all()

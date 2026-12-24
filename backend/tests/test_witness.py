@@ -235,6 +235,8 @@ PLACEMENT_ROUTES = {f"POST {_G}/clone", f"POST {_G}/migrate", "POST /ha/resource
                     "PUT /ha/rules/{rule}", "POST /nodes/{node}/bulk", "POST /nodes/{node}/lxc", "POST /nodes/{node}/qemu", "POST /nodes/{node}/restore",
                     "POST /replication"}
 NOT_PLACEMENT = {
+    "POST /nodes/{node}/maintenance",                                   # `target` : le témoin est écarté au plan puis refusé par `_px` (tests/test_maintenance.py)
+    "POST /maintenance/{run_id}/restore",                               # retour au nœud d'origine : même garde (tests/test_maintenance.py)
     f"POST {_G}/remote-migrate",                                        # vers un AUTRE cluster : Proxmox choisit le nœud contacté (limite documentée)
     "POST /backup-jobs", "PUT /backup-jobs/{job_id}",                   # nœud = d'où l'on sauvegarde
     "POST /schedules", "PUT /schedules/{sid}",                          # nœud où la machine est déjà ; démarrer / arrêter

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { CapacityStorage } from "../components/CapacityStorage";
 import { Gauge } from "../components/Gauge";
 import { OciPullDialog } from "../components/OciPullDialog";
 import { TemplateCatalogDialog } from "../components/TemplateCatalogDialog";
@@ -268,6 +269,8 @@ export function Stockage({ onGoConnections }: { onGoConnections: () => void }) {
         </div>
         {cards.length > 0 && <p className="text-sm text-muted">{tr("Clique sur un stockage pour ouvrir son contenu.")}</p>}
       </section>
+
+      {id && <CapacityStorage connId={id} />}
 
       {current && id && <StorageDrawer connId={id} card={current} config={currentConfig} onClose={() => setOpened(null)}
         onEdit={() => setDialog("edit")} onDelete={() => setDialog("delete")} />}
