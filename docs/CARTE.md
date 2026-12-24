@@ -587,6 +587,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/api/tokens-ecriture.md` — Tokens d'API : lister, créer, révoquer
 - `docs/api/totp-kaji.md` — Double authentification (TOTP) pour se connecter à Kaji (jalon J2, ticket #444)
 - `docs/api/utilisateurs-ecriture.md` — Écrire des utilisateurs, des groupes et des appartenances
+- `docs/api/vieux-snapshots.md` — Vieux snapshots (#638)
 - `docs/api/volumes.md` — Volumes d'un stockage : protéger, supprimer, élaguer
 - `docs/api/vue-par-stockage.md` — Tableau de bord : regroupement par stockage (M13, lot #252)
 - `docs/api/vues.md` — Vues du tableau de bord (M13)
