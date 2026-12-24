@@ -30,6 +30,7 @@ détruit et recréé à volonté. **Décision du propriétaire attendue** (resso
 | Sauvegardes planifiées (jobs) | ✅ | M5 |
 | Sauvegardes : liste, lancer, restaurer, supprimer, protéger | ✅ (protection et suppression de sauvegarde protégée refusée en 409 validées en réel le 2026-11-18 sur VM 115 `local`) | M5 |
 | Machines sans sauvegarde ou à sauvegarde trop ancienne : liste et alerte (Proxmox n'indique que celles hors job) | ✅ (#625, faux Proxmox seulement) | M5 |
+| Vieux snapshots de toutes les machines : liste et alerte (Proxmox ne les montre que machine par machine) | ✅ (#638, faux Proxmox seulement) | M13 |
 | Intégration d'un serveur Proxmox Backup Server (stockage, chiffrement, vérification) | 🟡 (aucun PBS pour valider en réel ; vérification : lecture seule, planification côté PBS) | M5 |
 | Réplication (jobs ZFS) | ✅ code (lecture + écriture : créer, modifier, supprimer, lancer maintenant, `docs/api/replication-ecriture.md` ; **jamais écrit en réel : pas de ZFS**, bloqueurs annoncés par `dry_run`) | M8 |
 | Permissions : utilisateurs, groupes, rôles, ACL, pools, realms (lecture) | ✅ | M6 |

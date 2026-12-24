@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BackupCoveragePanel } from "../components/BackupCoverage";
 import { DeleteBackupDialog, LaunchBackupDialog, RestoreDialog } from "../components/BackupDialogs";
 import { JobsPanel } from "../components/BackupJobs";
+import { OldSnapshotsPanel } from "../components/OldSnapshots";
 import { Button, Notice } from "../components/ui";
 import { useActiveConnection } from "../lib/connection";
 import { bytes } from "../lib/format";
@@ -19,7 +20,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
   const { conns, active, id } = useActiveConnection();
   const { nodes, guests, backups } = useBackupData(id);
   const [q, setQ] = useState(""), [machine, setMachine] = useState("all"), [storage, setStorage] = useState("all"), [kind, setKind] = useState("all");
-  const [tab, setTab] = useState<"list" | "coverage" | "jobs">(() => (askedTab() ? "coverage" : "list"));
+  const [tab, setTab] = useState<"list" | "coverage" | "snapshots" | "jobs">(() => (askedTab() ? "coverage" : "list"));
   useEffect(() => { try { sessionStorage.removeItem("kaji.backupsTab"); } catch { /* ignoré */ } }, []);
   const [launch, setLaunch] = useState(false);
   const [restore, setRestore] = useState<BackupRow | null>(null);
@@ -68,7 +69,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("Affichage")}>
-        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["jobs", tr("Planifiées")]] as const).map(([t, label]) => (
+        {([["list", tr("Sauvegardes")], ["coverage", tr("Sans sauvegarde")], ["snapshots", tr("Vieux snapshots")], ["jobs", tr("Planifiées")]] as const).map(([t, label]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`rounded-full border px-4 py-1.5 text-sm transition ${tab === t ? "border-accent bg-accent text-accentfg" : "border-line bg-surface2 text-muted hover:text-fg"}`}>{label}</button>
         ))}
@@ -76,6 +77,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
 
       {tab === "jobs" && <JobsPanel connId={id} nodes={nodes.data ?? []} guests={launchable} stores={stores} />}
       {tab === "coverage" && <BackupCoveragePanel connId={id} />}
+      {tab === "snapshots" && <OldSnapshotsPanel key={id} connId={id} />}
       {tab === "list" && <>
 
       {error && <Notice kind="error">{(error as Error).message} — <button className="underline" onClick={refetch}>{tr("réessayer")}</button></Notice>}
