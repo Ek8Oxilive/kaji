@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { CapacityMemory } from "../components/CapacityMemory";
 import { ClusterDialog } from "../components/ClusterDialog";
 import { Button, Notice } from "../components/ui";
 import { MaintenanceBadge } from "../components/MaintenanceBadge";
@@ -49,6 +50,8 @@ export function Cluster({ onGoConnections }: { onGoConnections: () => void }) {
       {q.error && <Notice kind="error">{(q.error as Error).message}</Notice>}
       {d && Object.entries(d.errors).map(([k, m]) => <Notice key={k} kind="error">{tr("Lecture « {k} » impossible : {m}", { k, m })}</Notice>)}
       {d && !d.cluster.clustered && <Notice kind="ok">{tr("Ce nœud n'est pas dans un cluster (nœud isolé).")}</Notice>}
+
+      {id !== null && <CapacityMemory connId={id} />}
 
       <section className="space-y-3"><h2 className="text-lg font-semibold">{tr("Informations")}</h2>
         {!d ? <p className="text-sm text-muted">{tr("Chargement…")}</p> : (
