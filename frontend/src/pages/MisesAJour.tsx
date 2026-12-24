@@ -1,4 +1,6 @@
 /** Page « Mises à jour » : par nœud, les paquets à installer, l'actualisation (`apt update`) et la mise à jour vérifiée par le serveur. */
+import { MaintenanceBadge } from "../components/MaintenanceBadge";
+import { useMaintenanceNode } from "../lib/maintenance";
 import { WitnessBadge } from "../components/WitnessBadge";
 import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +52,7 @@ function Upgrade({ connId, node, onClose }: { connId: number; node: string; onCl
 function NodeCardUpdates({ connId, n }: { connId: number; n: NodeUpdates }) {
   const qc = useQueryClient();
   const witness = useWitness(connId);
+  const maintenance = useMaintenanceNode(connId);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [open, setOpen] = useState(false);
@@ -67,7 +70,7 @@ function NodeCardUpdates({ connId, n }: { connId: number; n: NodeUpdates }) {
     <section className="panel space-y-3 p-4" aria-label={n.node}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">{n.node}{witness.has(n.node) && <WitnessBadge />}</h2>
+          <h2 className="text-lg font-semibold">{n.node}{witness.has(n.node) && <WitnessBadge />}{maintenance === n.node && <MaintenanceBadge />}</h2>
           <p className={`text-sm ${n.state === "ok" && n.packages.length === 0 ? "text-ok" : "text-muted"}`}>
             {n.state === "offline" ? tr("Nœud hors ligne.")
               : n.state === "forbidden" ? tr("Droit manquant pour lire les mises à jour (Sys.Modify sur /nodes).")

@@ -131,6 +131,7 @@ GET /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots
 GET /api/connections/{conn_id}/ha/resources
 GET /api/connections/{conn_id}/ha/rules
 GET /api/connections/{conn_id}/ha/status
+GET /api/connections/{conn_id}/maintenance
 GET /api/connections/{conn_id}/mappings/{mtype}
 GET /api/connections/{conn_id}/mappings/{mtype}/{mid}
 GET /api/connections/{conn_id}/metrics/servers
@@ -283,6 +284,10 @@ POST /api/connections/{conn_id}/ha/resources
 POST /api/connections/{conn_id}/ha/resources/{sid}/migrate
 POST /api/connections/{conn_id}/ha/resources/{sid}/relocate
 POST /api/connections/{conn_id}/ha/rules
+POST /api/connections/{conn_id}/maintenance/{run_id}/close
+POST /api/connections/{conn_id}/maintenance/{run_id}/restore
+POST /api/connections/{conn_id}/maintenance/{run_id}/resume
+POST /api/connections/{conn_id}/maintenance/{run_id}/stop
 POST /api/connections/{conn_id}/mappings/{mtype}
 POST /api/connections/{conn_id}/metrics/servers
 POST /api/connections/{conn_id}/nodes/{node}/acme/order
@@ -303,6 +308,7 @@ POST /api/connections/{conn_id}/nodes/{node}/disks/wipe
 POST /api/connections/{conn_id}/nodes/{node}/disks/zfs
 POST /api/connections/{conn_id}/nodes/{node}/disks/{kind}/{name}/delete
 POST /api/connections/{conn_id}/nodes/{node}/lxc
+POST /api/connections/{conn_id}/nodes/{node}/maintenance
 POST /api/connections/{conn_id}/nodes/{node}/network/apply
 POST /api/connections/{conn_id}/nodes/{node}/network/interfaces
 POST /api/connections/{conn_id}/nodes/{node}/network/revert
