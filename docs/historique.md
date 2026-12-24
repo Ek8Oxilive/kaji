@@ -269,3 +269,8 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - `app/maintenance.py` (service, réutilisé par la mise à jour du cluster) : vider un nœud, remettre les machines, une à la fois, arrêt au premier échec, état en base (`maintenance_runs`, `maintenance_items`), une seule maintenance ouverte par connexion.
 - Piège : après redémarrage, la machine en cours de migration est verrouillée chez Proxmox ; la reprise suit la tâche au lieu de la classer « reste sur place ».
 - Faux Proxmox seulement ; aucune migration réelle, rien de redéployé.
+## 2026-12-24 : test de restauration (#637)
+- `app/restoretest.py` (service), `restoretestspec.py` (liste blanche, marque, preuve d'isolement) : restaurer une sauvegarde de VM dans une copie sans réseau, la démarrer, vérifier, supprimer. À la main ou planifié, un seul à la fois par connexion, historique (`restore_tests`, `restore_test_schedules`).
+- Lu dans les sources de qemu-server : une carte sans pont garde un accès NAT (il faut la retirer) ; un volume orphelin du même numéro est rattaché en `unusedN` puis détruit avec la copie (d'où un numéro vierge) ; `args`, `hookscript` et matériel brut ne se retirent qu'en root (refus).
+- Le jeton de service n'accepte pas les droits nécessaires : avec lui, pas d'essai planifié (affiché, non élargi). Conteneurs exclus.
+- Faux Proxmox seulement ; ni essai réel, ni redéploiement, ni capture dans `docs/captures.md`.

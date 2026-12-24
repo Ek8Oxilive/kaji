@@ -13,6 +13,7 @@ import { GuestCard } from "../components/GuestCard";
 import { NewMachineChooser } from "../components/NewMachineChooser";
 import { NodeCard } from "../components/NodeCard";
 import { KajiMark } from "../components/Logo";
+import { RestoreTestNotice } from "../components/RestoreTestNotice";
 import { UpdatesNotice } from "../components/UpdatesNotice";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
@@ -212,6 +213,7 @@ export function Dashboard({ restricted = false, onGoConnections, onOpenGuest, on
 
       {problem && <ProxmoxProblem problem={problem} resume />}
       {!restricted && <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />}
+      {!restricted && <RestoreTestNotice connId={id} failures onOpen={() => onNavigatePage?.("backups")} />}
       <BackupCoverageNotice connId={id} onOpen={restricted ? undefined : () => onNavigatePage?.("backups")} />
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 

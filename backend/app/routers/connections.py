@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
 from ..deps import get_client_factory
-from ..models import AdminUser, Connection, HealthReport, MaintenanceItem, MaintenanceRun, ServiceToken, UserToken, WitnessNode
+from ..models import AdminUser, Connection, HealthReport, MaintenanceItem, MaintenanceRun, RestoreTest, RestoreTestSchedule, ServiceToken, UserToken, WitnessNode
 from ..proxmox import ProxmoxClient
 from .auth import current_user
 
@@ -207,6 +207,8 @@ def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depend
 def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
     c = _get_or_404(db, conn_id)
     name = c.name
+    if db.scalars(select(RestoreTest.id).where(RestoreTest.connection_id == conn_id, (RestoreTest.status == "running") | (RestoreTest.cleanup == "left"))).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Un essai de restauration est en cours ou sa copie est encore sur ce cluster : termine le nettoyage d'abord (Sauvegardes › Essais)")
     db.delete(c)
     db.execute(delete(UserToken).where(UserToken.conn_id == conn_id))          # les jetons personnels de cette connexion n'ont plus d'objet
     db.execute(delete(ServiceToken).where(ServiceToken.conn_id == conn_id))    # ni son jeton de service
@@ -214,6 +216,8 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
     db.execute(delete(WitnessNode).where(WitnessNode.connection_id == conn_id))  # ni ses nœuds témoins
     db.execute(delete(MaintenanceItem).where(MaintenanceItem.run_id.in_(select(MaintenanceRun.id).where(MaintenanceRun.connection_id == conn_id))))
     db.execute(delete(MaintenanceRun).where(MaintenanceRun.connection_id == conn_id))     # ni ses maintenances (l'identifiant de connexion peut être réutilisé)
+    db.execute(delete(RestoreTest).where(RestoreTest.connection_id == conn_id))           # ni ses essais de restauration et leur planification
+    db.execute(delete(RestoreTestSchedule).where(RestoreTestSchedule.connection_id == conn_id))
     db.commit()
     audit.record(db, username=user.username, connection_id=None, action="connection-delete", target=name, status="started", detail=f"#{conn_id}")
 
