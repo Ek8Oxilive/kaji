@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
 from ..deps import get_client_factory
-from ..models import AdminUser, Connection, ServiceToken, UserToken, WitnessNode
+from ..models import AdminUser, Connection, ClusterUpdate, ServiceToken, UserToken, WitnessNode
 from ..proxmox import ProxmoxClient
 from .auth import current_user
 
@@ -211,6 +211,7 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
     db.execute(delete(UserToken).where(UserToken.conn_id == conn_id))          # les jetons personnels de cette connexion n'ont plus d'objet
     db.execute(delete(ServiceToken).where(ServiceToken.conn_id == conn_id))    # ni son jeton de service
     db.execute(delete(WitnessNode).where(WitnessNode.connection_id == conn_id))  # ni ses nœuds témoins
+    db.execute(delete(ClusterUpdate).where(ClusterUpdate.connection_id == conn_id))  # ni sa mise à jour en cours (la tâche s'arrête à sa prochaine lecture)
     db.commit()
     audit.record(db, username=user.username, connection_id=None, action="connection-delete", target=name, status="started", detail=f"#{conn_id}")
 

@@ -607,5 +607,12 @@
  "nœud témoin (vote seulement)": "witness node (voting only)",
  "Impossible : au moins un nœud doit rester capable de porter des machines": "Not possible: at least one node must remain able to host machines",
  "Ce nœud porte déjà des machines : elles y restent. Confirme pour le désigner témoin quand même": "This node already hosts machines: they stay there. Confirm to make it a witness anyway",
- "Ce nœud n'est pas témoin": "This node is not a witness"
+ "Ce nœud n'est pas témoin": "This node is not a witness",
+ "Mise à jour introuvable": "Update not found",
+ "Confirme la mise à jour et retape le nom exact de la connexion": "Confirm the update and retype the exact connection name",
+ "Une mise à jour du cluster est déjà ouverte : reprends-la ou abandonne-la": "A cluster update is already open: resume or abandon it",
+ "Des vérifications préalables bloquent la mise à jour : relis-les": "Pre-checks block the update: read them again",
+ "Cette mise à jour n'attend rien": "This update is not waiting for anything",
+ "Cette mise à jour est terminée": "This update is finished",
+ "Arrête d'abord la mise à jour": "Stop the update first"
 }

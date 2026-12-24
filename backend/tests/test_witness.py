@@ -240,6 +240,7 @@ NOT_PLACEMENT = {
     "POST /schedules", "PUT /schedules/{sid}",                          # nœud où la machine est déjà ; démarrer / arrêter
     "POST /mappings/{mtype}", "PUT /mappings/{mtype}/{mid}",            # matériel d'un nœud
     "POST /notifications/matchers", "PUT /notifications/matchers/{name}",     # cible d'une notification
+    "POST /cluster-update",                                            # nœuds à mettre à jour : les machines n'y vont que par le mode maintenance
     "POST /sdn/zones", "PUT /sdn/zones/{zone}", "POST /sdn/controllers", "PUT /sdn/controllers/{controller}",     # réseau
     "POST /storage-config", "PUT /storage-config/{storage}",            # nœuds où un stockage est visible
 }
