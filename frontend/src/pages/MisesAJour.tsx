@@ -3,51 +3,17 @@ import { MaintenanceBadge } from "../components/MaintenanceBadge";
 import { useMaintenanceNode } from "../lib/maintenance";
 import { WitnessBadge } from "../components/WitnessBadge";
 import { useWitness } from "../lib/useWitness";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AdminTicketDialog } from "../components/AdminTicketDialog";
-import { BlockerMigration } from "../components/BlockerMigration";
-import { UpgradeConsole } from "../components/ConsoleTab";
+import { ClusterUpdate } from "../components/ClusterUpdate";
+import { NodeUpgrade } from "../components/NodeUpgrade";
 import { Button, Notice } from "../components/ui";
 import { api } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
 import { runTask } from "../lib/tasks";
-import type { NodeUpdates, UpgradeCheck } from "../lib/types/mises-a-jour";
+import type { NodeUpdates } from "../lib/types/mises-a-jour";
 import { useNodeUpdates } from "../lib/updates";
 import { tr } from "../lib/i18n";
-
-/** Vérification et lancement pour un nœud. La liste des machines bloquantes vient du serveur, qui la revérifie au lancement. */
-function Upgrade({ connId, node, onClose }: { connId: number; node: string; onClose: () => void }) {
-  const [login, setLogin] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [running, setRunning] = useState(false);
-  const check = useQuery({
-    queryKey: ["upgrade-check", connId, node], gcTime: 0, refetchInterval: running ? false : 10_000,
-    queryFn: () => api<UpgradeCheck>(`/api/connections/${connId}/nodes/${encodeURIComponent(node)}/upgrade`),
-  });
-  const c = check.data;
-  const ready = !!c && c.root_session && c.blockers.length === 0;
-  return (
-    <div className="space-y-3 rounded-xl border border-line bg-surface2 p-3 text-sm">
-      {!running && <>
-        {check.isLoading && <p className="text-muted">{tr("Vérification des machines du nœud…")}</p>}
-        {check.error && <Notice kind="error">{(check.error as Error).message}</Notice>}
-        {c && c.blockers.length === 0 && <p className="text-ok">{c.root_session ? tr("Aucune machine en marche sur ce nœud.") : tr("Aucune machine en marche parmi celles que le jeton de Kaji voit : la vérification complète se fait avec root@pam.")}</p>}
-        {c && <BlockerMigration connId={connId} node={node} blockers={c.blockers} onChanged={() => void check.refetch()} />}
-        {c && !c.root_session && <div className="space-y-2">
-          <p className="text-muted">{tr("Proxmox réserve la mise à jour d'un nœud au compte root@pam, par mot de passe (un jeton d'API ne suffit pas). Kaji ne garde pas le mot de passe.")}</p>
-          <Button className="!px-3 !py-1.5" onClick={() => setLogin(true)}>{tr("Ouvrir une session root@pam…")}</Button>
-        </div>}
-        {ready && <label className="block text-xs text-muted">{tr("Retape le nom du nœud « {node} » pour confirmer", { node })}
-          <input className="field mt-1" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>}
-      </>}
-      <p className="text-xs text-muted">{tr("La mise à jour s'exécute dans un terminal du nœud : réponds aux questions d'apt, ne quitte pas cette page avant la fin, puis tape exit. Kaji ne redémarre jamais le nœud. Actualise la liste juste avant.")}</p>
-      <UpgradeConsole connId={connId} node={node} ready={ready && typed === node} onRunning={setRunning} />
-      <Button variant="ghost" className="!px-3 !py-1.5" disabled={running} onClick={onClose}>{tr("Fermer")}</Button>
-      {login && <AdminTicketDialog connId={connId} onClose={() => setLogin(false)} onOpened={() => { setLogin(false); void check.refetch(); }} />}
-    </div>
-  );
-}
 
 function NodeCardUpdates({ connId, n }: { connId: number; n: NodeUpdates }) {
   const qc = useQueryClient();
@@ -86,7 +52,7 @@ function NodeCardUpdates({ connId, n }: { connId: number; n: NodeUpdates }) {
       </div>
       {n.reboot_advised && <Notice kind="warn">{tr("Redémarrage conseillé : un noyau plus récent est installé que celui en marche.")}</Notice>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-      {open && <Upgrade connId={connId} node={n.node} onClose={() => { setOpen(false); void qc.invalidateQueries({ queryKey: ["updates", connId] }); }} />}
+      {open && <NodeUpgrade connId={connId} node={n.node} onClose={() => { setOpen(false); void qc.invalidateQueries({ queryKey: ["updates", connId] }); }} />}
       {n.packages.length > 0 && <ul className="max-h-96 divide-y divide-line/60 overflow-y-auto text-sm">
         {n.packages.map((p) => (
           <li key={p.package} className="grid gap-x-3 py-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -111,6 +77,7 @@ export function MisesAJour({ onGoConnections }: { onGoConnections: () => void })
         <p className="text-muted">{active.name}</p>
       </header>
       {q.error && <Notice kind="error">{(q.error as Error).message} — <button className="underline" onClick={() => q.refetch()}>{tr("réessayer")}</button></Notice>}
+      {(q.data?.length ?? 0) > 1 && <ClusterUpdate key={id} connId={id} />}
       {q.isLoading ? <div className="panel h-40 animate-pulse" /> : (q.data ?? []).map((n) => <NodeCardUpdates key={`${id}/${n.node}`} connId={id} n={n} />)}
     </div>
   );
