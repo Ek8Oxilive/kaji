@@ -123,7 +123,7 @@ def test_the_connection_test_says_what_is_wrong(api, change, words):
 
 def test_the_connection_test_warns_about_follow_ups_and_old_versions(api):
     api.put("/api/glpi", json=OK)
-    api.fake.rights["followup"], api.fake.version = 1, "9.3.4"
+    api.fake.rights["followup"], api.fake.version = 1, "9.3.4-dev"
     r = api.post("/api/glpi/test").json()
     assert r["ok"] and r["version"] == "9.3.4" and len(r["warnings"]) == 2
 

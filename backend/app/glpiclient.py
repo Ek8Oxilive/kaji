@@ -23,7 +23,7 @@ CALL_TIMEOUT = 10                                   # un appel entier, lecture c
 CLOSE_TIMEOUT = 3
 MAX_BODY = 2_000_000
 CODE = re.compile(r"ERROR_[A-Z0-9_]{2,60}")
-VERSION = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}(\.[0-9]{1,3})?")
+VERSION = re.compile(r"([0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?)[A-Za-z0-9.+\-]{0,30}")          # « 10.0.18 », « 11.0.0-rc1 »
 REASONS = {
     "ERROR_GLPI_LOGIN_USER_TOKEN": "jeton utilisateur refusé par GLPI",
     "ERROR_GLPI_LOGIN": "compte refusé par GLPI",
@@ -220,8 +220,8 @@ async def diagnose(session: GlpiSession, entity_id: int | None, category_id: int
     try:
         cfg = await session.call("GET", "getGlpiConfig")
         found = cfg.get("cfg_glpi", {}).get("version") if isinstance(cfg, dict) and isinstance(cfg.get("cfg_glpi"), dict) else None
-        m = VERSION.match(found) if isinstance(found, str) else None
-        version = m.group(0) if m else None
+        m = VERSION.fullmatch(found) if isinstance(found, str) else None
+        version = m.group(1) if m else None
     except GlpiError:
         pass                                                                     # information de confort
     if version and tuple(int(x) for x in version.split(".")[:2]) < (9, 4):
