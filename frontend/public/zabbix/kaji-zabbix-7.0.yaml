@@ -1,0 +1,671 @@
+# Modèle Zabbix de Kaji (#639), format d'export 7.0. Mise en place : docs/api/supervision-zabbix.md
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 5162bb2159a54b5686a719d7f3fb7eda
+      template: Kaji by HTTP
+      name: Kaji by HTTP
+      description: |-
+        Zabbix lit l'état de Kaji (interface web pour Proxmox VE) : nœuds, quorum, Ceph, sauvegardes et alertes, par cluster.
+
+        1. Dans Kaji : Compte, Administration, « Supervision (Zabbix) » : crée un jeton (affiché une seule fois).
+        2. Dans Zabbix, sur l'hôte : {$KAJI.URL} (https://…, sans barre finale) et {$KAJI.TOKEN}.
+        3. Certificat interne : installe l'autorité de Kaji sur le serveur ou le proxy Zabbix. Ne désactive pas la vérification.
+
+        Mise en place pas à pas : docs/api/supervision-zabbix.md du dépôt de Kaji.
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 81b9b2e0145f4f29a49f31425a060998
+          name: 'Kaji : lecture de l''état'
+          type: HTTP_AGENT
+          key: kaji.status
+          delay: 1m
+          history: 1h
+          trends: '0'
+          value_type: TEXT
+          description: Réponse JSON complète de Kaji, dont tous les autres éléments sont tirés. Vérification du certificat activée ; redirections non suivies (le jeton ne part jamais ailleurs).
+          timeout: 20s
+          url: '{$KAJI.URL}/api/monitoring/status'
+          query_fields:
+            - name: backup_days
+              value: '{$KAJI.BACKUP.DAYS}'
+          follow_redirects: 'NO'
+          headers:
+            - name: Authorization
+              value: Bearer {$KAJI.TOKEN}
+          verify_peer: 'YES'
+          verify_host: 'YES'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 3f4c7d8075864ca49b61dce3af7cc2c6
+          name: 'Kaji : version du format'
+          type: DEPENDENT
+          key: kaji.schema
+          delay: '0'
+          description: 'Sert aussi à savoir si Kaji répond : cette valeur arrive à chaque lecture réussie.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.schema
+          master_item:
+            key: kaji.status
+          tags:
+            - tag: component
+              value: kaji
+          triggers:
+            - uuid: 05a3b8d048fc4bc294b94e499a1cb274
+              expression: nodata(/Kaji by HTTP/kaji.schema,{$KAJI.NODATA})=1
+              name: Kaji injoignable
+              priority: HIGH
+              description: 'Aucune réponse valable de Kaji depuis {$KAJI.NODATA} : Kaji arrêté, réseau coupé, certificat refusé ou jeton révoqué. L''élément « Kaji : lecture de l''état » dit pourquoi.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 44603de83f1f4ecaa5cf90fc0c83fd5c
+          name: 'Kaji : clusters suivis'
+          type: DEPENDENT
+          key: kaji.connections
+          delay: '0'
+          description: Nombre de connexions Proxmox enregistrées dans Kaji.
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.connections.length()
+          master_item:
+            key: kaji.status
+          tags:
+            - tag: component
+              value: kaji
+      discovery_rules:
+        - uuid: 040a024bcfba4eb0be11b81d6815d726
+          name: Découverte des clusters
+          type: DEPENDENT
+          key: kaji.connections.discovery
+          delay: '0'
+          lifetime: 7d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 68abe4dd79774eb0b281c3ff1e6c8c4f
+              name: 'Kaji [{#CONN.NAME}] : lecture, nœuds'
+              type: DEPENDENT
+              key: kaji.nodes.state["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: 'État de la lecture : ok quand la donnée est fiable ; pending, unreadable ou stale sinon.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].nodes.state.first()
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: nodes
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: 46d2d964befe4386909ea23a7415cedb
+                  expression: count(/Kaji by HTTP/kaji.nodes.state["{#CONN.ID}"],{$KAJI.UNREADABLE},"regexp","^(ok)$")=0 and count(/Kaji by HTTP/kaji.nodes.state["{#CONN.ID}"],{$KAJI.UNREADABLE})>=3 and count(/Kaji by HTTP/kaji.nodes.state["{#CONN.ID}"],1h:now-{$KAJI.UNREADABLE})>0
+                  name: 'Kaji [{#CONN.NAME}] : nœuds, donnée illisible ou trop vieille'
+                  opdata: 'Lecture : {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Kaji n''a pas pu lire cette donnée, ou sa dernière mesure est trop vieille, depuis {$KAJI.UNREADABLE}. L''état réel est INCONNU : ce n''est pas « tout va bien ».'
+                  tags:
+                    - tag: scope
+                      value: notice
+            - uuid: 26d9f72bce8845c0a26df87d902f2185
+              name: 'Kaji [{#CONN.NAME}] : nœuds en ligne'
+              type: DEPENDENT
+              key: kaji.nodes.online["{#CONN.ID}"]
+              delay: '0'
+              description: Nœuds en ligne.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].nodes.online.first()
+                  error_handler: DISCARD_VALUE
+                - &id001
+                  type: NOT_MATCHES_REGEX
+                  parameters:
+                    - ^null$
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: nodes
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 1cb2fbfc621b44b3b7e33161ff4ef745
+              name: 'Kaji [{#CONN.NAME}] : nœuds hors ligne'
+              type: DEPENDENT
+              key: kaji.nodes.offline["{#CONN.ID}"]
+              delay: '0'
+              description: Nœuds hors ligne.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].nodes.offline.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: nodes
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: ffe8f71cc2384340b150cafec2d1b42b
+              name: 'Kaji [{#CONN.NAME}] : nœuds'
+              type: DEPENDENT
+              key: kaji.nodes.total["{#CONN.ID}"]
+              delay: '0'
+              description: Nombre de nœuds du cluster.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].nodes.total.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: nodes
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 9591b63ef7154894a99b2a9bb0876f44
+              name: 'Kaji [{#CONN.NAME}] : lecture, quorum'
+              type: DEPENDENT
+              key: kaji.quorum.state["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: 'État de la lecture : ok ou single quand la donnée est fiable ; pending, unreadable ou stale sinon.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].quorum.state.first()
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: quorum
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: 16d04f8772924580a955173919a82b4e
+                  expression: count(/Kaji by HTTP/kaji.quorum.state["{#CONN.ID}"],{$KAJI.UNREADABLE},"regexp","^(ok|single)$")=0 and count(/Kaji by HTTP/kaji.quorum.state["{#CONN.ID}"],{$KAJI.UNREADABLE})>=3 and count(/Kaji by HTTP/kaji.quorum.state["{#CONN.ID}"],1h:now-{$KAJI.UNREADABLE})>0
+                  name: 'Kaji [{#CONN.NAME}] : quorum, donnée illisible ou trop vieille'
+                  opdata: 'Lecture : {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Kaji n''a pas pu lire cette donnée, ou sa dernière mesure est trop vieille, depuis {$KAJI.UNREADABLE}. L''état réel est INCONNU : ce n''est pas « tout va bien ».'
+                  tags:
+                    - tag: scope
+                      value: notice
+            - uuid: 81cc51029e6b4306b2a63cdc394f33d7
+              name: 'Kaji [{#CONN.NAME}] : quorum'
+              type: DEPENDENT
+              key: kaji.quorum.quorate["{#CONN.ID}"]
+              delay: '0'
+              description: '1 : le cluster a le quorum ; 0 : il l''a perdu.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].quorum.quorate.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+                - type: BOOL_TO_DECIMAL
+                  parameters:
+                    - ''
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: quorum
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: 518ab12bf4464d07b4915cf47d1b5c84
+                  expression: last(/Kaji by HTTP/kaji.quorum.quorate["{#CONN.ID}"])=0
+                  name: 'Kaji [{#CONN.NAME}] : quorum perdu'
+                  priority: DISASTER
+                  description: 'Le cluster Proxmox a perdu le quorum : sa configuration est en lecture seule et la haute disponibilité ne protège plus.'
+                  manual_close: 'YES'
+                  tags:
+                    - tag: scope
+                      value: availability
+              valuemap:
+                name: Kaji quorum
+            - uuid: dd22c34cd3c44f559f14d67d89cc57e1
+              name: 'Kaji [{#CONN.NAME}] : lecture, Ceph'
+              type: DEPENDENT
+              key: kaji.ceph.state["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: 'État de la lecture : ok ou absent quand la donnée est fiable ; pending, unreadable ou stale sinon.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].ceph.state.first()
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: ceph
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: ab17f7d73868473dbe38c88f9c40da74
+                  expression: count(/Kaji by HTTP/kaji.ceph.state["{#CONN.ID}"],{$KAJI.UNREADABLE},"regexp","^(ok|absent)$")=0 and count(/Kaji by HTTP/kaji.ceph.state["{#CONN.ID}"],{$KAJI.UNREADABLE})>=3 and count(/Kaji by HTTP/kaji.ceph.state["{#CONN.ID}"],1h:now-{$KAJI.UNREADABLE})>0
+                  name: 'Kaji [{#CONN.NAME}] : Ceph, donnée illisible ou trop vieille'
+                  opdata: 'Lecture : {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Kaji n''a pas pu lire cette donnée, ou sa dernière mesure est trop vieille, depuis {$KAJI.UNREADABLE}. L''état réel est INCONNU : ce n''est pas « tout va bien ».'
+                  tags:
+                    - tag: scope
+                      value: notice
+            - uuid: 8bdb1eab0e8d42cb83f1ee75be035b3f
+              name: 'Kaji [{#CONN.NAME}] : santé de Ceph'
+              type: DEPENDENT
+              key: kaji.ceph.health["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: HEALTH_OK, HEALTH_WARN ou HEALTH_ERR. Aucune valeur si Ceph n'est pas installé.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].ceph.health.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: ceph
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 15399d5e828e4866800972f07b142da8
+              name: 'Kaji [{#CONN.NAME}] : avertissements de Ceph'
+              type: DEPENDENT
+              key: kaji.ceph.checks["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: TEXT
+              description: Codes des avertissements de Ceph (OSD_DOWN, PG_DEGRADED…).
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].ceph.checks.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+                - type: JAVASCRIPT
+                  parameters:
+                    - return JSON.parse(value).join(', ');
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: ceph
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 9e35a2af7c904f68823a08f3f298b291
+              name: 'Kaji [{#CONN.NAME}] : OSD en marche'
+              type: DEPENDENT
+              key: kaji.ceph.osds_up["{#CONN.ID}"]
+              delay: '0'
+              description: OSD démarrés.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].ceph.osds_up.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: ceph
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 38e383b6b501468ca6e6e231e3693838
+              name: 'Kaji [{#CONN.NAME}] : OSD'
+              type: DEPENDENT
+              key: kaji.ceph.osds_total["{#CONN.ID}"]
+              delay: '0'
+              description: Nombre d'OSD.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].ceph.osds_total.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: ceph
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 7651d9b973174327bbbdc0f583a85659
+              name: 'Kaji [{#CONN.NAME}] : lecture, sauvegardes'
+              type: DEPENDENT
+              key: kaji.backups.state["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: 'État de la lecture : ok ou partial quand la donnée est fiable ; pending, unreadable ou stale sinon.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].backups.state.first()
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: backups
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: 674e293b629049c8be0c0ab07ee6b49e
+                  expression: count(/Kaji by HTTP/kaji.backups.state["{#CONN.ID}"],{$KAJI.UNREADABLE},"regexp","^(ok|partial)$")=0 and count(/Kaji by HTTP/kaji.backups.state["{#CONN.ID}"],{$KAJI.UNREADABLE})>=3 and count(/Kaji by HTTP/kaji.backups.state["{#CONN.ID}"],1h:now-{$KAJI.UNREADABLE})>0
+                  name: 'Kaji [{#CONN.NAME}] : sauvegardes, donnée illisible ou trop vieille'
+                  opdata: 'Lecture : {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Kaji n''a pas pu lire cette donnée, ou sa dernière mesure est trop vieille, depuis {$KAJI.UNREADABLE}. L''état réel est INCONNU : ce n''est pas « tout va bien ».'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - uuid: 7e25a5e4116a4b8ba2f17e3116124986
+                  expression: last(/Kaji by HTTP/kaji.backups.state["{#CONN.ID}"])="partial"
+                  name: 'Kaji [{#CONN.NAME}] : sauvegardes lues en partie'
+                  priority: INFO
+                  description: 'Un nœud ou un stockage n''a pas pu être lu, ou le jeton Proxmox ne voit pas toutes les machines : le nombre de machines sans sauvegarde peut être faux.'
+                  tags:
+                    - tag: scope
+                      value: notice
+            - uuid: 034fc11430334649a47b7ffe726e93c5
+              name: 'Kaji [{#CONN.NAME}] : machines sans sauvegarde récente'
+              type: DEPENDENT
+              key: kaji.backups.missing["{#CONN.ID}"]
+              delay: '0'
+              description: VM et conteneurs sans sauvegarde, ou dont la dernière a plus de {$KAJI.BACKUP.DAYS} jours.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].backups.missing.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: backups
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: fb470bbe9bbe4376a1de2d057b94d798
+              name: 'Kaji [{#CONN.NAME}] : liste des machines sans sauvegarde récente'
+              type: DEPENDENT
+              key: kaji.backups.missing_ids["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: TEXT
+              description: 50 au plus.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].backups.missing_ids.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+                - type: JAVASCRIPT
+                  parameters:
+                    - return JSON.parse(value).join(', ');
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: backups
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: 831c8d614be74a92921fe84986c2d212
+              name: 'Kaji [{#CONN.NAME}] : machines vues'
+              type: DEPENDENT
+              key: kaji.backups.machines["{#CONN.ID}"]
+              delay: '0'
+              description: VM et conteneurs vus par Kaji (modèles exclus).
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].backups.machines.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: backups
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: d66d392c750f4644830d12919ff7d473
+              name: 'Kaji [{#CONN.NAME}] : lecture, alertes de Kaji'
+              type: DEPENDENT
+              key: kaji.alerts.state["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: 'État de la lecture : ok ou no_rules quand la donnée est fiable ; pending, unreadable ou stale sinon.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].alerts.state.first()
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: alerts
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: a6673abab0c044819fc2a16a55422856
+                  expression: count(/Kaji by HTTP/kaji.alerts.state["{#CONN.ID}"],{$KAJI.UNREADABLE},"regexp","^(ok|no_rules)$")=0 and count(/Kaji by HTTP/kaji.alerts.state["{#CONN.ID}"],{$KAJI.UNREADABLE})>=3 and count(/Kaji by HTTP/kaji.alerts.state["{#CONN.ID}"],1h:now-{$KAJI.UNREADABLE})>0
+                  name: 'Kaji [{#CONN.NAME}] : alertes de Kaji, donnée illisible ou trop vieille'
+                  opdata: 'Lecture : {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Kaji n''a pas pu lire cette donnée, ou sa dernière mesure est trop vieille, depuis {$KAJI.UNREADABLE}. L''état réel est INCONNU : ce n''est pas « tout va bien ».'
+                  tags:
+                    - tag: scope
+                      value: notice
+            - uuid: 5b73f3b4d04d40758761bea645c77dfa
+              name: 'Kaji [{#CONN.NAME}] : alertes en cours'
+              type: DEPENDENT
+              key: kaji.alerts.firing["{#CONN.ID}"]
+              delay: '0'
+              description: 'Alertes de Kaji en cours (page « Tâches », section « Alertes »). Les tâches Proxmox en échec n''y restent pas : ce sont des faits, pas des états.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].alerts.firing.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: alerts
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+            - uuid: e091b98506ee4d7f8d9226ff884324fe
+              name: 'Kaji [{#CONN.NAME}] : détail des alertes en cours'
+              type: DEPENDENT
+              key: kaji.alerts.items["{#CONN.ID}"]
+              delay: '0'
+              trends: '0'
+              value_type: TEXT
+              description: Règle et sujet de chaque alerte (50 au plus).
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.connections[?(@.id == {#CONN.ID})].alerts.items.first()
+                  error_handler: DISCARD_VALUE
+                - *id001
+                - type: JAVASCRIPT
+                  parameters:
+                    - 'return JSON.parse(value).map(function (a) { return a.rule + '' : '' + a.subject; }).join('', '');'
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: alerts
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+          trigger_prototypes:
+            - uuid: dd724cfb27a24eb3bdcfa299c0e53452
+              expression: last(/Kaji by HTTP/kaji.nodes.total["{#CONN.ID}"])>last(/Kaji by HTTP/kaji.nodes.online["{#CONN.ID}"])+last(/Kaji by HTTP/kaji.nodes.offline["{#CONN.ID}"])
+              name: 'Kaji [{#CONN.NAME}] : nœud à l''état inconnu'
+              opdata: '{ITEM.LASTVALUE2} en ligne sur {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: Proxmox ne dit ni « en ligne » ni « hors ligne » pour au moins un nœud.
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: fdcb205089184da6836df0cc46427cae
+              expression: last(/Kaji by HTTP/kaji.ceph.health["{#CONN.ID}"])="HEALTH_ERR" and length(last(/Kaji by HTTP/kaji.ceph.checks["{#CONN.ID}"]))>=0
+              name: 'Kaji [{#CONN.NAME}] : Ceph en erreur'
+              opdata: '{{ITEM.LASTVALUE2}.regsub("(.*)",\1)}'
+              priority: HIGH
+              description: Ceph signale HEALTH_ERR.
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: 6badb012a8034b2eb16c23818fe4241f
+              expression: last(/Kaji by HTTP/kaji.ceph.health["{#CONN.ID}"])="HEALTH_WARN" and length(last(/Kaji by HTTP/kaji.ceph.checks["{#CONN.ID}"]))>=0
+              name: 'Kaji [{#CONN.NAME}] : Ceph en avertissement'
+              opdata: '{{ITEM.LASTVALUE2}.regsub("(.*)",\1)}'
+              priority: WARNING
+              description: Ceph signale HEALTH_WARN.
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: 53bd56b4d9ec4bbebe3263b59fe5021b
+              expression: last(/Kaji by HTTP/kaji.backups.missing["{#CONN.ID}"])>0 and length(last(/Kaji by HTTP/kaji.backups.missing_ids["{#CONN.ID}"]))>=0
+              name: 'Kaji [{#CONN.NAME}] : machines sans sauvegarde récente'
+              opdata: '{ITEM.LASTVALUE1} : {{ITEM.LASTVALUE2}.regsub("(.*)",\1)}'
+              priority: AVERAGE
+              description: Des VM ou conteneurs n'ont aucune sauvegarde, ou aucune depuis {$KAJI.BACKUP.DAYS} jours.
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: 011d3ec81e154caea838b8835012be00
+              expression: last(/Kaji by HTTP/kaji.alerts.firing["{#CONN.ID}"])>0 and length(last(/Kaji by HTTP/kaji.alerts.items["{#CONN.ID}"]))>=0
+              name: 'Kaji [{#CONN.NAME}] : alerte en cours'
+              opdata: '{ITEM.LASTVALUE1} : {{ITEM.LASTVALUE2}.regsub("(.*)",\1)}'
+              priority: AVERAGE
+              description: Au moins une règle d'alerte de Kaji est déclenchée.
+              tags:
+                - tag: scope
+                  value: notice
+          master_item:
+            key: kaji.status
+          lld_macro_paths:
+            - lld_macro: '{#CONN.ID}'
+              path: $.id
+            - lld_macro: '{#CONN.NAME}'
+              path: $.name
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.connections
+        - uuid: 1bcec7f1aa8843e3b3c9a5b4a9439430
+          name: Découverte des nœuds
+          type: DEPENDENT
+          key: kaji.nodes.discovery
+          delay: '0'
+          lifetime: 7d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 881e611f82c7461a91d4e6315e26ea99
+              name: 'Kaji [{#CONN.NAME}] : nœud {#NODE}'
+              type: DEPENDENT
+              key: kaji.node.status["{#CONN.ID}","{#NODE}"]
+              delay: '0'
+              trends: '0'
+              value_type: CHAR
+              description: online, offline, ou unknown quand Kaji n'a pas pu lire l'état du nœud.
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.nodes[?(@.key == "{#NODE.KEY}")].status.first()
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: unknown
+              master_item:
+                key: kaji.status
+              tags:
+                - tag: component
+                  value: nodes
+                - tag: cluster
+                  value: '{#CONN.NAME}'
+              trigger_prototypes:
+                - uuid: 3ecc5ce8961b4ad6b38fbecb1b21b37b
+                  expression: last(/Kaji by HTTP/kaji.node.status["{#CONN.ID}","{#NODE}"])="offline"
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: last(/Kaji by HTTP/kaji.node.status["{#CONN.ID}","{#NODE}"])="online"
+                  name: 'Kaji [{#CONN.NAME}] : nœud {#NODE} hors ligne'
+                  priority: HIGH
+                  description: Proxmox voit ce nœud hors ligne. L'alerte ne se ferme que lorsque le nœud est revu en ligne (« unknown » ne la ferme pas).
+                  manual_close: 'YES'
+                  tags:
+                    - tag: scope
+                      value: availability
+          master_item:
+            key: kaji.status
+          lld_macro_paths:
+            - lld_macro: '{#CONN.ID}'
+              path: $.connection_id
+            - lld_macro: '{#CONN.NAME}'
+              path: $.connection
+            - lld_macro: '{#NODE}'
+              path: $.node
+            - lld_macro: '{#NODE.KEY}'
+              path: $.key
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nodes
+      macros:
+        - macro: '{$KAJI.BACKUP.DAYS}'
+          value: '7'
+          description: Âge maximal d'une sauvegarde, en jours (1 à 365).
+        - macro: '{$KAJI.NODATA}'
+          value: 5m
+          description: Kaji est déclaré injoignable après ce délai sans réponse.
+        - macro: '{$KAJI.TOKEN}'
+          type: SECRET_TEXT
+          description: Jeton de supervision créé dans Kaji (kajimon_…).
+        - macro: '{$KAJI.URL}'
+          description: Adresse de Kaji, en https, sans barre finale.
+        - macro: '{$KAJI.UNREADABLE}'
+          value: 10m
+          description: Une donnée est déclarée illisible après ce délai sans lecture fiable (moins d'une heure).
+      valuemaps:
+        - uuid: 9b0f10182c9a4a3f8db71684547670fd
+          name: Kaji quorum
+          mappings:
+            - value: '0'
+              newvalue: perdu
+            - value: '1'
+              newvalue: présent

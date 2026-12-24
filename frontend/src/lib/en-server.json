@@ -682,6 +682,12 @@
  "Cette mise à jour n'attend rien": "This update is not waiting for anything",
  "Cette mise à jour est terminée": "This update is finished",
  "Arrête d'abord la mise à jour": "Stop the update first",
+ "5 jetons de supervision au plus : révoque celui qui ne sert plus": "5 monitoring tokens at most: revoke the one you no longer use",
+ "Un jeton de supervision porte déjà ce nom": "A monitoring token already has this name",
+ "Jeton de supervision inconnu": "Unknown monitoring token",
+ "Révocation : renvoie la requête avec confirm=true (Zabbix ne pourra plus lire Kaji avec ce jeton)": "Revocation: resend the request with confirm=true (Zabbix will no longer be able to read Kaji with this token)",
+ "Jeton de supervision absent ou invalide": "Missing or invalid monitoring token",
+ "Trop de lectures : 30 par minute au plus": "Too many reads: 30 per minute at most",
   "jeton utilisateur refusé par GLPI": "user token rejected by GLPI",
   "compte refusé par GLPI": "account rejected by GLPI",
   "la connexion par jeton externe est désactivée dans GLPI (Configuration > Générale > API)": "login with an external token is disabled in GLPI (Setup > General > API)",
@@ -705,8 +711,6 @@
   "le compte GLPI n'a pas le droit de créer un ticket": "the GLPI account is not allowed to create a ticket",
   "le compte GLPI n'a pas le droit d'ajouter un suivi : la résolution ne sera pas notée dans le ticket": "the GLPI account is not allowed to add a follow-up: the resolution will not be recorded in the ticket",
   "version de GLPI antérieure à la 9.4 : le suivi de résolution ne marchera pas": "GLPI version older than 9.4: the resolution follow-up will not work",
-  "plafond par heure atteint": "hourly limit reached",
-  "terminée avant son tour, plafond par heure": "ended before its turn, hourly limit",
   "tickets GLPI désactivés avant l'envoi": "GLPI tickets disabled before sending",
   "l'adresse de GLPI a changé : résolution non notée dans l'ancien ticket": "the GLPI address changed: resolution not recorded in the old ticket",
   "jetons GLPI illisibles avec la clé actuelle : saisis-les à nouveau": "GLPI tokens unreadable with the current key: enter them again",
@@ -715,5 +719,7 @@
   "Pour activer les tickets : il faut l'adresse de GLPI et le jeton utilisateur": "To enable tickets, the GLPI address and the user token are required",
   "Autorité de certification : colle un ou plusieurs certificats PEM, rien d'autre": "Certificate authority: paste one or more PEM certificates, nothing else",
   "Enregistre d'abord l'adresse de GLPI et le jeton utilisateur": "First save the GLPI address and the user token",
-  "Un test toutes les 10 secondes : attends un peu": "One test every 10 seconds: wait a moment"
+  "Un test toutes les 10 secondes : attends un peu": "One test every 10 seconds: wait a moment",
+  "plafond par heure atteint": "hourly limit reached",
+  "terminée avant son tour, plafond par heure": "ended before its turn, hourly limit"
 }
