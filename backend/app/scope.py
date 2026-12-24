@@ -2,7 +2,7 @@
 
 Principe : **tout est refusé par défaut** pour un compte restreint. N'est permis que ce que ce module liste explicitement :
 - le libre-service (`/api/auth/…`, `/api/me/…`) ;
-- la liste des connexions (filtrée aux connexions de son périmètre), la liste des machines et le flux temps réel (filtrés aux machines de son périmètre) ;
+- la liste des connexions (filtrée aux connexions de son périmètre), la liste des machines, le flux temps réel et la liste des machines sans sauvegarde (filtrés aux machines de son périmètre) ;
 - les routes d'UNE machine (`…/guests/{node}/{type}/{vmid}/…`, `…/firewall/guests/…`) quand la machine est dans son périmètre, et le journal d'une tâche de CETTE machine ;
 - tout le reste (stockage, réseau, droits, tâches de tout le cluster, HA, audit, administration…) : refusé. Une route ajoutée plus tard l'est donc aussi, tant qu'on ne la déclare pas ici
   (test de garde : `tests/test_scope.py` passe TOUTES les routes de l'application à la politique).
@@ -20,7 +20,7 @@ from .models import UserScope
 
 # `…/guests/{node}/{qemu|lxc}/{vmid}[/…]` et `…/firewall/guests/…` : les deux seules familles de routes qui portent un identifiant de machine.
 GUEST = re.compile(r"/api/connections/(?P<conn>[0-9]{1,9})/(?:firewall/)?guests/(?P<node>[A-Za-z0-9][A-Za-z0-9.\-]{0,62})/(?P<gtype>qemu|lxc)/(?P<vmid>[0-9]{1,9})(?:/[^/]+)*")
-CONN_LISTS = re.compile(r"/api/connections/(?P<conn>[0-9]{1,9})/(?P<what>guests|events)")
+CONN_LISTS = re.compile(r"/api/connections/(?P<conn>[0-9]{1,9})/(?P<what>guests|events|backup-coverage)")
 TASK = re.compile(r"/api/connections/(?P<conn>[0-9]{1,9})/tasks/(?P<node>[A-Za-z0-9\-]+)/(?P<upid>UPID:[^/]+)(?:/log)?")
 SELF_SERVICE = ("/api/auth/", "/api/me/")
 # Types de tâches Proxmox qui concernent UNE machine (l'identifiant de tâche est alors son vmid) : `qmstart`, `vzstop`, `qmsnapshot`, `vncproxy`…

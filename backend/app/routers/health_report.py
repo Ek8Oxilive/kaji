@@ -39,6 +39,7 @@ class ReportBody(BaseModel):
     lang: str = Field(default="fr", pattern=r"^(fr|en)$")
     cert_days: StrictInt = Field(default=30, ge=1, le=365)
     wear_percent: StrictInt = Field(default=80, ge=1, le=100)
+    backup_days: StrictInt = Field(default=7, ge=1, le=365)
     email_enabled: StrictBool = False
     smtp_host: str = Field(default="", max_length=253)
     smtp_port: StrictInt = Field(default=587, ge=1, le=65535)
@@ -53,7 +54,7 @@ class ReportBody(BaseModel):
 
 
 def _defaults(conn_id: int) -> HealthReport:
-    return HealthReport(conn_id=conn_id, enabled=False, weekday=0, time="08:00", timezone="Europe/Paris", lang="fr", cert_days=30, wear_percent=80, email_enabled=False,
+    return HealthReport(conn_id=conn_id, enabled=False, weekday=0, time="08:00", timezone="Europe/Paris", lang="fr", cert_days=30, wear_percent=80, backup_days=7, email_enabled=False,
                         smtp_host="", smtp_port=587, smtp_security="starttls", smtp_user="", mail_from="", mail_to="", teams_enabled=False)
 
 
@@ -61,7 +62,7 @@ def _out(row: HealthReport) -> dict:
     upcoming = next_run([row.weekday], row.time, row.timezone, datetime.now(timezone.utc)) if row.enabled else None
     sent = row.last_sent_at
     return {"enabled": bool(row.enabled), "weekday": row.weekday, "time": row.time, "timezone": row.timezone, "lang": row.lang, "cert_days": row.cert_days,
-            "wear_percent": row.wear_percent, "email_enabled": bool(row.email_enabled), "smtp_host": row.smtp_host, "smtp_port": row.smtp_port,
+            "wear_percent": row.wear_percent, "backup_days": row.backup_days, "email_enabled": bool(row.email_enabled), "smtp_host": row.smtp_host, "smtp_port": row.smtp_port,
             "smtp_security": row.smtp_security, "smtp_user": row.smtp_user, "has_password": bool(row.smtp_password_enc), "mail_from": row.mail_from,
             "mail_to": healthreport.recipients(row), "teams_enabled": bool(row.teams_enabled), "has_webhook": bool(row.teams_url_enc),
             "next_run": upcoming.isoformat() if upcoming else None,
@@ -129,7 +130,7 @@ def save_report(body: ReportBody, conn_id: int, db: Session = Depends(get_db), u
             _refuse(db, user, conn_id, action, f"Adresse Teams refusée : {e}")
     if body.teams_enabled and not url and (body.clear_teams_url or not row.teams_url_enc):
         _refuse(db, user, conn_id, action, "Teams : saisis l'adresse du webhook")
-    for name in ("enabled", "weekday", "time", "timezone", "lang", "cert_days", "wear_percent", "email_enabled", "smtp_host", "smtp_port", "smtp_security", "smtp_user",
+    for name in ("enabled", "weekday", "time", "timezone", "lang", "cert_days", "wear_percent", "backup_days", "email_enabled", "smtp_host", "smtp_port", "smtp_security", "smtp_user",
                  "mail_from", "teams_enabled"):
         setattr(row, name, getattr(body, name))
     row.mail_to = ",".join(body.mail_to)

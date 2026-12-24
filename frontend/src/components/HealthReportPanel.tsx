@@ -23,7 +23,7 @@ export function HealthReportPanel({ connId }: { connId: number }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{tr("Rapport de santé")}</h2>
-          <p className="text-sm text-muted">{tr("Chaque semaine, par e-mail ou Teams : disques (SMART), certificats et mises à jour disponibles. Lecture seule ; un créneau manqué (Kaji arrêté) n'est jamais rattrapé.")}</p>
+          <p className="text-sm text-muted">{tr("Chaque semaine, par e-mail ou Teams : disques (SMART), certificats, mises à jour disponibles et sauvegardes. Lecture seule ; un créneau manqué (Kaji arrêté) n'est jamais rattrapé.")}</p>
           {s && <p className="text-sm text-muted">{s.enabled && s.next_run ? tr("Prochain envoi : {date}", { date: when(s.next_run) }) : tr("Envoi désactivé.")}
             {s.last_sent_at && <span className={s.last_status === "error" ? "text-danger" : ""}>{" · "}{tr("Dernier envoi : {date}", { date: when(s.last_sent_at) })} ({s.last_detail})</span>}</p>}
         </div>
@@ -40,13 +40,13 @@ function ReportForm({ connId, initial }: { connId: number; initial: HealthSettin
   const qc = useQueryClient();
   const base = `/api/connections/${connId}/health-report`;
   const [f, setF] = useState(initial);
-  const [port, setPort] = useState(String(initial.smtp_port)), [certDays, setCertDays] = useState(String(initial.cert_days)), [wear, setWear] = useState(String(initial.wear_percent));
+  const [port, setPort] = useState(String(initial.smtp_port)), [certDays, setCertDays] = useState(String(initial.cert_days)), [wear, setWear] = useState(String(initial.wear_percent)), [backupDays, setBackupDays] = useState(String(initial.backup_days));
   const [to, setTo] = useState(initial.mail_to.join(", ")), [password, setPassword] = useState(""), [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null);
   const [preview, setPreview] = useState<HealthPreview | null>(null), [dirty, setDirty] = useState(false);
   const set = <K extends keyof HealthSettings>(k: K, v: HealthSettings[K]) => { setF((x) => ({ ...x, [k]: v })); setDirty(true); };
   const edit = (setter: (v: string) => void) => (e: { target: { value: string } }) => { setter(e.target.value); setDirty(true); };
-  const valid = whole(port, 1, 65535) && whole(certDays, 1, 365) && whole(wear, 1, 100) && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(f.time);
+  const valid = whole(port, 1, 65535) && whole(certDays, 1, 365) && whole(wear, 1, 100) && whole(backupDays, 1, 365) && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(f.time);
 
   const run = async (what: () => Promise<void>) => {
     setBusy(true); setErr(null); setMsg(null);
@@ -54,7 +54,7 @@ function ReportForm({ connId, initial }: { connId: number; initial: HealthSettin
   };
   const save = () => run(async () => {
     const res = await api<HealthSettings>(base, { method: "PUT", body: {
-      enabled: f.enabled, weekday: f.weekday, time: f.time, timezone: f.timezone, lang: f.lang, cert_days: Number(certDays), wear_percent: Number(wear),
+      enabled: f.enabled, weekday: f.weekday, time: f.time, timezone: f.timezone, lang: f.lang, cert_days: Number(certDays), wear_percent: Number(wear), backup_days: Number(backupDays),
       email_enabled: f.email_enabled, smtp_host: f.smtp_host.trim(), smtp_port: Number(port), smtp_security: f.smtp_security, smtp_user: f.smtp_user.trim(),
       mail_from: f.mail_from.trim(), mail_to: addresses(to), teams_enabled: f.teams_enabled, ...(password ? { smtp_password: password } : {}), ...(url ? { teams_url: url.trim() } : {}),
     } });
@@ -79,6 +79,7 @@ function ReportForm({ connId, initial }: { connId: number; initial: HealthSettin
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="block text-xs text-muted sm:col-span-2">{tr("Signaler un certificat qui expire avant (jours)")}<input className="field mt-1" inputMode="numeric" value={certDays} onChange={edit(setCertDays)} autoComplete="off" /></label>
         <label className="block text-xs text-muted sm:col-span-2">{tr("Signaler un disque à partir de cette usure (%)")}<input className="field mt-1" inputMode="numeric" value={wear} onChange={edit(setWear)} autoComplete="off" /></label>
+        <label className="block text-xs text-muted sm:col-span-2">{tr("Signaler une machine sans sauvegarde depuis (jours)")}<input className="field mt-1" inputMode="numeric" value={backupDays} onChange={edit(setBackupDays)} autoComplete="off" /></label>
       </div>
 
       <fieldset className="space-y-2 rounded-xl border border-line p-3">

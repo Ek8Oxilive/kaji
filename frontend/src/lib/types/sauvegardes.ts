@@ -48,3 +48,6 @@ export type JobCreateBody = {
 };
 /** `PUT /backup-jobs/{id}` : seuls les champs fournis changent ; `node: null` et `notes: null` les retirent. */
 export type JobPatchBody = Partial<Omit<JobCreateBody, "node" | "notes" | "confirm">> & { node?: string | null; notes?: string | null; confirm?: boolean };
+
+export type UncoveredGuest = { vmid: number; type: "qemu" | "lxc"; name: string; node: string | null; status: "none" | "old"; last_backup: string | null; age_days: number | null; in_job: boolean | null };
+export type BackupCoverage = { days: number; total: number; items: UncoveredGuest[]; complete: boolean; unreadable: { node: string; storage: string | null; message: string }[] };

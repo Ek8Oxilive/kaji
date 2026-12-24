@@ -1,4 +1,4 @@
-"""Rapport de santé hebdomadaire (#628) : collecte en lecture seule (nœuds, disques SMART, certificats, mises à jour), rédaction FR / EN et envoi planifié.
+"""Rapport de santé hebdomadaire (#628) : collecte en lecture seule (nœuds, disques SMART, certificats, mises à jour, sauvegardes), rédaction FR / EN et envoi planifié.
 
 Tout ce qui n'a pas pu être lu est dit dans le rapport : il n'annonce « rien à signaler » que si TOUT a été lu. Aucune écriture chez Proxmox (`apt update` n'est pas relancé).
 La collecte passe par la même fabrique que les autres tâches de fond (jeton de service s'il existe). Planification : une fois par semaine, à la minute réglée ; un créneau manqué n'est jamais rattrapé.
@@ -16,10 +16,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import audit, healthsend, pveidentity
+from .backupcoverage import blind, problems
+from .backupcoverage import collect as backup_coverage
 from .config import get_settings
 from .crypto import decrypt
 from .models import Connection, HealthReport
-from .routers.cluster import Factory, _params
+from .routers.cluster import Factory, _params, http_error
 from .schedulespec import is_due
 from .systemspec import shape_certificates, shape_disks, shape_updates
 
@@ -157,6 +159,38 @@ def _update_section(say: Say, per_node: list) -> Section:
     return s
 
 
+async def _backup_section(say: Say, row: HealthReport, client, resources, now: datetime) -> Section:
+    """Machines sans sauvegarde récente : mêmes lectures et mêmes règles que la page Sauvegardes (`app/backupcoverage.py`)."""
+    s = Section("backups", say("Sauvegardes", "Backups"))
+
+    async def px(path: str, /, **params):
+        try:
+            return await client.get(path, **params)
+        except httpx.HTTPError as e:
+            raise http_error(e) from None
+
+    data = await backup_coverage(px, resources)
+    for u in data["unreadable"]:
+        where = " / ".join(x for x in (u["node"], u["storage"]) if x)
+        s.lines.append(Line("unread", say("{where} : sauvegardes non lues en entier (nœud hors ligne, stockage en panne ou droits insuffisants)",
+                                          "{where}: backups not fully read (node offline, storage failing or missing privileges)", where=where)))
+    if blind(data):                                                       # rien ne permet de conclure : aucune machine n'est accusée à tort
+        s.lines.append(Line("unread", say("Lecture impossible : aucune machine n'est déclarée sans sauvegarde.", "Could not be read: no machine is reported as lacking a backup.")))
+        return s
+    if data["read"] == 0 and data["guests"]:                              # aucun stockage listé : aucun configuré, ou tous cachés au jeton
+        s.lines.append(Line("warn", say("Aucun stockage de sauvegarde visible (aucun configuré, ou droits insuffisants).", "No backup storage visible (none configured, or missing privileges).")))
+        return s
+    for p in problems(data, row.backup_days, now):
+        who = f"{'VM' if p['type'] == 'qemu' else 'CT'} {p['vmid']}" + (f" ({p['name']})" if p["name"] else "")
+        if p["status"] == "none":
+            text = say("{who} : aucune sauvegarde", "{who}: no backup", who=who)
+        else:
+            text = say("{who} : dernière sauvegarde il y a {days} jour(s)", "{who}: last backup {days} day(s) ago", who=who, days=p["age_days"])
+        s.lines.append(Line("warn", text))
+    s.ok = say("Toutes les machines ({n}) ont une sauvegarde de moins de {days} jour(s).", "All machines ({n}) have a backup less than {days} day(s) old.", n=len(data["guests"]), days=row.backup_days)
+    return s
+
+
 async def collect(db: Session, factory: Factory, conn_id: int, row: HealthReport, now: datetime | None = None) -> Report:
     """Le rapport de maintenant. Ne lève pas si le cluster est injoignable : le rapport le dit."""
     now = now or datetime.now(timezone.utc)
@@ -187,6 +221,11 @@ async def collect(db: Session, factory: Factory, conn_id: int, row: HealthReport
 
             disks, certs, updates = await asyncio.gather(read_all("disks/list"), read_all("certificates/info"), read_all("apt/update"))
             sections += [_disk_section(say, row, disks), _cert_section(say, row, certs, now), _update_section(say, updates)]
+            state, resources = await _read(client, "/cluster/resources")
+            if state == "ok":
+                sections.append(await _backup_section(say, row, client, resources, now))
+            else:
+                sections.append(Section("backups", say("Sauvegardes", "Backups"), [Line("unread", say("Liste des machines illisible : sauvegardes non vérifiées", "Machine list unreadable: backups not checked"))]))
     except HTTPException as e:                                                  # jeton de service absent, expiré, refusé…
         nodes_section.lines.append(Line("unread", str(e.detail)[:200]))
         sections = [nodes_section]

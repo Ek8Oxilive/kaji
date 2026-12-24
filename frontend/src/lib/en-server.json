@@ -631,5 +631,9 @@
   "certificat du serveur SMTP non reconnu ou chiffrement impossible": "SMTP server certificate not trusted or encryption impossible",
   "adresse Teams non définie": "Teams address not set",
   "envoi Teams échoué": "Teams sending failed",
-  "secret enregistré illisible : saisis-le à nouveau": "stored secret unreadable: enter it again"
+  "secret enregistré illisible : saisis-le à nouveau": "stored secret unreadable: enter it again",
+  "Stockage inactif": "Inactive storage",
+  "Droits insuffisants pour voir toutes les sauvegardes": "Not enough permissions to see all backups",
+  "Nœud hors ligne": "Node offline",
+  "Âge maximal obligatoire : 1 à 365 (jours)": "Maximum age required: 1 to 365 (days)"
 }

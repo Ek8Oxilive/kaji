@@ -55,12 +55,22 @@ def cert(days=300, file="pveproxy-ssl.pem"):
 def _handler(request: httpx.Request) -> httpx.Response:
     p = request.url.path.removeprefix("/api2/json")
     CALLS.append((request.method, p))
-    if request.method != "GET" or request.url.query:
+    if request.method != "GET" or (request.url.query and not p.startswith(("/access/", "/nodes/enzo/storage", "/nodes/enzo2/storage"))):
         return httpx.Response(400, json={"data": None})
     if ST.get("down"):
         return httpx.Response(500, json={"data": None, "message": SECRET})
     if p == "/nodes":
         return httpx.Response(200, json={"data": ST.get("nodes", [{"node": "enzo", "status": "online"}, {"node": "enzo2", "status": "online"}])})
+    if p == "/cluster/resources":
+        return httpx.Response(200, json={"data": ST.get("resources", [{"type": "node", "node": "enzo", "status": "online"}, {"type": "qemu", "vmid": 101, "node": "enzo", "name": "web"}])})
+    if p == "/access/permissions":
+        path = request.url.params["path"]
+        return httpx.Response(200, json={"data": {path: ST.get("rights", {"Datastore.Allocate": 1, "VM.Backup": 1})}})
+    if p == "/nodes/enzo/storage" or p == "/nodes/enzo2/storage":
+        return httpx.Response(200, json={"data": ST.get("storages", [{"storage": "backups", "shared": 1, "active": 1, "enabled": 1}])})
+    if p.endswith("/storage/backups/content"):
+        ts = int((datetime.now(timezone.utc) - dt.timedelta(days=ST.get("backup_age", 1), hours=1)).timestamp())
+        return httpx.Response(200, json={"data": [{"volid": "backups:backup/vzdump-qemu-101-x.vma.zst", "vmid": 101, "ctime": ts, "subtype": "qemu"}]})
     parts = p.split("/")
     if len(parts) == 5 and parts[1] == "nodes":
         node, what = parts[2], f"{parts[3]}/{parts[4]}"
@@ -170,6 +180,29 @@ def test_english_preview_does_not_change_the_saved_language(client, env):
     client.put(url(env), json=body())
     assert preview(client, env, lang="en")["summary"] == "All good."
     assert saved(env).lang == "fr"
+
+
+def test_old_and_missing_backups_are_reported(client, env):
+    assert lines(preview(client, env), "backups") == []
+    ST["backup_age"] = 12
+    r = preview(client, env)
+    assert lines(r, "backups", "warn") == ["VM 101 (web) : dernière sauvegarde il y a 12 jour(s)"]
+    client.put(url(env), json=body(backup_days=30))
+    assert preview(client, env)["warnings"] == 0
+    ST["resources"] = [{"type": "qemu", "vmid": 102, "node": "enzo"}, {"type": "node", "node": "enzo", "status": "online"}]
+    assert lines(preview(client, env), "backups", "warn") == ["VM 102 : aucune sauvegarde"]
+
+
+def test_hidden_backups_accuse_no_machine_and_never_say_all_good(client, env):
+    ST["rights"], ST["backup_age"] = {}, 90
+    r = preview(client, env)
+    assert lines(r, "backups", "warn") == [] and any(x.startswith("Lecture impossible") for x in lines(r, "backups", "unread")) and r["summary"] != "Tout va bien." and "Toutes les machines" not in r["text"]
+
+
+def test_no_visible_backup_storage_is_one_line_not_one_accusation_per_machine(client, env):
+    ST["storages"] = []
+    r = preview(client, env)
+    assert lines(r, "backups", "warn") == ["Aucun stockage de sauvegarde visible (aucun configuré, ou droits insuffisants)."]
 
 
 # --- réglages, secrets, rôles

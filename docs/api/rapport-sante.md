@@ -1,6 +1,6 @@
 # Rapport de santé hebdomadaire (#628)
 
-Préfixe `/api/connections/{conn_id}/health-report`. **Propre à Kaji** : une fois par semaine, un résumé des disques (SMART), des certificats et des mises à jour disponibles, par e-mail (SMTP) et / ou Microsoft Teams (webhook). Réglage dans la page « Tâches », section « Rapport de santé ».
+Préfixe `/api/connections/{conn_id}/health-report`. **Propre à Kaji** : une fois par semaine, un résumé des disques (SMART), des certificats, des mises à jour disponibles et des sauvegardes, par e-mail (SMTP) et / ou Microsoft Teams (webhook). Réglage dans la page « Tâches », section « Rapport de santé ».
 
 **Administrateurs seulement**, lecture comprise (les réglages nomment un serveur et des destinataires) ; un compte restreint à un périmètre est refusé comme partout ailleurs.
 
@@ -19,10 +19,11 @@ Préfixe `/api/connections/{conn_id}/health-report`. **Propre à Kaji** : une fo
 | Disques | `GET /nodes/{n}/disks/list` | santé autre que `PASSED` / `OK` ; usure ≥ `wear_percent` (80). Santé `UNKNOWN` : mentionnée, pas comptée |
 | Certificats | `GET /nodes/{n}/certificates/info` | expiré, ou expire avant `cert_days` (30) |
 | Mises à jour | `GET /nodes/{n}/apt/update` | paquets en attente, d'après le dernier `apt update` du nœud (Kaji ne le relance pas) |
+| Sauvegardes | contenu des stockages (`sauvegardes-manquantes.md`) | VM ou CT sans sauvegarde, ou plus vieille que `backup_days` (7). Droits insuffisants pour tout voir : aucune machine n'est accusée |
 
 Ce qui n'a pas pu être lu est marqué `[?]` : le rapport ne dit « Tout va bien » que si **tout** a été lu. Cluster injoignable : le rapport part quand même et le dit.
 
-**Droits** : la collecte utilise la même identité que les autres tâches de fond (jeton de service s'il existe, `docs/api/jeton-service.md`). Proxmox demande `Sys.Modify` pour lire la liste des paquets : avec un jeton de service limité, la rubrique « Mises à jour » sort en « lecture refusée ».
+**Droits** : la collecte utilise la même identité que les autres tâches de fond (jeton de service s'il existe, `docs/api/jeton-service.md`). Proxmox demande `Sys.Modify` pour lire la liste des paquets : avec un jeton de service limité, la rubrique « Mises à jour » sort en « lecture refusée », et « Sauvegardes » en « non vérifiées » (Proxmox masque les sauvegardes à ce jeton).
 
 ## Envoi et garde-fous
 - Une fois par semaine au jour, à l'heure et dans le fuseau réglés ; **un créneau manqué n'est jamais rattrapé**, un envoi échoué n'est pas retenté (le résultat s'affiche et s'audite).

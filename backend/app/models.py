@@ -152,6 +152,7 @@ class HealthReport(Base):
     lang: Mapped[str] = mapped_column(String(2), default="fr")
     cert_days: Mapped[int] = mapped_column(Integer, default=30)              # certificat signalé s'il expire avant
     wear_percent: Mapped[int] = mapped_column(Integer, default=80)           # disque signalé à partir de cette usure
+    backup_days: Mapped[int] = mapped_column(Integer, default=7)             # machine signalée si sa dernière sauvegarde est plus vieille
     email_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     smtp_host: Mapped[str] = mapped_column(String(253), default="")
     smtp_port: Mapped[int] = mapped_column(Integer, default=587)
