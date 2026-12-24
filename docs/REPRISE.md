@@ -12,7 +12,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 ## Reste, et qui peut le faire
 **Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : pages et onglets sans erreur HTTP ni console ; quatre défauts d'affichage corrigés (#604). Aucune écriture rejouée.
 
-**Accordé par Enzo (24/12), dans l'ordre** : mode maintenance, mise à jour du cluster en 1 clic, rapport de santé hebdo, prévision de capacité (#625 « sans sauvegarde » : fait). Toute autre idée : la lui proposer d'abord.
+**Accordé par Enzo (24/12), dans l'ordre** : mode maintenance, mise à jour du cluster en 1 clic, rapport de santé hebdo, prévision de capacité (#627 codée, faux Proxmox seulement : à voir en réel, puis captures) (#625 « sans sauvegarde » : fait). Toute autre idée : la lui proposer d'abord.
 
 **Agent seul** : boutons de la page d'une machine non filtrés par le rôle (le serveur refuse) ; appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
 
