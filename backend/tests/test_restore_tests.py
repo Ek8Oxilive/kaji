@@ -916,6 +916,32 @@ def _due(now=DUE):
     return asyncio.run(go())
 
 
+def test_the_scheduler_loop_calls_the_tests_even_when_another_part_fails(lab, monkeypatch):
+    from app import healthreport, scheduler
+    calls = []
+
+    async def due(db, factory, now=None):
+        calls.append(1)
+        raise RuntimeError("une erreur ne doit pas arrêter la boucle")
+
+    async def broken(*a, **kw):
+        raise RuntimeError("panne")
+    monkeypatch.setattr(restoretest, "run_due", due)
+    monkeypatch.setattr(healthreport, "run_due", broken)
+    monkeypatch.setattr(scheduler, "run_due", broken)
+
+    async def go():
+        task = asyncio.create_task(scheduler.loop(BASE_FACTORY, lambda: Session(get_engine()), interval=0.01, alerts_every=3600))
+        for _ in range(300):
+            await asyncio.sleep(0.01)
+            if len(calls) >= 2:
+                break
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    asyncio.run(go())
+    assert len(calls) >= 2
+
+
 def test_schedule_runs_once_and_lands_in_the_history(lab):
     c, base = lab
     assert c.post(f"{base}/restore-tests/schedules", json={**PLAN, "confirm": False}).status_code == 400

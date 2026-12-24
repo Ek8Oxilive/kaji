@@ -61,6 +61,7 @@ DELETE /api/connections/{conn_id}/tasks/{node}/{upid}
 DELETE /api/connections/{conn_id}/tls
 DELETE /api/connections/{conn_id}/witness-nodes/{node}
 DELETE /api/dashboards/{dash_id}
+DELETE /api/glpi
 DELETE /api/kaji-users/{user_id}
 DELETE /api/kaji-users/{user_id}/scope
 DELETE /api/kaji-users/{user_id}/totp
@@ -201,6 +202,7 @@ GET /api/connections/{conn_id}/tls
 GET /api/connections/{conn_id}/updates
 GET /api/connections/{conn_id}/witness-nodes
 GET /api/dashboards
+GET /api/glpi
 GET /api/health
 GET /api/kaji-users
 GET /api/kaji-users/{user_id}/scope
@@ -368,6 +370,7 @@ POST /api/connections/{conn_id}/sdn/zones
 POST /api/connections/{conn_id}/storage-config
 POST /api/connections/{conn_id}/test
 POST /api/dashboards
+POST /api/glpi/test
 POST /api/kaji-users
 POST /api/monitoring/tokens
 PUT /api/auth-settings/{provider}
@@ -431,6 +434,7 @@ PUT /api/connections/{conn_id}/storage-config/{storage}
 PUT /api/connections/{conn_id}/tls
 PUT /api/connections/{conn_id}/witness-nodes/{node}
 PUT /api/dashboards/{dash_id}
+PUT /api/glpi
 PUT /api/kaji-users/{user_id}
 PUT /api/kaji-users/{user_id}/scope
 PUT /api/me/proxmox-tokens/{conn_id}

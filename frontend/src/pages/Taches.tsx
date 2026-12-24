@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AlertsPanel } from "../components/AlertsPanel";
 import { ClusterLog } from "../components/ClusterLog";
+import { GlpiPanel } from "../components/GlpiPanel";
 import { HealthReportPanel } from "../components/HealthReportPanel";
 import { SchedulesPanel } from "../components/SchedulesPanel";
 import { Badge, TaskDrawer, when } from "../components/TaskDrawer";
@@ -116,6 +117,8 @@ export function Taches({ onGoConnections }: { onGoConnections: () => void }) {
       </section>
 
       <AlertsPanel connId={id} />
+
+      <GlpiPanel />
 
       <HealthReportPanel connId={id} />
 

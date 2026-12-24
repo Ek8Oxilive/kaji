@@ -104,6 +104,15 @@ async def run_due(db: Session, factory: Factory, now_utc: datetime | None = None
 async def loop(factory: Factory, session_factory, interval: float = 20.0, alerts_every: float = 60.0) -> None:
     """Réveille le planificateur toutes les `interval` secondes (la minute est dédoublonnée par `last_key`) et évalue les alertes toutes les `alerts_every` secondes
     (lot #413). Une erreur de l'un n'empêche jamais l'autre ni la boucle."""
+    from . import glpi
+    tickets = asyncio.create_task(glpi.loop(session_factory))   # à part (#640) : un GLPI lent ne retarde ni les alertes ni les planifications
+    try:
+        await _ticks(factory, session_factory, interval, alerts_every)
+    finally:
+        tickets.cancel()
+
+
+async def _ticks(factory: Factory, session_factory, interval: float, alerts_every: float) -> None:
     from . import alerts, healthreport, restoretest
     last_alerts = -alerts_every                                 # première évaluation tout de suite
     while True:

@@ -94,6 +94,7 @@ class AlertRule(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     webhook_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     cursor: Mapped[int] = mapped_column(Integer, default=0)   # task_failed : fin de la dernière tâche déjà vue (epoch)
+    open_ticket: Mapped[bool] = mapped_column(Boolean, default=False)      # ouvre un ticket GLPI au déclenchement (#640, `app/glpi.py`) ; migration 6
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -113,6 +114,49 @@ class AlertEvent(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     value: Mapped[int | None] = mapped_column(Integer, nullable=True)
     detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class GlpiSettings(Base):
+    """Connexion à GLPI (#640) : une seule ligne (`id` = 1), commune à toutes les connexions Proxmox. Jetons chiffrés avec `KAJI_SECRET_KEY`, jamais renvoyés. Nouvelle table."""
+
+    __tablename__ = "glpi_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    url: Mapped[str] = mapped_column(String(300), default="")                # racine de GLPI, sans `/apirest.php`
+    app_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)    # facultatif côté GLPI
+    user_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)     # vide : entité par défaut du compte (0 est l'entité racine)
+    category_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ca_pem: Mapped[str | None] = mapped_column(Text, nullable=True)           # autorité interne (certificat public)
+    kaji_url: Mapped[str] = mapped_column(String(300), default="")            # adresse de Kaji mise en lien dans le ticket
+    max_per_hour: Mapped[int] = mapped_column(Integer, default=10)
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+
+
+class GlpiTicket(Base):
+    """File d'envoi vers GLPI (#640) : une ligne par alerte (`event_id` unique). `ref` est écrite dans le ticket et recherchée avant tout nouvel essai. Nouvelle table."""
+
+    __tablename__ = "glpi_tickets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(Integer, unique=True)
+    rule_id: Mapped[int] = mapped_column(Integer, index=True)
+    conn_id: Mapped[int] = mapped_column(Integer)
+    ref: Mapped[str] = mapped_column(String(24), unique=True)
+    title: Mapped[str] = mapped_column(String(250))
+    content: Mapped[str] = mapped_column(Text)                                # HTML déjà échappé, figé au déclenchement
+    state: Mapped[str] = mapped_column(String(10), index=True)                # queued, waiting (plafond), created, failed, skipped
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)     # dernier envoi (compte dans le plafond) : au-delà, le ticket existe PEUT-ÊTRE
+    base_url: Mapped[str] = mapped_column(String(300), default="")            # GLPI où le ticket a été ouvert
+    ticket_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    followup: Mapped[str] = mapped_column(String(10), default="")             # suivi de résolution : vide, queued, done, failed
+    followup_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    followup_posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class ScheduledAction(Base):

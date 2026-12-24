@@ -156,12 +156,12 @@ def rotate_secret_cmd(argv: list[str]) -> int:
             raise AdminError(str(e))
         with Session(get_engine()) as db:
             res = rotate_secret_key(db, s.kaji_secret_key, s.kaji_secret_key_previous.strip())
-            audit.record(db, username="cli-local", connection_id=None, action="secret-key-rotated", target="connections, alert_rules, user_totp, auth_settings, health_reports", status="started",
-                         detail=f"{res.connections} connexion(s), {res.webhooks} webhook(s), {res.totp} secret(s) TOTP et {res.auth} secret(s) SSO / annuaire ré-chiffré(s) (plus {res.reports} du rapport de santé), {res.already_current} déjà à jour")
+            audit.record(db, username="cli-local", connection_id=None, action="secret-key-rotated", target="connections, alert_rules, user_totp, auth_settings, health_reports, glpi_settings", status="started",
+                         detail=f"{res.connections} connexion(s), {res.webhooks} webhook(s), {res.totp} secret(s) TOTP et {res.auth} secret(s) SSO / annuaire ré-chiffré(s) (plus {res.reports} du rapport de santé et {res.glpi} de GLPI), {res.already_current} déjà à jour")
     except (AdminError, SecretRotationError) as e:
         print(f"Échec : {e}")
         return 1
-    print(f"Rotation faite : {res.connections} jeton(s) de connexion, {res.webhooks} webhook(s), {res.totp} secret(s) TOTP et {res.auth} secret(s) SSO / annuaire ré-chiffré(s) (plus {res.reports} du rapport de santé), {res.already_current} déjà à jour. "
+    print(f"Rotation faite : {res.connections} jeton(s) de connexion, {res.webhooks} webhook(s), {res.totp} secret(s) TOTP et {res.auth} secret(s) SSO / annuaire ré-chiffré(s) (plus {res.reports} du rapport de santé et {res.glpi} de GLPI), {res.already_current} déjà à jour. "
           "Retire maintenant KAJI_SECRET_KEY_PREVIOUS de la configuration et redémarre Kaji : toutes les sessions sont invalides (reconnexion). "
           "Les anciennes sauvegardes restent chiffrées avec l'ANCIENNE clé : garde-la tant que tu en as besoin.")
     return 0
