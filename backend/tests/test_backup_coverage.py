@@ -58,6 +58,8 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(400, json={"data": None})
     parts = p.strip("/").split("/")
     if p == "/access/permissions" and set(q) == {"path"}:
+        if q["path"] == "/storage":                              # la racine : ce qui dit si la liste des stockages est complète
+            return httpx.Response(200, json={"data": {q["path"]: ST["rights"].get("root", {})}})
         held = ST["rights"].get(q["path"].split("/")[1], [])
         return httpx.Response(200, json={"data": {q["path"]: {name: 1 for name in held}}})
     if p == "/cluster/resources" and not q:
@@ -217,3 +219,45 @@ def test_alert_rule_bounds(client, cid):
     run(); run(5)
     ev = client.get(f"/api/connections/{cid}/alerts/events").json()
     assert ev and {e["kind"] for e in ev} == {"backup"}
+
+
+# ------------------------------------------------------------------ aucun stockage de sauvegarde visible
+def no_storage(root):
+    """Proxmox filtre la liste des stockages sans 403 : vide pour un jeton sans droit, vide aussi s'il n'y en a aucun."""
+    ST["storages"] = {"n1": [], "n2": []}
+    ST["rights"] = {"vms": ["VM.Audit", "VM.Backup"], "storage": [], "root": root}
+
+
+@pytest.mark.parametrize("root", [{}, {"Datastore.Allocate": 1}, {"Datastore.Audit": 0}, {"Datastore.AllocateSpace": 0}])
+def test_no_visible_storage_accuses_no_machine(client, cid, root):
+    no_storage(root)                                             # droits absents, insuffisants ou non propagés : des stockages peuvent être cachés
+    r = get(client, cid).json()
+    assert r["items"] == [] and r["blind"] and not r["complete"] and not r["no_storage"]
+
+
+@pytest.mark.parametrize("priv", ["Datastore.Audit", "Datastore.AllocateSpace"])
+def test_cluster_really_without_backup_storage_is_said(client, cid, priv):
+    no_storage({priv: 1})
+    r = get(client, cid).json()
+    assert r["no_storage"] and not r["blind"] and r["complete"]
+    assert {i["vmid"]: i["status"] for i in r["items"]} == {100: "none", 101: "none", 102: "none", 103: "none"}
+
+
+def test_no_visible_storage_alerts_unreadable_only(client, cid):
+    rule(cid, minutes=1)
+    no_storage({})
+    run(); run(1)
+    assert [e[0] for e in events()] == ["Lecture impossible"]
+
+
+def test_blind_page_lists_no_machine(client, cid):
+    ST["rights"] = {"vms": ["VM.Audit"], "storage": ["Datastore.Audit"]}
+    r = get(client, cid).json()
+    assert r["items"] == [] and r["blind"] and not r["complete"]
+
+
+def test_offline_node_is_not_taken_for_a_cluster_without_storage(client, cid):
+    no_storage({"Datastore.Audit": 1})                           # le stockage est peut-être sur le nœud éteint
+    ST["res"].append({"type": "node", "node": "n3", "status": "offline"})
+    r = get(client, cid).json()
+    assert r["items"] == [] and r["blind"] and not r["no_storage"]

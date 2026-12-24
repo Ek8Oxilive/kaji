@@ -263,3 +263,5 @@ Relecture de #574 face aux rapports #449/#450 (agents IA). Deux restes corrigés
 - Vérifié sur faux Proxmox, faux SMTP (STARTTLS) et écran 390 / 1400 px ; aucun envoi réel, pas de redéploiement, pas de capture dans `docs/captures.md`.
 ## 2026-12-24 · #625 machines sans sauvegarde
 Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-coverage`, périmètre des comptes restreints. Faux Proxmox seulement (13 tests, 9 mutations tuées, écran vu à 390 et 1400 px). Piège : Proxmox masque les sauvegardes à un jeton sans `VM.Backup`/`Datastore.AllocateSpace` (ou `Datastore.Allocate`), dont le jeton de service : signalé « Lecture impossible ». Non essayé en réel ; captures à faire après redéploiement.
+
+**24/12 · #633, fausse alerte « sans sauvegarde »** : liste des stockages vide = illisible, sauf droit `Datastore.Audit`/`AllocateSpace` propagé sur `/storage` (alors : aucun stockage configuré). Page vide quand rien ne permet de conclure. Faux Proxmox seulement ; format réel de `/access/permissions` non revérifié.

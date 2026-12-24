@@ -65,6 +65,8 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"data": ST.get("resources", [{"type": "node", "node": "enzo", "status": "online"}, {"type": "qemu", "vmid": 101, "node": "enzo", "name": "web"}])})
     if p == "/access/permissions":
         path = request.url.params["path"]
+        if path == "/storage":
+            return httpx.Response(200, json={"data": {path: ST.get("root", {})}})
         return httpx.Response(200, json={"data": {path: ST.get("rights", {"Datastore.Allocate": 1, "VM.Backup": 1})}})
     if p == "/nodes/enzo/storage" or p == "/nodes/enzo2/storage":
         return httpx.Response(200, json={"data": ST.get("storages", [{"storage": "backups", "shared": 1, "active": 1, "enabled": 1}])})
@@ -199,10 +201,17 @@ def test_hidden_backups_accuse_no_machine_and_never_say_all_good(client, env):
     assert lines(r, "backups", "warn") == [] and any(x.startswith("Lecture impossible") for x in lines(r, "backups", "unread")) and r["summary"] != "Tout va bien." and "Toutes les machines" not in r["text"]
 
 
-def test_no_visible_backup_storage_is_one_line_not_one_accusation_per_machine(client, env):
+def test_hidden_backup_storages_accuse_no_machine(client, env):
     ST["storages"] = []
     r = preview(client, env)
-    assert lines(r, "backups", "warn") == ["Aucun stockage de sauvegarde visible (aucun configuré, ou droits insuffisants)."]
+    assert lines(r, "backups", "warn") == [] and any(x.startswith("Aucun stockage de sauvegarde visible") for x in lines(r, "backups", "unread"))
+    assert r["summary"] != "Tout va bien." and "Toutes les machines" not in r["text"]
+
+
+def test_cluster_without_backup_storage_is_said(client, env):
+    ST["storages"], ST["root"] = [], {"Datastore.Audit": 1}
+    r = preview(client, env)
+    assert lines(r, "backups", "warn") == ["Aucun stockage de sauvegarde configuré sur ce cluster.", "VM 101 (web) : aucune sauvegarde"]
 
 
 # --- réglages, secrets, rôles

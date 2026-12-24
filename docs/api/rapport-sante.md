@@ -19,7 +19,7 @@ Préfixe `/api/connections/{conn_id}/health-report`. **Propre à Kaji** : une fo
 | Disques | `GET /nodes/{n}/disks/list` | santé autre que `PASSED` / `OK` ; usure ≥ `wear_percent` (80). Santé `UNKNOWN` : mentionnée, pas comptée |
 | Certificats | `GET /nodes/{n}/certificates/info` | expiré, ou expire avant `cert_days` (30) |
 | Mises à jour | `GET /nodes/{n}/apt/update` | paquets en attente, d'après le dernier `apt update` du nœud (Kaji ne le relance pas) |
-| Sauvegardes | contenu des stockages (`sauvegardes-manquantes.md`) | VM ou CT sans sauvegarde, ou plus vieille que `backup_days` (7). Droits insuffisants pour tout voir : aucune machine n'est accusée |
+| Sauvegardes | contenu des stockages (`sauvegardes-manquantes.md`) | VM ou CT sans sauvegarde, ou plus vieille que `backup_days` (7). Droits insuffisants pour tout voir, ou aucun stockage visible faute de droits : aucune machine n’est accusée |
 
 Ce qui n'a pas pu être lu est marqué `[?]` : le rapport ne dit « Tout va bien » que si **tout** a été lu. Cluster injoignable : le rapport part quand même et le dit.
 

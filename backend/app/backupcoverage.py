@@ -2,6 +2,8 @@
 
 L'âge réel vient du CONTENU des stockages (`content=backup`), pas des jobs. Un stockage partagé n'est lu qu'une fois ; ce qui n'a pas pu être lu est
 signalé (`unreadable`) : des machines peuvent alors paraître sans sauvegarde à tort.
+La liste des stockages est elle aussi filtrée sans erreur : vide, elle ne vaut « aucun stockage de sauvegarde » (`no_storage`) que si le jeton a `Datastore.Audit` ou
+`Datastore.AllocateSpace` PROPAGÉ sur `/storage` ; sinon (`hidden`) on ne conclut rien.
 Proxmox ne montre une sauvegarde qu'à un jeton ayant `Datastore.Allocate` sur le stockage, ou `Datastore.AllocateSpace` ET `VM.Backup` : sinon `limited`. Tout ce qui vient de Proxmox est traité comme non fiable.
 """
 import re
@@ -29,7 +31,7 @@ def _kind(entry: dict) -> str | None:
 
 
 async def collect(px: Px, resources) -> dict:
-    """`{guests, last: {(vmid, type|None): epoch}, unreadable: [{node, storage, message}], read}` d'après `/cluster/resources` et les stockages de sauvegarde."""
+    """`{guests, last: {(vmid, type|None): epoch}, unreadable: [{node, storage, message}], read, limited, hidden, no_storage}` d'après `/cluster/resources` et les stockages de sauvegarde."""
     guests, online, unreadable = [], [], []
     for r in (resources if isinstance(resources, list) else [])[:5000]:
         if not isinstance(r, dict):
@@ -63,13 +65,18 @@ async def collect(px: Px, resources) -> dict:
         if key not in places:
             unreadable.append({"node": node, "storage": key[0], "message": "Stockage inactif"})
 
-    async def rights(path: str) -> set:
+    async def rights(path: str, propagated: bool = False) -> set:
         try:
             r = await px("/access/permissions", path=path)
         except HTTPException:
             return set()
-        held = r.get(path) if isinstance(r, dict) else None
-        return set(held) if isinstance(held, dict) else set()
+        held = r.get(path) if isinstance(r, dict) else None                    # {privilège: 1 si propagé aux chemins enfants, sinon 0}
+        return {k for k, v in held.items() if not propagated or v == 1} if isinstance(held, dict) else set()
+
+    hidden = no_storage = False
+    if not places and not unreadable:                           # aucun stockage listé, sans panne pour l'expliquer : absent, ou caché au jeton ?
+        no_storage = bool({"Datastore.Audit", "Datastore.AllocateSpace"} & await rights("/storage", propagated=True))
+        hidden = not no_storage
 
     last: dict[tuple, int] = {}
     read, limited = 0, False
@@ -96,12 +103,13 @@ async def collect(px: Px, resources) -> dict:
             break
         if error:
             unreadable.append(error)
-    return {"guests": sorted(guests, key=lambda g: g["vmid"]), "last": last, "unreadable": unreadable, "read": read, "limited": limited}
+    return {"guests": sorted(guests, key=lambda g: g["vmid"]), "last": last, "unreadable": unreadable, "read": read, "limited": limited,
+            "hidden": hidden, "no_storage": no_storage}
 
 
 def blind(data: dict) -> bool:
-    """Rien n'a pu être lu alors qu'il y avait quelque chose à lire, ou des sauvegardes sont peut-être masquées au jeton : on ne peut rien conclure."""
-    return data["limited"] or (data["read"] == 0 and bool(data["unreadable"]))
+    """Rien n'a pu être lu alors qu'il y avait quelque chose à lire, ou des stockages ou des sauvegardes sont peut-être masqués au jeton : on ne peut rien conclure."""
+    return data["hidden"] or data["limited"] or (data["read"] == 0 and bool(data["unreadable"]))
 
 
 def problems(data: dict, days: int, now: datetime) -> list[dict]:
