@@ -153,6 +153,13 @@ def test_failed_tasks_open_a_ticket_without_follow_up(fake):
     assert len(fake.tickets) == 1 and "job errors" in fake.tickets[101]["content"] and "Mesure" not in fake.tickets[101]["content"] and not fake.followups
 
 
+def test_age_rules_show_days_and_an_unreadable_measure_shows_none():
+    for kind in ("backup", "snapshot"):
+        r = AL.AlertRule(kind=kind, threshold=7)
+        assert glpi._measure(r, 12) == [("Mesure", "12 j"), ("Seuil", "7 j")] and glpi._measure(r, 0) == [("Seuil", "7 j")]
+    assert glpi._measure(AL.AlertRule(kind="node_offline", threshold=0), 0) == []
+
+
 # ------------------------------------------------------------------ résolution
 def test_resolution_adds_one_follow_up_and_leaves_the_ticket_open(fake):
     fire(fake); send(at(6))

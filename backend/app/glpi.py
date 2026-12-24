@@ -58,10 +58,10 @@ def configured(cfg: GlpiSettings | None) -> bool:
 
 
 def _measure(rule: AlertRule, value: int | None) -> list[tuple[str, str]]:
-    from .alertspec import THRESHOLD_KINDS
+    from .alertspec import AGE_KINDS, THRESHOLD_KINDS
     if rule.kind not in THRESHOLD_KINDS or value is None:
         return []
-    unit = "%" if rule.kind in ("cpu", "mem", "storage") else "j"
+    unit = "j" if rule.kind in AGE_KINDS else "%"
     limit = [("Seuil", f"{rule.threshold} {unit}")]
     return limit if unit == "j" and not value else [("Mesure", f"{value} {unit}"), *limit]          # 0 jour : aucune sauvegarde, ou lecture impossible (le texte le dit)
 

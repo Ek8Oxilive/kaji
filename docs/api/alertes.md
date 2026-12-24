@@ -21,6 +21,7 @@ Pourquoi un webhook : l'API de notifications de Proxmox n'envoie pas de message 
 | `storage` | le % utilisé d'un stockage **actif** reste ≥ seuil pendant `minutes` | 1 à 100 |
 | `node_offline` | un nœud n'est pas « online » pendant `minutes` | aucun |
 | `backup` | une VM ou un conteneur n'a pas de sauvegarde de moins de N jours (`docs/api/sauvegardes-manquantes.md`) | **1 à 365 jours** |
+| `snapshot` | une VM ou un conteneur a un snapshot de plus de N jours (`docs/api/vieux-snapshots.md`) | **1 à 365 jours** |
 | `task_failed` | une tâche se termine en échec (une alerte par tâche, jamais rejouée ; `OK` et `WARNINGS…` ne sont pas des échecs) | aucun |
 
 Cycle (par nœud ou stockage) : seuil dépassé → `pending` ; encore dépassé après `minutes` → `firing` + notification ; plus dépassé → `resolved` + notification (une alerte `pending` qui retombe est supprimée sans trace). La première évaluation d'une règle `task_failed` se cale sur la tâche la plus récente : **pas d'historique remonté**, 20 alertes au plus par passage.
@@ -33,4 +34,4 @@ Cycle (par nœud ou stockage) : seuil dépassé → `pending` ; encore dépassé
 
 ## Validation
 Faux Proxmox strict + faux webhook (`tests/test_alerts.py`, `test_alert_rules.py` : durée avant déclenchement, seuil inclusif, cycle complet, tâches sans rejeu ni historique, connexion injoignable, envoi réel simulé, redirection refusée, adresses locales, fuites, rôles, isolation), 49 tests, 34 mutations tuées.
-**Pas essayé en réel** : voir `docs/historique.md`. **Limites** : pas d'e-mail pour les alertes (le SMTP de Kaji ne sert qu'au rapport de santé, `rapport-sante.md`), pas d'acquittement (une alerte se résout quand la mesure revient sous le seuil), pas d'alerte CPU / RAM par machine (les alertes par machine ne portent que sur les sauvegardes).
+**Pas essayé en réel** : voir `docs/historique.md`. **Limites** : pas d'e-mail pour les alertes (le SMTP de Kaji ne sert qu'au rapport de santé, `rapport-sante.md`), pas d'acquittement (une alerte se résout quand la mesure revient sous le seuil), pas d'alerte CPU / RAM par machine (les alertes par machine ne portent que sur les sauvegardes et les vieux snapshots).

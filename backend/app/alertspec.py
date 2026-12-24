@@ -2,15 +2,16 @@
 
 Types de règle : `cpu` et `mem` (% d'un nœud en ligne, pendant `minutes`), `storage` (% utilisé d'un stockage actif, pendant `minutes`), `node_offline` (nœud qui n'est pas
 « online », pendant `minutes`), `task_failed` (chaque tâche terminée en échec, une alerte par tâche), `backup` (VM ou conteneur sans sauvegarde, ou dont la dernière
-a plus de `threshold` jours : `app/backupcoverage.py`).
+a plus de `threshold` jours : `app/backupcoverage.py`), `snapshot` (machine dont un snapshot a plus de `threshold` jours : `app/oldsnapshots.py`).
 Tout ce qui vient de Proxmox est traité comme non fiable : types vérifiés, valeurs bornées, noms assainis.
 """
 import re
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
-KINDS = ("cpu", "mem", "storage", "node_offline", "task_failed", "backup")
-THRESHOLD_KINDS = ("cpu", "mem", "storage", "backup")      # pour `backup`, le seuil est un âge en JOURS
+KINDS = ("cpu", "mem", "storage", "node_offline", "task_failed", "backup", "snapshot")
+THRESHOLD_KINDS = ("cpu", "mem", "storage", "backup", "snapshot")
+AGE_KINDS = ("backup", "snapshot")                         # le seuil est un âge en JOURS
 MAX_DAYS = 365
 MAX_RULES_PER_CONNECTION = 50
 NAME = re.compile(r"^[^\x00-\x1f\x7f]{3,80}$")
@@ -19,7 +20,7 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 class RuleBody(BaseModel):
     name: str = Field(min_length=3, max_length=80)
-    kind: str = Field(pattern=r"^(cpu|mem|storage|node_offline|task_failed|backup)$")
+    kind: str = Field(pattern=r"^(cpu|mem|storage|node_offline|task_failed|backup|snapshot)$")
     threshold: StrictInt = Field(default=0, ge=0, le=MAX_DAYS)
     minutes: StrictInt = Field(default=5, ge=1, le=120)
     enabled: StrictBool = True
@@ -32,9 +33,9 @@ def check_rule(b: RuleBody) -> str | None:
     """Message d'erreur, ou None. Un seuil est obligatoire (1 à 100) pour cpu, mem, storage ; sans objet pour les autres."""
     if not NAME.fullmatch(b.name):
         return "Nom invalide (3 à 80 caractères, sans caractère de contrôle)"
-    if b.kind == "backup" and not 1 <= b.threshold <= MAX_DAYS:
+    if b.kind in AGE_KINDS and not 1 <= b.threshold <= MAX_DAYS:
         return "Âge maximal obligatoire : 1 à 365 (jours)"
-    if b.kind in THRESHOLD_KINDS and b.kind != "backup" and not 1 <= b.threshold <= 100:
+    if b.kind in THRESHOLD_KINDS and b.kind not in AGE_KINDS and not 1 <= b.threshold <= 100:
         return "Seuil obligatoire : 1 à 100 (%)"
     if b.kind not in THRESHOLD_KINDS and b.threshold != 0:
         return "Ce type de règle n'a pas de seuil"
@@ -74,6 +75,11 @@ def read_measures(resources) -> dict:
     return {"nodes": nodes, "storages": storages}
 
 
+def guest_subject(g: dict) -> str:
+    """Sujet d'une alerte par machine : « VM 101 », « CT 102 »."""
+    return f"{'VM' if g['type'] == 'qemu' else 'CT'} {g['vmid']}"
+
+
 def breaches(kind: str, threshold: int, m: dict) -> dict[str, int]:
     """`{sujet: valeur}` des sujets qui dépassent le seuil (ou, pour `node_offline`, qui sont hors ligne : valeur 0)."""
     if kind == "cpu":
@@ -87,7 +93,14 @@ def breaches(kind: str, threshold: int, m: dict) -> dict[str, int]:
     if kind == "backup":                                        # `m["backup"]` : lu à part (stockages de sauvegarde) ; valeur = âge en jours, 0 sans sauvegarde
         from .backupcoverage import problems                  # import tardif : backupcoverage importe `clean` d'ici
         data, now = m["backup"]
-        return {f"{'VM' if p['type'] == 'qemu' else 'CT'} {p['vmid']}": p["age_days"] or 0 for p in problems(data, threshold, now)}
+        return {guest_subject(p): p["age_days"] or 0 for p in problems(data, threshold, now)}
+    if kind == "snapshot":                                      # `m["snapshot"]` : lu à part (une requête par machine) ; valeur = âge en jours du plus vieux snapshot
+        from .oldsnapshots import old                          # import tardif, même raison
+        data, now = m["snapshot"]
+        ages: dict[str, int] = {}
+        for i in old(data, threshold, now):
+            ages.setdefault(guest_subject(i), i["age_days"])    # du plus vieux au plus récent : le premier gagne
+        return ages
     return {}
 
 

@@ -281,3 +281,7 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - Unicité : référence aléatoire dans le ticket, `posted_at` enregistré AVANT l'envoi, recherche avant tout nouvel essai. Plafond par heure, essais espacés, suivi à la résolution sans fermeture.
 - Pièges de GLPI (lus dans son code) : `changeActiveEntities` avec « all » vise l'entité 0 (omettre le champ) et répond 200 `false` en cas de refus ; la 9.5 décode `&lt;` à l'affichage (chevrons remplacés).
 - Faux GLPI seulement ; rien de redéployé.
+## 2026-12-24 : vieux snapshots, liste et alerte (#638)
+- Onglet « Vieux snapshots » de « Sauvegardes », règle d'alerte `snapshot`, `GET …/old-snapshots` (`docs/api/vieux-snapshots.md`). `VM.Audit` suffit : le jeton de service convient.
+- Proxmox ne donne jamais la place prise par les disques d'un snapshot (code source lu) ; seulement le volume d'état mémoire. `snaptime` vaut `0` quand la date manque.
+- Alerte d'une machine non lue : gelée (ni déclenchée ni résolue), signalée par « Lecture impossible ». Faux Proxmox seulement, 28 mutations tuées ; ni essai réel, ni redéploiement, ni capture.

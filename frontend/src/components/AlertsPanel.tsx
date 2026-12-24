@@ -10,10 +10,11 @@ import { Button, Notice } from "./ui";
 type Rule = { id: number; name: string; kind: string; threshold: number; minutes: number; enabled: boolean; has_webhook: boolean; open_ticket: boolean; created_by: string };
 type Ev = { id: number; kind: string | null; rule: string; subject: string; status: "pending" | "firing" | "resolved"; since: string | null; fired_at: string | null; resolved_at: string | null; value: number | null; detail: string | null; ticket: AlertTicket | null };
 const KIND: Record<string, () => string> = {
-  cpu: () => tr("CPU d'un nœud"), mem: () => tr("RAM d'un nœud"), storage: () => tr("Remplissage d'un stockage"), node_offline: () => tr("Nœud hors ligne"), task_failed: () => tr("Tâche en échec"), backup: () => tr("Sauvegarde trop ancienne ou absente"),
+  cpu: () => tr("CPU d'un nœud"), mem: () => tr("RAM d'un nœud"), storage: () => tr("Remplissage d'un stockage"), node_offline: () => tr("Nœud hors ligne"), task_failed: () => tr("Tâche en échec"), backup: () => tr("Sauvegarde trop ancienne ou absente"), snapshot: () => tr("Snapshot trop ancien"),
 };
-const WITH_THRESHOLD = ["cpu", "mem", "storage", "backup"];
-const unit = (kind: string | null) => (kind === "backup" ? tr("j") : "%");
+const WITH_THRESHOLD = ["cpu", "mem", "storage", "backup", "snapshot"];
+const AGE: Record<string, string> = { backup: "7", snapshot: "30" };   // seuil en jours, valeur proposée
+const unit = (kind: string | null) => (kind !== null && kind in AGE ? tr("j") : "%");
 const STATE: Record<string, { label: () => string; cls: string }> = {
   firing: { label: () => tr("en alerte"), cls: "text-danger" }, pending: { label: () => tr("seuil dépassé"), cls: "text-warn" }, resolved: { label: () => tr("résolue"), cls: "text-muted" },
 };
@@ -29,7 +30,7 @@ export function AlertsPanel({ connId }: { connId: number }) {
   const glpiOff = useGlpi().settings.data?.enabled === false;
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null), [del, setDel] = useState<number | null>(null);
   const hasThr = WITH_THRESHOLD.includes(kind);
-  const valid = name.trim().length >= 3 && (!hasThr || (/^[0-9]{1,3}$/.test(thr) && Number(thr) >= 1 && Number(thr) <= (kind === "backup" ? 365 : 100))) && /^[0-9]{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 120;
+  const valid = name.trim().length >= 3 && (!hasThr || (/^[0-9]{1,3}$/.test(thr) && Number(thr) >= 1 && Number(thr) <= (kind in AGE ? 365 : 100))) && /^[0-9]{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 120;
 
   const call = async (what: () => Promise<unknown>, done?: string) => {
     setBusy(true); setErr(null); setMsg(null);
@@ -68,8 +69,8 @@ export function AlertsPanel({ connId }: { connId: number }) {
         <form className="panel space-y-3 p-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) void create(); }}>
           <div className="grid gap-2 sm:grid-cols-4">
             <label className="block text-xs text-muted sm:col-span-2">{tr("Nom")}<input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("CPU haut sur les nœuds")} autoComplete="off" /></label>
-            <label className="block text-xs text-muted">{tr("Type")}<select className="field mt-1" value={kind} onChange={(e) => { setKind(e.target.value); setThr(e.target.value === "backup" ? "7" : "80"); }}>{Object.keys(KIND).map((k) => <option key={k} value={k}>{KIND[k]()}</option>)}</select></label>
-            {hasThr && <label className="block text-xs text-muted">{kind === "backup" ? tr("Âge maximal (jours)") : tr("Seuil (%)")}<input className="field mt-1" inputMode="numeric" value={thr} onChange={(e) => setThr(e.target.value.trim())} autoComplete="off" /></label>}
+            <label className="block text-xs text-muted">{tr("Type")}<select className="field mt-1" value={kind} onChange={(e) => { setKind(e.target.value); setThr(AGE[e.target.value] ?? "80"); }}>{Object.keys(KIND).map((k) => <option key={k} value={k}>{KIND[k]()}</option>)}</select></label>
+            {hasThr && <label className="block text-xs text-muted">{kind in AGE ? tr("Âge maximal (jours)") : tr("Seuil (%)")}<input className="field mt-1" inputMode="numeric" value={thr} onChange={(e) => setThr(e.target.value.trim())} autoComplete="off" /></label>}
           </div>
           <div className="grid gap-2 sm:grid-cols-4">
             {kind !== "task_failed" && <label className="block text-xs text-muted">{tr("Pendant (minutes)")}<input className="field mt-1" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.trim())} autoComplete="off" /></label>}
