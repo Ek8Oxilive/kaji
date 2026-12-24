@@ -188,7 +188,7 @@ async def _create(db: Session, cfg: GlpiSettings, session: GlpiSession, row: Glp
             await everywhere.enter_entity(None)
             found = await everywhere.find_ticket(row.ref)
     if found is None:
-        row.posted_at = row.posted_at or now
+        row.posted_at = now
         row.next_at = now + DELAYS[0]                            # arrêt brutal pendant l'envoi : GLPI a le temps de finir avant qu'on cherche
         db.commit()
         fields = {"name": row.title, "content": row.content, "type": 1}            # 1 : incident
@@ -209,7 +209,7 @@ async def _follow_up(db: Session, cfg: GlpiSettings, session: GlpiSession, row: 
         return
     done = row.followup_posted_at is not None and await session.has_followup(row.ticket_id, f"{row.ref}-FIN")
     if not done:
-        row.followup_posted_at = row.followup_posted_at or now
+        row.followup_posted_at = now
         row.next_at = now + DELAYS[0]
         db.commit()
         await session.add("ITILFollowup", {"itemtype": "Ticket", "items_id": row.ticket_id, "content": row.followup_content, "is_private": 0})

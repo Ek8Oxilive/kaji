@@ -149,7 +149,7 @@ class GlpiTicket(Base):
     state: Mapped[str] = mapped_column(String(10), index=True)                # queued, waiting (plafond), created, failed, skipped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)     # premier envoi : au-delà, le ticket existe PEUT-ÊTRE
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)     # dernier envoi (compte dans le plafond) : au-delà, le ticket existe PEUT-ÊTRE
     base_url: Mapped[str] = mapped_column(String(300), default="")            # GLPI où le ticket a été ouvert
     ticket_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(String(200), nullable=True)

@@ -374,6 +374,18 @@ def test_the_cap_survives_a_lost_answer_and_counts_unsure_tickets(fake):
     assert len(fake.tickets) == 1 and sorted(r.state for r in rows()) == ["created", "waiting"]
 
 
+def test_the_cap_counts_the_hour_of_the_last_send_not_of_a_refused_one(fake):
+    configure(max_per_hour=1)
+    fire(fake, names=("a", "b"))
+    fake.rights["ticket"] = 1 | 1024
+    send(at(5))
+    fake.rights["ticket"] |= 4
+    send(at(8)); send(at(66))
+    assert len(fake.tickets) == 1
+    send(at(69))
+    assert len(fake.tickets) == 2
+
+
 # ------------------------------------------------------------------ réglages qui changent
 def test_disabling_drops_what_was_never_sent_and_fixing_the_settings_retries_now(fake):
     fire(fake)

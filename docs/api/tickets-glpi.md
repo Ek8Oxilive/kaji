@@ -42,4 +42,5 @@ Règles d'alerte : champ `open_ticket` (absent d'un `PUT` : inchangé). `GET …
 - **Jamais essayé avec un vrai GLPI** : faux GLPI strict écrit d'après le code source (`tests/fake_glpi.py`, `test_glpi.py`, `test_glpi_settings.py`). Le bouton « Tester la connexion » est la première chose à essayer.
 - Doublon encore possible si le compte ne peut pas voir le ticket qu'il vient de créer, ou si la référence est retirée du titre **et** de la description avant le nouvel essai.
 - Connexion par identifiant et mot de passe non prise en charge. Un gabarit de ticket avec d'autres champs obligatoires fait refuser le ticket.
+- Le ticket s'ouvre au **déclenchement** : cocher la case pendant qu'une alerte est déjà en cours n'en ouvre pas pour elle.
 - Désactiver GLPI abandonne les tickets pas encore partis. Kaji arrêté : rien n'est surveillé.
