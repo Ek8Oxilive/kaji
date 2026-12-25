@@ -15,6 +15,7 @@ import { NodeCard } from "../components/NodeCard";
 import { KajiMark } from "../components/Logo";
 import { RestoreTestNotice } from "../components/RestoreTestNotice";
 import { UpdatesNotice } from "../components/UpdatesNotice";
+import { KajiUpdateNotice } from "../components/KajiUpdatePanel";
 import { Button, Notice, ProxmoxProblem } from "../components/ui";
 import { api, type Connection, type Guest, type GuestAction } from "../lib/api";
 import type { CustomDashboard, DashboardWidget } from "../lib/types/dashboards";
@@ -212,6 +213,7 @@ export function Dashboard({ restricted = false, onGoConnections, onOpenGuest, on
       </header>
 
       {problem && <ProxmoxProblem problem={problem} resume />}
+      <KajiUpdateNotice onOpen={() => onNavigatePage?.("updates")} />
       {!restricted && <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />}
       {!restricted && <RestoreTestNotice connId={id} failures onOpen={() => onNavigatePage?.("backups")} />}
       <BackupCoverageNotice connId={id} onOpen={restricted ? undefined : () => onNavigatePage?.("backups")} />

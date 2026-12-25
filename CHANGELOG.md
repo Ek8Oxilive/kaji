@@ -21,6 +21,7 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 - **Relecture (#449) et test d'intrusion (#450)** : déclarés validés par le propriétaire le 2026-12-23 ; les rapports disponibles viennent d'agents IA, aucun compte rendu d'un tiers humain n'est joint.
 
 ### Ajouté
+- **Mise à jour de Kaji** : script `tools/update.sh` (commande `kaji-maj` : sauvegarde, construction, contrôle de santé, retour arrière), bouton dans la page « Mises à jour » (administrateurs ; le backend dépose une demande, sans socket Docker ni accès à l'hôte), et avis de nouvelle version (GitHub, sans jeton, désactivable ; e-mail / Teams en option) (`docs/api/mise-a-jour-kaji.md`). Jamais essayé avec un vrai Docker.
 - **Tickets GLPI** (#640) : une alerte dont la règle a la case « Ticket GLPI » cochée ouvre un ticket toute seule (GLPI 9.4 à 11, désactivé par défaut, `docs/api/tickets-glpi.md`). Jamais essayé avec un vrai GLPI. Migration 6.
 - **L'audit dit quel compte ou jeton Proxmox a servi** (`pve_identity`, `pve_identity_kind` : personnel, partagé, de service, session administrateur, saisi), dans la base, le fichier JSON, syslog et `/api/audit` ; vide quand l'action n'a rien envoyé à Proxmox, jamais un secret (`docs/api/audit-export.md`). **Migration de la base n° 4** : sauvegarde avant la mise à jour, on ne redescend de version qu'en restaurant.
 

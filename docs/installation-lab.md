@@ -253,6 +253,7 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_AUDIT_FILE_BACKUPS` | `10` (défaut) | Nombre d'anciens fichiers d'audit gardés (`0` = pas de rotation : le fichier grossit sans limite). |
 | `KAJI_AUDIT_SYSLOG` | vide (défaut) | Envoi de l'audit à un serveur syslog : `udp://hôte:port` ou `tcp://hôte:port` (en clair : réseau de confiance seulement). Une valeur mal formée empêche Kaji de démarrer. |
 | `KAJI_VERSION` | `latest` (défaut) | Version des **images publiées** (`install.sh --image`, § 3.2 bis) : `latest` ou une étiquette précise comme `v1.0.0-rc2` (recommandé). Sans effet si tu construis Kaji sur place. |
+| `KAJI_UPDATE_CHECK` | `true` (défaut) | Recherche des nouvelles versions de Kaji sur GitHub (page « Mises à jour ») ; `false` coupe toute requête. Voir `docs/api/mise-a-jour-kaji.md`. |
 | `KAJI_BIND` | `127.0.0.1` (défaut) | Interface d'écoute de nginx. `0.0.0.0` ouvre tout le réseau : seulement derrière le HTTPS de l'étape 5. |
 | `KAJI_PORT` | `8080` (défaut) | Port de nginx. |
 

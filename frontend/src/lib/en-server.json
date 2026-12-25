@@ -780,5 +780,15 @@
   "Enregistre d'abord l'adresse de GLPI et le jeton utilisateur": "First save the GLPI address and the user token",
   "Un test toutes les 10 secondes : attends un peu": "One test every 10 seconds: wait a moment",
   "plafond par heure atteint": "hourly limit reached",
-  "terminée avant son tour, plafond par heure": "ended before its turn, hourly limit"
+  "terminée avant son tour, plafond par heure": "ended before its turn, hourly limit",
+  "La vérification est désactivée sur ce serveur (KAJI_UPDATE_CHECK=false)": "Checking is disabled on this server (KAJI_UPDATE_CHECK=false)",
+  "Version installée inconnue : lance la commande kaji-maj une fois": "Installed version unknown: run the kaji-maj command once",
+  "Une vérification par minute : attends un peu": "One check per minute: please wait",
+  "Mise à jour de Kaji : renvoie la requête avec confirm=true": "Kaji update: send the request again with confirm=true",
+  "Le service de mise à jour n'est pas installé sur la machine de Kaji (tools/update.sh --install)": "The update service is not installed on the Kaji machine (tools/update.sh --install)",
+  "Une mise à jour de Kaji est déjà demandée ou en cours": "A Kaji update is already requested or in progress",
+  "Une mise à jour du cluster est en cours : attends sa fin avant de mettre Kaji à jour": "A cluster update is in progress: wait for it to finish before updating Kaji",
+  "Une mise en maintenance est en cours : attends sa fin avant de mettre Kaji à jour": "A maintenance operation is in progress: wait for it to finish before updating Kaji",
+  "Un test de restauration est en cours : attends sa fin avant de mettre Kaji à jour": "A restore test is in progress: wait for it to finish before updating Kaji",
+  "Impossible de déposer la demande de mise à jour (droits du dossier maj/demande)": "Could not create the update request (permissions of the maj/demande folder)"
 }
