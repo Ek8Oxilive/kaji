@@ -1,4 +1,4 @@
-/** Page « Mises à jour » : par nœud, les paquets à installer, l'actualisation (`apt update`) et la mise à jour vérifiée par le serveur. */
+/** Page « Mises à jour » : par nœud, les paquets à installer, l'actualisation (`apt update`) et la mise à jour vérifiée par le serveur ; en tête, la mise à jour de Kaji. */
 import { MaintenanceBadge } from "../components/MaintenanceBadge";
 import { useMaintenanceNode } from "../lib/maintenance";
 import { WitnessBadge } from "../components/WitnessBadge";
@@ -6,6 +6,7 @@ import { useWitness } from "../lib/useWitness";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ClusterUpdate } from "../components/ClusterUpdate";
+import { KajiUpdatePanel } from "../components/KajiUpdatePanel";
 import { NodeUpgrade } from "../components/NodeUpgrade";
 import { Button, Notice } from "../components/ui";
 import { api } from "../lib/api";
@@ -69,13 +70,14 @@ export function MisesAJour({ onGoConnections }: { onGoConnections: () => void })
   const { conns, active, id } = useActiveConnection();
   const q = useNodeUpdates(id);
   if (conns.isLoading) return <div className="panel mx-auto h-40 max-w-4xl animate-pulse" />;
-  if (!active || id === null) return <div className="mx-auto max-w-4xl"><Notice kind="error">{tr("Aucun cluster connecté.")}{" "}<button className="underline" onClick={onGoConnections}>{tr("Ajouter un cluster")}</button></Notice></div>;
+  if (!active || id === null) return <div className="mx-auto max-w-4xl space-y-4"><KajiUpdatePanel /><Notice kind="error">{tr("Aucun cluster connecté.")}{" "}<button className="underline" onClick={onGoConnections}>{tr("Ajouter un cluster")}</button></Notice></div>;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">{tr("Mises à jour")}</h1>
         <p className="text-muted">{active.name}</p>
       </header>
+      <KajiUpdatePanel />
       {q.error && <Notice kind="error">{(q.error as Error).message} — <button className="underline" onClick={() => q.refetch()}>{tr("réessayer")}</button></Notice>}
       {(q.data?.length ?? 0) > 1 && <ClusterUpdate key={id} connId={id} />}
       {q.isLoading ? <div className="panel h-40 animate-pulse" /> : (q.data ?? []).map((n) => <NodeCardUpdates key={`${id}/${n.node}`} connId={id} n={n} />)}

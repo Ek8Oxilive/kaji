@@ -491,3 +491,21 @@ class RestoreTestSchedule(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[str] = mapped_column(String(64))
     last_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+
+class SelfUpdate(Base):
+    """Mise à jour de Kaji (une seule ligne) : réglages, dernier résultat de la vérification GitHub et dernière notification. Nouvelle table : `create_all` la crée."""
+
+    __tablename__ = "self_update"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    check_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify: Mapped[bool] = mapped_column(Boolean, default=False)              # prévenir par les canaux du rapport de santé
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    base_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)   # version installée au moment de la vérification
+    ahead: Mapped[int | None] = mapped_column(Integer, nullable=True)         # nombre de commits d'avance de `main`
+    latest: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    changes: Mapped[str] = mapped_column(Text, default="[]")                  # titres des commits (JSON), du plus récent au plus ancien
+    error: Mapped[str | None] = mapped_column(String(20), nullable=True)      # code : network, rate_limit, unknown_version, reply
+    notified_latest: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

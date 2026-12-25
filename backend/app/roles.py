@@ -18,7 +18,7 @@ OPERATOR_POST = (
     re.compile(rf"^{_G}/qemu/\d+/(reset|suspend|resume|hibernate)$"),
     re.compile(rf"^{_G}/(qemu|lxc)/\d+/snapshots$"),
 )
-ADMIN_ONLY_PREFIXES = ("/api/kaji-users", "/api/auth-settings", "/api/audit", "/api/monitoring", "/api/glpi")      # comptes de Kaji ; réglages du SSO et de l'annuaire (même la LECTURE : adresse de l'annuaire, DN du compte de lecture) ; journal d'audit (revue J3, décision du propriétaire 2026-11-17 : qui a fait quoi, adresses, noms de machines) ; jetons de supervision (#639) ; réglages GLPI (#640)
+ADMIN_ONLY_PREFIXES = ("/api/kaji-users", "/api/auth-settings", "/api/audit", "/api/monitoring", "/api/glpi", "/api/kaji-update")      # comptes de Kaji ; réglages du SSO et de l'annuaire (même la LECTURE : adresse de l'annuaire, DN du compte de lecture) ; journal d'audit (revue J3, décision du propriétaire 2026-11-17 : qui a fait quoi, adresses, noms de machines) ; jetons de supervision (#639) ; réglages GLPI (#640) ; mise à jour de Kaji
 ADMIN_ONLY_PATTERNS = (re.compile(r"^/api/connections/\d+/notifications/targets(/.*)?$"), re.compile(r"^/api/connections/\d+/health-report(/.*)?$"))      # détail d'une cible de notification : l'adresse d'un webhook (Slack, Teams, Gotify…) contient souvent un secret (revue #449)
 ADMIN_ONLY_PREFIX = ADMIN_ONLY_PREFIXES[0]
 SELF_SERVICE_PREFIXES = ("/api/auth/", "/api/me/", "/api/dashboards")  # déconnexion, changement de son propre mot de passe, SON jeton Proxmox personnel, SES tableaux de bord : tout rôle

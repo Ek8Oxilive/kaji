@@ -9,3 +9,10 @@ dist/
 # Bases d'exemple publiques par version (données fictives, clé de test) : tools/snapshot_db.py
 !backend/tests/fixtures/db/*.db
 *.tsbuildinfo
+# Mise à jour de Kaji (tools/update.sh) : demande, état et journal propres à la machine
+/maj/journal*.log
+/maj/verrou
+/maj/demande/*
+/maj/etat/*
+!/maj/demande/.gitkeep
+!/maj/etat/.gitkeep

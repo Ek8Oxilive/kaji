@@ -20,6 +20,9 @@ services:
     mem_limit: 1g
     volumes:
       - kaji-data:/data                 # base SQLite (avec la clé, c'est ce qu'il faut sauvegarder)
+      # Mise à jour de Kaji (tools/update.sh) : le backend dépose une demande et LIT l'état. Ni socket Docker ni accès à l'hôte.
+      - ./maj/demande:/maj/demande
+      - ./maj/etat:/maj/etat:ro
     # Pas de « ports » : le backend n'est joignable que par nginx, sur le réseau interne.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status == 200 else 1)"]

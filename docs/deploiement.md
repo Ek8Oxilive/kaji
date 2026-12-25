@@ -54,6 +54,10 @@ Tailscale, c'est l'adresse **du proxy** : tous les clients partagent alors le m�
 Pas de contournement par un en-tête falsifié, mais un attaquant pourrait bloquer la connexion des autres pendant 5 minutes.
 
 ## Mise à jour
+
+**En une commande** (Kaji construit sur place) : `sh tools/update.sh`, puis `kaji-maj` après `sh tools/update.sh --install`. Sauvegarde, construction, contrôle de santé, retour arrière, bouton et notifications dans l'interface : [docs/api/mise-a-jour-kaji.md](api/mise-a-jour-kaji.md).
+
+À la main :
 ```bash
 git pull && docker compose up -d --build        # HTTPS actif sans COMPOSE_FILE dans .env : docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
 ```

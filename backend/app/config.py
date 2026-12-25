@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     kaji_require_service_token: bool = False
     kaji_service_token_max_days: int = 365
 
+    # Mise à jour de Kaji (`app/selfupdate.py`, tools/update.sh) : `false` coupe toute requête vers GitHub. Le dossier est celui monté par docker-compose.yml.
+    kaji_update_check: bool = True
+    kaji_update_dir: str = "/maj"
+
     @property
     def protected_vmids(self) -> set[int]:
         return {int(x) for x in self.kaji_protected_vmids.replace(" ", "").split(",") if x.isdigit()}

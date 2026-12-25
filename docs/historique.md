@@ -295,3 +295,8 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - Onglet « Vieux snapshots » de « Sauvegardes », règle d'alerte `snapshot`, `GET …/old-snapshots` (`docs/api/vieux-snapshots.md`). `VM.Audit` suffit : le jeton de service convient.
 - Proxmox ne donne jamais la place prise par les disques d'un snapshot (code source lu) ; seulement le volume d'état mémoire. `snaptime` vaut `0` quand la date manque.
 - Alerte d'une machine non lue : gelée (ni déclenchée ni résolue), signalée par « Lecture impossible ». Faux Proxmox seulement, 28 mutations tuées ; ni essai réel, ni redéploiement, ni capture.
+
+## 2026-12-25 : Kaji se met à jour (commande, bouton, avis de version)
+- `tools/update.sh` (sauvegarde, build, contrôle, retour arrière, restauration si le schéma a changé) ; `app/selfupdate.py`, `routers/kaji_update.py`, carte en tête de « Mises à jour ».
+- Choix : pas de socket Docker ; `maj/demande` (signal jamais lu) surveillé par `kaji-maj.path`, état dans `maj/etat` en lecture seule pour le backend. Comparaison avec `main` (les images publiées, liées aux étiquettes, ne sont pas couvertes).
+- Faux Docker, faux systemd, faux GitHub ; ni essai réel, ni redéploiement, ni capture.

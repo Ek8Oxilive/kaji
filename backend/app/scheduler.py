@@ -113,7 +113,7 @@ async def loop(factory: Factory, session_factory, interval: float = 20.0, alerts
 
 
 async def _ticks(factory: Factory, session_factory, interval: float, alerts_every: float) -> None:
-    from . import alerts, healthreport, restoretest
+    from . import alerts, healthreport, restoretest, selfupdate
     last_alerts = -alerts_every                                 # première évaluation tout de suite
     while True:
         try:
@@ -137,6 +137,13 @@ async def _ticks(factory: Factory, session_factory, interval: float, alerts_ever
             raise
         except Exception:
             log.exception("essais de restauration")
+        try:
+            with session_factory() as db:
+                await selfupdate.run_due(db)                    # nouvelle version de Kaji sur GitHub (au plus toutes les 6 h)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("mise à jour de Kaji")
         if time.monotonic() - last_alerts >= alerts_every:
             last_alerts = time.monotonic()
             try:
