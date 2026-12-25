@@ -8,7 +8,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 - #640 : tickets GLPI (migration 6), faux GLPI seul.
 - #639 : lien Zabbix, essayé avec un Zabbix 7.0 jetable ; reste le vrai (Enzo).
 - #637 : test de restauration de VM (`docs/api/test-restauration.md`).
-- Branche locale `feat/mise-a-jour-kaji` : `kaji-maj`, bouton et avis de version (`mise-a-jour-kaji.md`). Faux seulement ; pousser : accord d'Enzo.
+- Mise à jour de Kaji : `kaji-maj`, bouton et avis de version (`mise-a-jour-kaji.md`). Ni réel ni captures ; à installer (`--install`).
 - Passe du 23/12 (#619 à #623, faux Proxmox) : tâches actives, Ceph, compte à périmètre, finitions.
 - Version `v1.0.0-rc2` (préversion), **pas prête pour la production** : preuves réelles et relectures tierces manquent (#463, Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
