@@ -25,6 +25,7 @@ Le navigateur et l’application installée utilisent les mêmes pages, les mêm
 Ouvrir Kaji depuis son adresse HTTPS habituelle, reconnue sans avertissement par le téléphone. Il faut pouvoir joindre cette adresse sur le réseau privé ou le VPN autorisé. L’installation ne crée aucun accès réseau. En cas d’alerte sur le certificat, arrêter et consulter l’administrateur.
 
 - Sur iPhone, dans Safari, utiliser Partager puis Sur l’écran d’accueil et choisir l’ouverture en app web si proposée.
+- Si Kaji figure déjà sur l’écran d’accueil de l’iPhone, supprimer l’ancienne icône puis ajouter de nouveau Kaji depuis Safari. Le PNG du K-dragon doit s’ouvrir à l’adresse `/apple-touch-icon.png` du site.
 - Sur Android, utiliser Installer Kaji dans le menu de Kaji (bouton visible seulement sous 768 px de large et hors mode installé ; à largeur PC, l’installation reste possible par le navigateur) ou l’action d’installation du navigateur. La disponibilité dépend du navigateur et de son profil.
 
 Le manifeste suppose une publication à la racine du site. L’icône lance l’accueil. Les liens internes utilisent le routage existant par fragment. Vérifier le cluster actif et la cible avant une intervention.
