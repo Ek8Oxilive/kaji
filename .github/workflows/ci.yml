@@ -34,6 +34,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: node --experimental-strip-types --test scripts/check-mobile.mjs
       - run: npm run check:accent        # contraste WCAG AA de la couleur d'accentuation, quel que soit le choix
   docker-essai:
     # Essai de bout en bout avec le vrai Docker (J1 #429, J3 #456) : sauvegarde / restauration, puis mise à jour depuis la version étiquetée et retour arrière.
@@ -64,6 +65,11 @@ jobs:
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           test "$(code $B/api/health)" = 200
           curl -s $B/ | grep -q '<div id="root">'
+          curl -fsSI "$B/manifest.webmanifest" | grep -iq '^content-type: application/manifest+json'
+          for icon in apple-touch-icon.png kaji-192.png kaji-512.png kaji-maskable.png; do
+            test "$(curl -fsS -o served-icon.png -w '%{http_code} %{content_type}' "$B/$icon")" = '200 image/png'
+            cmp "frontend/public/$icon" served-icon.png
+          done
           curl -s $B/une/route/inconnue | grep -q '<div id="root">'                       # repli de l'application
           curl -sI $B/ | grep -i '^content-security-policy:' | grep -q "script-src 'self'"
           curl -sI $B/ | grep -iq '^x-frame-options: DENY'

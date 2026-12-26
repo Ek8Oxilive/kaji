@@ -35,15 +35,18 @@ test("Ctrl et Alt ne restent pas verrouillés, même si la touche échoue", () =
     ["AltLeft", false], ["ControlLeft", false]]);
 });
 
-test("manifeste autonome et dimensions réelles des PNG", () => {
+test("icône Apple à la racine et PNG du manifeste autonome", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon\.png"\s*\/>/);
   const manifest = JSON.parse(asset("manifest.webmanifest"));
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.start_url, "/");
   assert.ok(manifest.icons.some(i => i.purpose === "maskable"));
-  for (const size of [192, 512]) assert.ok(manifest.icons.some(i => i.sizes === size + "x" + size && !i.purpose));
-  for (const icon of [...manifest.icons, { src: "/kaji-180.png", sizes: "180x180" }]) {
+  for (const size of [192, 512]) assert.ok(manifest.icons.some(i => i.sizes === size + "x" + size && i.purpose === "any"));
+  for (const icon of [...manifest.icons, { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]) {
     const png = asset(icon.src.slice(1));
+    assert.equal(icon.type, "image/png");
     assert.equal(png.toString("ascii", 1, 4), "PNG");
     assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
   }
@@ -62,7 +65,7 @@ test("seule la navigation racine reçoit un secours neutre, sans cache ni synchr
     handle({ request: { url: new URL(path, origin).href, mode, method }, respondWith(p) { result = p; } });
     return result;
   };
-  for (const path of ["/api/auth/me", "/api/console/test", "/api/connections/1/events", "/?sso=test", "https://other.invalid/"]) {
+  for (const path of ["/api/auth/me", "/api/console/test", "/api/connections/1/events", "/apple-touch-icon.png", "/?sso=test", "https://other.invalid/"]) {
     assert.equal(simulate(path), undefined);
   }
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal(simulate("/", method), undefined);
