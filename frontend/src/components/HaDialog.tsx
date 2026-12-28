@@ -3,6 +3,7 @@ import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { useGuestNames } from "../lib/useGuestNames";
 import type { Guest, NodeInfo } from "../lib/api";
 import type { HaIgnored, HaMode, HaMoveResult, HaPreview, HaResource } from "../lib/types/ha";
 import { Modal } from "./Modal";
@@ -10,8 +11,8 @@ import { Field, Notice } from "./ui";
 
 import { tr } from "../lib/i18n";
 const PHRASE = "COUPURE POSSIBLE";
-const ignoredText = (list: HaIgnored[], target: string) =>
-  tr("La HA va ignorer cette demande : {p}. Rien ne bougera vers {p2} tant que cette règle existe : modifie-la ou désactive-la d'abord.", { p: list.map((i) => tr("la règle stricte « {rule} » ({p}) n'autorise que {p2}", { rule: i.rule, p: i.resources.join(", "), p2: i.nodes.join(", ") || tr("aucun nœud") })).join(" ; "), p2: target || tr("ce nœud") });
+const ignoredText = (list: HaIgnored[], target: string, label: (sid: string) => string) =>
+  tr("La HA va ignorer cette demande : {p}. Rien ne bougera vers {p2} tant que cette règle existe : modifie-la ou désactive-la d'abord.", { p: list.map((i) => tr("la règle stricte « {rule} » ({p}) n'autorise que {p2}", { rule: i.rule, p: i.resources.map(label).join(", "), p2: i.nodes.join(", ") || tr("aucun nœud") })).join(" ; "), p2: target || tr("ce nœud") });
 const STATES = ["", "started", "stopped", "enabled", "disabled", "ignored"];
 type Tri = "" | "yes" | "no";
 const tri = (t: Tri) => (t === "yes" ? true : t === "no" ? false : undefined);
@@ -23,6 +24,7 @@ const triOf = (v: boolean | null | undefined): Tri => (v === true ? "yes" : v ==
  */
 export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMode; onClose: () => void }) {
   const qc = useQueryClient();
+  const { label, inText } = useGuestNames(connId);
   const k = mode.kind;
   const editingRes = k === "resource-edit" ? mode.resource : null, editingRule = k === "rule-edit" ? mode.rule : null;
   const guests = useQuery({ queryKey: ["guests", connId], queryFn: () => api<Guest[]>(`/api/connections/${connId}/guests`), enabled: k === "resource-new" });
@@ -98,7 +100,7 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
   const ready = !!preview && (!cut || (ackCut && typed === PHRASE)) && (!live || cut || ackLive);
   const inHa = useMemo(() => new Set((haRes.data ?? []).map((r) => r.sid)), [haRes.data]);
   const free = (guests.data ?? []).filter((g) => !g.template && g.vmid !== null && !inHa.has(`${g.type === "lxc" ? "ct" : "vm"}:${g.vmid}`));
-  const title = { "resource-new": tr("Ajouter une machine à la HA"), "resource-edit": `Modifier ${target_}`, "resource-delete": tr("Retirer {target_} de la HA", { target_ }), migrate: `Migrer ${target_}`, relocate: `Relocaliser ${target_}`,
+  const title = { "resource-new": tr("Ajouter une machine à la HA"), "resource-edit": `Modifier ${label(target_)}`, "resource-delete": tr("Retirer {target_} de la HA", { target_: label(target_) }), migrate: `Migrer ${label(target_)}`, relocate: `Relocaliser ${label(target_)}`,
     "rule-new": tr("Nouvelle règle HA"), "rule-edit": tr("Modifier la règle {target_}", { target_ }), "rule-delete": tr("Supprimer la règle {target_}", { target_ }) }[k];
   const readyToLook = k === "resource-new" ? sid !== "" : k === "migrate" || k === "relocate" ? target !== "" : k === "rule-new" ? ruleName !== "" && rRes.length > 0 && (rtype === "resource-affinity" || Object.keys(nodeSel).length > 0) : true;
   const select = (label: string, v: string, set: (s: string) => void, opts: [string, string][]) => (
@@ -108,14 +110,14 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
   if (done) return (
     <Modal title={tr("Fait")} onClose={onClose} onSubmit={onClose} submitLabel={tr("Fermer")} canSubmit>
       <Notice kind="ok">{k === "migrate" || k === "relocate" ? tr("Demande envoyée à la HA : {p} → {p2}. Le déplacement est asynchrone (suivre l'état HA).", { p: moved?.from ?? "?", p2: moved?.requested ?? target }) : tr("Enregistré, relu chez Proxmox.")}</Notice>
-      {moved && moved.comigrated.length > 0 && <Notice kind="ok">{tr("Déplacées avec elle (affinité positive) : {p}.", { p: moved.comigrated.join(", ") })}</Notice>}
-      {moved && (moved.ignored?.length ?? 0) > 0 && <Notice kind="error">{ignoredText(moved.ignored ?? [], moved.requested)}</Notice>}
-      {moved && moved.blocking.length > 0 && <Notice kind="error">{tr("Bloquées : {p}.", { p: moved.blocking.map((b) => `${b.sid}${b.cause ? ` (${b.cause})` : ""}`).join(", ") })}</Notice>}
+      {moved && moved.comigrated.length > 0 && <Notice kind="ok">{tr("Déplacées avec elle (affinité positive) : {p}.", { p: moved.comigrated.map(label).join(", ") })}</Notice>}
+      {moved && (moved.ignored?.length ?? 0) > 0 && <Notice kind="error">{ignoredText(moved.ignored ?? [], moved.requested, label)}</Notice>}
+      {moved && moved.blocking.length > 0 && <Notice kind="error">{tr("Bloquées : {p}.", { p: moved.blocking.map((b) => `${label(b.sid)}${b.cause ? ` (${b.cause})` : ""}`).join(", ") })}</Notice>}
     </Modal>);
 
   return (
     <Modal title={title} subtitle={tr("Rien n'est écrit sans aperçu : le serveur dit quels verrous s'appliquent.")} onClose={busy ? () => {} : onClose} onSubmit={run}
-      submitLabel={k === "resource-delete" || k === "rule-delete" ? tr("Supprimer") : tr("Appliquer")} danger={cut || live || k === "resource-delete" || k === "rule-delete"} busy={busy} error={err} canSubmit={ready} wide>
+      submitLabel={k === "resource-delete" || k === "rule-delete" ? tr("Supprimer") : tr("Appliquer")} danger={cut || live || k === "resource-delete" || k === "rule-delete"} busy={busy} error={err && inText(err)} canSubmit={ready} wide>
       {k === "resource-new" && select(tr("Machine"), sid, setSid, [["", guests.isLoading ? tr("Chargement…") : tr("Choisir une machine")], ...free.map((g) => [`${g.type === "lxc" ? "ct" : "vm"}:${g.vmid}`, `${g.type === "lxc" ? "ct" : "vm"}:${g.vmid} · ${g.name ?? ""} (${g.node})`] as [string, string])])}
       {(k === "resource-new" || k === "resource-edit") && <>
         {select(tr("État demandé"), state, setState, STATES.map((s) => [s, s || (editingRes ? tr("Ne pas changer") : tr("Défaut (started)"))]))}
@@ -135,7 +137,7 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
           : <p className="text-sm text-muted">{tr("Type :")}{" "}<code>{rtype}</code>{" "}{tr("(non modifiable)")}</p>}
         <fieldset className="space-y-1 text-sm"><legend className="text-muted">{tr("Machines de la règle (déjà gérées par la HA)")}</legend>
           {(haRes.data ?? []).length === 0 && <p className="text-muted">{tr("Aucune ressource HA : ajoute d'abord une machine à la HA.")}</p>}
-          {(haRes.data ?? []).map((r) => (<label key={r.sid} className="mr-4 inline-flex items-center gap-2"><input type="checkbox" checked={rRes.includes(r.sid)} onChange={(e) => setRRes(e.target.checked ? [...rRes, r.sid] : rRes.filter((x) => x !== r.sid))} /><span className="font-mono">{r.sid}</span></label>))}
+          {(haRes.data ?? []).map((r) => (<label key={r.sid} className="mr-4 inline-flex items-center gap-2"><input type="checkbox" checked={rRes.includes(r.sid)} onChange={(e) => setRRes(e.target.checked ? [...rRes, r.sid] : rRes.filter((x) => x !== r.sid))} /><span className="font-mono">{label(r.sid)}</span></label>))}
         </fieldset>
         {rtype === "node-affinity" ? <>
           <fieldset className="space-y-1.5 text-sm"><legend className="text-muted">{tr("Nœuds (priorité facultative : le plus grand nombre est préféré)")}</legend>
@@ -153,8 +155,8 @@ export function HaDialog({ connId, mode, onClose }: { connId: number; mode: HaMo
       <button type="button" className="rounded-xl border border-line bg-surface2 px-4 py-2 text-sm disabled:opacity-50" disabled={!readyToLook} onClick={look}>{tr("Aperçu des verrous")}</button>
       {preview && (
         <div className="space-y-3 text-sm">
-          {(preview.comigrated?.length ?? 0) > 0 && <Notice kind="error">{tr("Cette migration entraîne aussi (affinité positive) : {p}.", { p: preview.comigrated?.join(", ") })}</Notice>}
-          {(preview.ignored?.length ?? 0) > 0 && <Notice kind="error">{ignoredText(preview.ignored ?? [], target)}</Notice>}
+          {(preview.comigrated?.length ?? 0) > 0 && <Notice kind="error">{tr("Cette migration entraîne aussi (affinité positive) : {p}.", { p: preview.comigrated?.map(label).join(", ") })}</Notice>}
+          {(preview.ignored?.length ?? 0) > 0 && <Notice kind="error">{ignoredText(preview.ignored ?? [], target, label)}</Notice>}
           {preview.locks.inert && <Notice kind="ok">{tr("Aucun verrou : rien ne bouge tout de suite.")}</Notice>}
           {live && !cut && <Notice kind="error">{preview.locks.live.join(" ; ")}.<label className="mt-2 flex gap-2"><input type="checkbox" checked={ackLive} onChange={(e) => setAckLive(e.target.checked)} /><span>{tr("Je comprends que cela s'applique tout de suite")}</span></label></Notice>}
           {cut && <Notice kind="error"><b>{tr("Coupure possible")}</b> : {preview.locks.cut.join(" ; ")}.
