@@ -19,6 +19,9 @@ s'arrête, tu lances la mise à jour dans ce terminal, tu cliques « Mise à jou
 Ordre : témoin, autres nœuds par nom, puis **le nœud qui porte Kaji** (machine de `KAJI_PROTECTED_VMIDS` en marche). Arrivé là, Kaji s'arrête : migre son
 conteneur à la main vers un nœud déjà mis à jour (Kaji redémarre), puis « Reprendre ». Il n'est pas remis automatiquement à sa place.
 
+Les règles HA `node-affinity` qui bloquent le vidage sont mises de côté puis remises par le mode maintenance (`maintenance.md`) ; les vérifications préalables
+les annoncent (`ha_rules_off`, `ha_rules_restrict`). « Arrêter maintenant » les laisse en attente : un bandeau le dit.
+
 ## Vérifications préalables
 Bloquent sans dérogation : quorum, nœud hors ligne, Ceph non sain ou illisible, HA en erreur, sauvegarde ou migration en cours, droits `Sys.Modify` /
 `Sys.PowerMgmt` manquants, maintenance déjà ouverte, machine en marche impossible à déplacer, machine en marche sur un témoin, un seul nœud, perte de quorum

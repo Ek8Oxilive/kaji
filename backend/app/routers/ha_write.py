@@ -326,6 +326,9 @@ async def update_rule(body: RuleUpdate, conn_id: int, rule: str = Path(pattern=R
         params, delete = build_rule(body, list(body.clear))
     except ValueError as e:
         c.refuse(str(e), status.HTTP_422_UNPROCESSABLE_ENTITY)
+    if params.get("disable") == 0:            # Proxmox 9 jette `disable=0` sans rien changer : réactiver, c'est retirer la clé
+        del params["disable"]
+        delete = list(dict.fromkeys([*delete, "disable"]))
     if set(params) <= {"type"} and not delete:
         c.refuse("Aucune modification demandée", status.HTTP_422_UNPROCESSABLE_ENTITY)
     disabled_after = bool(params["disable"]) if "disable" in params else False if "disable" in delete else bool(cur["disable"])

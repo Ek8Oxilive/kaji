@@ -301,6 +301,10 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 - Choix : pas de socket Docker ; `maj/demande` (signal jamais lu) surveillé par `kaji-maj.path`, état dans `maj/etat` en lecture seule pour le backend. Comparaison avec `main` (les images publiées, liées aux étiquettes, ne sont pas couvertes).
 - Faux Docker, faux systemd, faux GitHub ; ni essai réel, ni redéploiement, ni capture.
 
+## 2026-12-28 — règles HA d'affinité pendant la maintenance
+Sources de `pve-ha-manager` lues : `disable=0` est jeté par l'API (réactiver = `delete=disable`, ce que la page HA ne faisait pas) ; la migration d'une
+machine HA n'est permise que vers les nœuds de priorité la plus haute en ligne ; le CRM recompile les règles avant de traiter ses commandes, tours de 10 s.
+Choix : avec un témoin, on assouplit la règle au lieu de la désactiver. Faux Proxmox seulement.
 ## 2026-12-28 : mémoire vive saisie en Go (#659)
 - `components/MemField.tsx` + `lib/memunit.ts` : Go par défaut ou Mo, virgule ou point ; assistants VM et LXC, dialogues Mémoire et Swap. L'API reçoit toujours des Mio entiers ; `scripts/check-mem.mjs` en CI.
 - Non testé : vrai Proxmox, anglais à l'écran, 1400 px, vrai téléphone ; pas de capture.

@@ -27,6 +27,8 @@ function reason(code: string, detail: string): string {
     case "connection_node": return tr("Kaji se connecte au cluster par ce nœud : il sera injoignable pendant son redémarrage.");
     case "packages_unreadable": return tr("Liste des mises à jour illisible {detail}", { detail });
     case "rights": return tr("Droits manquants sur le nœud : {detail}", { detail });
+    case "ha_rules_off": return tr("Règles HA désactivées le temps de vider le nœud, puis réactivées (pendant ce temps, la HA peut placer leurs machines sur n'importe quel nœud en cas de panne) : {detail}", { detail });
+    case "ha_rules_restrict": return tr("Règles HA limitées aux nœuds hors témoin le temps de vider le nœud, puis remises telles quelles : {detail}", { detail });
     case "witness_busy": return tr("Des machines tournent sur le nœud témoin : arrête-les d'abord.");
     case "unmovable": return tr("Machines en marche impossibles à déplacer : {detail}", { detail });
     case "nothing": return tr("Aucun paquet à installer selon la dernière actualisation : elle sera refaite nœud par nœud.");

@@ -12,6 +12,8 @@ import type { Blocker } from "../lib/types/mises-a-jour";
 import { tr } from "../lib/i18n";
 import { MigrateDialog } from "./HardwareDialogs";
 import { Modal } from "./Modal";
+import { StartMaintenanceDialog } from "./MaintenanceDialogs";
+import { useRefreshMaintenance } from "../lib/maintenance";
 import { Button, Notice } from "./ui";
 
 const MAX_BULK = 50;                                        // même limite que le serveur (`bulkspec.MAX_VMS`)
@@ -25,6 +27,8 @@ export function BlockerMigration({ connId, node, blockers, onChanged }: { connId
   const [all, setAll] = useState<Blocker[] | null>(null);
   const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [drain, setDrain] = useState(false);
+  const refreshMaintenance = useRefreshMaintenance(connId);
   const others = blockers.filter((g) => !g.protected);
   const refresh = () => {
     onChanged();
@@ -62,13 +66,15 @@ export function BlockerMigration({ connId, node, blockers, onChanged }: { connId
       {one && <MigrateDialog connId={connId} node={node} gtype={one.type} vmid={one.vmid} name={label(one)} running={one.status === "running"} base={base(connId, node, one)}
         warning={one.protected ? tr("Machine protégée par Kaji. Si c'est le conteneur qui héberge Kaji, l'interface sera coupée pendant la migration : Proxmox la termine seul, recharge la page une ou deux minutes après.") : undefined}
         onClose={() => { setOne(null); refresh(); }} onDone={async () => { refresh(); }} />}
-      {all && <MigrateAllDialog connId={connId} node={node} machines={all} kept={blockers.filter((g) => g.protected)} onClose={() => setAll(null)} onStarted={follow} />}
+      {all && <MigrateAllDialog connId={connId} node={node} machines={all} kept={blockers.filter((g) => g.protected)} onClose={() => setAll(null)} onStarted={follow}
+        onMaintenance={() => { setAll(null); setDrain(true); }} />}
+      {drain && <StartMaintenanceDialog connId={connId} node={node} onClose={() => setDrain(false)} onDone={() => { setDrain(false); refreshMaintenance(); refresh(); }} />}
     </div>
   );
 }
 
-function MigrateAllDialog({ connId, node, machines, kept, onClose, onStarted }: {
-  connId: number; node: string; machines: Blocker[]; kept: Blocker[]; onClose: () => void; onStarted: (upid: string | null) => void;
+function MigrateAllDialog({ connId, node, machines, kept, onClose, onStarted, onMaintenance }: {
+  connId: number; node: string; machines: Blocker[]; kept: Blocker[]; onClose: () => void; onStarted: (upid: string | null) => void; onMaintenance: () => void;
 }) {
   const cluster = useQuery({ queryKey: ["cluster-status", connId], queryFn: () => api<ClusterStatus>(`/api/connections/${connId}/cluster/status`) });
   const witness = useWitness(connId);
@@ -83,6 +89,7 @@ function MigrateAllDialog({ connId, node, machines, kept, onClose, onStarted }: 
   const movable = rows.filter((r) => r.data && !r.reason).slice(0, MAX_BULK);
   const live = movable.filter((r) => r.g.status === "running");
   const hasLocal = rows.some((r) => r.g.type === "qemu" && (r.data?.local_disks.length ?? 0) > 0);
+  const haBlocked = rows.some((r) => !!r.data?.ha_blocks?.[target]);
   const mode = (g: Blocker) => g.status !== "running" ? tr("migration à froid") : g.type === "qemu" ? tr("migration à chaud") : tr("migration avec redémarrage (coupure)");
   const ready = !loading && !!target && movable.length > 0 && typed === node && (live.length === 0 || accept);
   const run = async () => {
@@ -102,6 +109,10 @@ function MigrateAllDialog({ connId, node, machines, kept, onClose, onStarted }: 
         : <label className="block space-y-1 text-sm"><span className="text-muted">{tr("Nœud de destination")}</span>
             <select className="field" value={target} onChange={(e) => { setPicked(e.target.value); setAccept(false); }}>{nodes.map((n) => <option key={n}>{n}</option>)}</select></label>}
       {hasLocal && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={localDisks} onChange={(e) => { setLocalDisks(e.target.checked); setAccept(false); }} />{" "}{tr("Copier aussi les disques locaux")}</label>}
+      {haBlocked && <Notice kind="warn">
+        <p>{tr("Une règle d'affinité HA empêche de migrer vers {node}. Le mode maintenance la met de côté tout seul, migre, puis la remet quand tu fais revenir les machines.", { node: target })}</p>
+        <Button className="mt-2 !px-3 !py-1.5" onClick={onMaintenance}>{tr("Vider le nœud avec le mode maintenance…")}</Button>
+      </Notice>}
       {loading ? <p className="text-sm text-muted">{tr("Vérifications de Proxmox en cours…")}</p> : (
         <ul className="divide-y divide-line/60 text-sm">
           {rows.map(({ g, reason, data }) => (

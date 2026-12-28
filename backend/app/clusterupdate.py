@@ -233,6 +233,9 @@ async def preflight(db: Session, factory: Factory, conn_id: int, *, backup_days:
             _check(checks, "drain_blocked", "block", node=name, detail=str(e.detail))
             continue
         item["machines"] = plan["machines"]
+        if rules := plan.get("ha_rules"):
+            code = "ha_rules_off" if any(r["mode"] == "disable" for r in rules) else "ha_rules_restrict"
+            _check(checks, code, "warn", node=name, detail=", ".join(f"{r['rule']} ({', '.join(r['resources'])})" for r in rules))
         if plan.get("blocked"):
             _check(checks, "drain_blocked", "block", node=name, detail=plan["blocked"])
         stuck = [m for m in plan["machines"] if m.get("reason") and m.get("running") and m["vmid"] not in protected]
@@ -394,9 +397,9 @@ class Engine:
                     return
                 self.guard()
                 run = await maintenance.start_drain(self.db, self.factory, self.conn_id, name, self.username,
-                                                    accept_running=True, accept_remaining=True)
+                                                    accept_running=True, accept_remaining=True, accept_rules=True)
             elif run.status in ("failed", "stopped", "interrupted"):
-                run = await maintenance.resume(self.db, self.factory, run, self.username, accept_running=True, accept_remaining=True)
+                run = await maintenance.resume(self.db, self.factory, run, self.username, accept_running=True, accept_remaining=True, accept_rules=True)
         except HTTPException as e:
             raise Halt("maintenance", str(e.detail)) from None
         node["maintenance"] = run.id
@@ -414,6 +417,7 @@ class Engine:
                 moved = any(i["status"] in ("moved", "failed", "migrating") for i in maintenance.shape_run(self.db, run)["items"])
                 if not moved:
                     maintenance.close_run(self.db, run, self.username)
+                    await maintenance.release(self.db, self.factory, run, self.username)
                     return
                 run = await maintenance.start_restore(self.db, self.factory, run, self.username, accept_running=True)
             elif run.status in ("failed", "stopped", "interrupted"):

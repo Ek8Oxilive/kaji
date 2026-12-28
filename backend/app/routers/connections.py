@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
 from ..deps import get_client_factory
-from ..models import AdminUser, ClusterUpdate, Connection, HealthReport, MaintenanceItem, MaintenanceRun, RestoreTest, RestoreTestSchedule, ServiceToken, UserToken, WitnessNode
+from ..models import AdminUser, ClusterUpdate, Connection, HealthReport, HaRuleSuspension, MaintenanceItem, MaintenanceRun, RestoreTest, RestoreTestSchedule, ServiceToken, UserToken, WitnessNode
 from ..proxmox import ProxmoxClient
 from .auth import current_user
 
@@ -217,6 +217,7 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
     db.execute(delete(ClusterUpdate).where(ClusterUpdate.connection_id == conn_id))  # ni sa mise à jour en cours (la tâche s'arrête à sa prochaine lecture)
     db.execute(delete(MaintenanceItem).where(MaintenanceItem.run_id.in_(select(MaintenanceRun.id).where(MaintenanceRun.connection_id == conn_id))))
     db.execute(delete(MaintenanceRun).where(MaintenanceRun.connection_id == conn_id))     # ni ses maintenances (l'identifiant de connexion peut être réutilisé)
+    db.execute(delete(HaRuleSuspension).where(HaRuleSuspension.connection_id == conn_id))  # ni les règles HA qu'il avait mises de côté
     db.execute(delete(RestoreTest).where(RestoreTest.connection_id == conn_id))           # ni ses essais de restauration et leur planification
     db.execute(delete(RestoreTestSchedule).where(RestoreTestSchedule.connection_id == conn_id))
     db.commit()

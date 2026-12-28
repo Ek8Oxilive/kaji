@@ -7,6 +7,8 @@ import type { UpgradeCheck } from "../lib/types/mises-a-jour";
 import { AdminTicketDialog } from "./AdminTicketDialog";
 import { BlockerMigration } from "./BlockerMigration";
 import { UpgradeConsole } from "./ConsoleTab";
+import { useMaintenanceNode } from "../lib/maintenance";
+import { NodeMaintenance } from "./NodeMaintenance";
 import { Button, Notice } from "./ui";
 
 /** Vérification et lancement pour un nœud. La liste des machines bloquantes vient du serveur, qui la revérifie au lancement. */
@@ -18,6 +20,7 @@ export function NodeUpgrade({ connId, node, onClose, inCluster }: { connId: numb
     queryKey: ["upgrade-check", connId, node], gcTime: 0, refetchInterval: running ? false : 10_000,
     queryFn: () => api<UpgradeCheck>(`/api/connections/${connId}/nodes/${encodeURIComponent(node)}/upgrade`),
   });
+  const maintenance = useMaintenanceNode(connId);
   const c = check.data;
   const ready = !!c && c.root_session && c.blockers.length === 0;
   return (
@@ -27,6 +30,7 @@ export function NodeUpgrade({ connId, node, onClose, inCluster }: { connId: numb
         {check.error && <Notice kind="error">{(check.error as Error).message}</Notice>}
         {c && c.blockers.length === 0 && <p className="text-ok">{c.root_session ? tr("Aucune machine en marche sur ce nœud.") : tr("Aucune machine en marche parmi celles que le jeton de Kaji voit : la vérification complète se fait avec root@pam.")}</p>}
         {c && <BlockerMigration connId={connId} node={node} blockers={c.blockers} onChanged={() => void check.refetch()} />}
+        {!inCluster && maintenance === node && <NodeMaintenance connId={connId} node={node} online />}
         {c && !c.root_session && <div className="space-y-2">
           <p className="text-muted">{tr("Proxmox réserve la mise à jour d'un nœud au compte root@pam, par mot de passe (un jeton d'API ne suffit pas). Kaji ne garde pas le mot de passe.")}</p>
           <Button className="!px-3 !py-1.5" onClick={() => setLogin(true)}>{tr("Ouvrir une session root@pam…")}</Button>
