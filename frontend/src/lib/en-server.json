@@ -801,5 +801,8 @@
  "Des règles d'affinité HA doivent être mises de côté pour migrer : confirme que tu l'as lu": "HA affinity rules must be set aside to migrate: confirm that you have read this",
  "Machines revenues, mais des règles d'affinité HA n'ont pas pu être remises : utilise le bouton « Réactiver »": "Machines are back, but some HA affinity rules could not be restored: use the “Re-enable” button",
  "Une maintenance travaille en ce moment : arrête-la d'abord": "A maintenance is working right now: stop it first",
- "Règle en attente introuvable": "Pending rule not found"
+ "Règle en attente introuvable": "Pending rule not found",
+ "ressources locales non transférables": "local resources cannot be transferred",
+ "identité de la machine non prise en charge par ce nœud": "guest identity not supported by this node",
+ "aucun autre nœud ne peut l'accueillir": "no other node can take it"
 }

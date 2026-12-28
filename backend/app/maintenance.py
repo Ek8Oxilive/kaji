@@ -115,6 +115,8 @@ async def _assess(db, factory, conn_id, g, online, targets, storages, placement,
             return None, refusal, local
         allowed = list(unlock)
     dest, reason = placement.place(allowed, int(g["maxmem"] or 0) if running else 0, needs)
+    if reason == spec.NO_NODE:
+        reason = spec.no_node_reason(pre, targets)
     if dest in unlock:
         rules.use(unlock[dest], g["vmid"])
     return dest, reason, local

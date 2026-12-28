@@ -3498,5 +3498,10 @@
   "Réactiver la règle « {rule} »": "Re-enable rule “{rule}”",
   "La règle reprend effet tout de suite : la HA peut aussitôt ramener ses machines sur le nœud prioritaire.": "The rule takes effect immediately: HA may bring its machines back to the preferred node at once.",
   "Une règle d'affinité HA empêche de migrer vers {node}. Le mode maintenance la met de côté tout seul, migre, puis la remet quand tu fais revenir les machines.": "An HA affinity rule prevents migrating to {node}. Maintenance mode sets it aside by itself, migrates, then restores it when you bring the machines back.",
-  "Vider le nœud avec le mode maintenance…": "Drain the node with maintenance mode…"
+  "Vider le nœud avec le mode maintenance…": "Drain the node with maintenance mode…",
+  "la HA bloque ce nœud ({sid}, règle d'affinité de nœud)": "HA blocks this node ({sid}, node-affinity rule)",
+  "la HA bloque ce nœud ({sid}, règle d'affinité entre ressources)": "HA blocks this node ({sid}, resource-affinity rule)",
+  "stockage indisponible : {st}": "storage unavailable: {st}",
+  "La règle HA se modifie dans la page HA : ajoute le nœud à la règle, ou retire la machine de la règle.": "Change the HA rule on the HA page: add the node to the rule, or remove the guest from it.",
+  "La règle HA se modifie dans la page HA : change ou retire la règle d'affinité entre ressources.": "Change the HA rule on the HA page: edit or remove the resource-affinity rule."
 }

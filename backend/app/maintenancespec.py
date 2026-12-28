@@ -14,6 +14,7 @@ BIND_MOUNT = "dossier de l'hôte monté dans le conteneur"
 CDROM = "CD/DVD local monté : éjecte-le"
 LOCAL_DISK = "disque local : coche « Copier aussi les disques locaux »"
 NO_NODE = "aucun autre nœud ne peut l'accueillir (stockage, HA, droits ou nœud témoin)"
+NO_NODE_WHY = "aucun autre nœud ne peut l'accueillir"      # suivi des refus de Proxmox, nœud par nœud
 NO_STORAGE = "stockage local absent ou trop plein sur les autres nœuds"
 NO_RAM = "pas assez de mémoire libre sur les autres nœuds"
 
@@ -103,6 +104,15 @@ class Placement:
         for s, size in disks.items():
             self.disk[(best, s)] -= size
         return best, None
+
+
+def no_node_reason(pre: dict, targets: list[str]) -> str:
+    """Pourquoi aucune destination : les raisons de Proxmox pour chaque nœud visé, sinon le message général.
+
+    Forme lue par `lib/migration.ts` (traduction) : « … — nœud : raison ; raison · nœud : raison ».
+    """
+    why = [f"{x['node']} : {' ; '.join(x['reasons'])}" for x in pre.get("not_allowed", []) if x["node"] in targets]
+    return f"{NO_NODE_WHY} — {' · '.join(why)}" if why else NO_NODE
 
 
 def machine_reason(kind: str, running: bool, pre: dict | None, with_local_disks: bool) -> str | None:

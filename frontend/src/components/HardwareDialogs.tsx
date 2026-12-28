@@ -7,7 +7,7 @@ import { Modal } from "./Modal";
 import { Field } from "./ui";
 
 import { parseCpu } from "../lib/cpu";
-import { hardBlock, type Preflight } from "../lib/migration";
+import { haHint, hardBlock, reasonList, type Preflight } from "../lib/migration";
 import { tr } from "../lib/i18n";
 export type Save = (body: HwUpdate) => Promise<void>;
 type Common = { onClose: () => void; save: Save; cfg: HwConfig };
@@ -419,6 +419,7 @@ export function MigrateDialog({ connId, node, gtype, vmid, name, running, base, 
   const hasLocal = (pre.data?.local_disks.length ?? 0) > 0;
   const blocked = (pre.data?.local_resources.length ?? 0) > 0;
   const hard = pre.data ? hardBlock(pre.data) : null;
+  const hint = haHint((pre.data?.not_allowed ?? []).flatMap((n) => n.reasons).join(", "));
   const qc = useQueryClient();
   const canSubmit = !!chosen && (!running || sure) && !(blocked && running && !lxc) && !hard;
   const body = { target_node: chosen, online: running && !lxc, with_local_disks: running && !lxc && hasLocal && localDisks,
@@ -438,7 +439,8 @@ export function MigrateDialog({ connId, node, gtype, vmid, name, running, base, 
           : <label className="block space-y-1.5"><span className="text-sm text-muted">{tr("Nœud de destination")}</span>
               <select className="field" value={chosen} onChange={(e) => setTarget(e.target.value)} autoFocus>{allowed.map((n) => <option key={n}>{n}</option>)}</select></label>}
         {pre.data.not_allowed.length > 0 && <div className="space-y-1 text-xs text-muted">
-          {pre.data.not_allowed.map((n) => <p key={n.node}><strong className="text-fg">{n.node}</strong>{" "}{tr("indisponible{p}", { p: n.reasons.length ? ` : ${n.reasons.join(", ")}` : "" })}</p>)}</div>}
+          {pre.data.not_allowed.map((n) => <p key={n.node}><strong className="text-fg">{n.node}</strong>{" "}{tr("indisponible{p}", { p: n.reasons.length ? ` : ${reasonList(n.reasons)}` : "" })}</p>)}
+          {hint && <p className={allowed.length === 0 ? "text-sm text-warn" : ""}>{hint}</p>}</div>}
         {blocked && <p className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm">{tr("Cette machine utilise des ressources locales ({p}) qui ne peuvent pas suivre à chaud : arrête-la avant de migrer.", { p: pre.data.local_resources.join(", ") })}</p>}
         {hasLocal && <div className="space-y-1 text-sm"><p className="text-muted">{tr("Disques locaux, copiés vers le nœud de destination (peut être long) :")}</p>
           <ul className="list-inside list-disc font-mono text-xs">{pre.data.local_disks.map((d) => <li key={d.volid}>{d.volid}{d.size ? ` · ${bytes(d.size)}` : ""}</li>)}</ul></div>}

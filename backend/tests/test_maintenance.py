@@ -192,6 +192,16 @@ def test_dry_run_writes_nothing_and_places_every_machine(lab):
     assert not WRITES and state(c, base) == {"run": None, "last": None}
 
 
+def test_a_machine_refused_by_ha_says_why_for_each_targeted_node(lab):
+    c, base = lab
+    add(guest(102))
+    block = {"blocking-ha-resources": [{"cause": "node-affinity", "sid": "vm:102"}]}
+    ST["pre"][102] = {"allowed_nodes": [], "not_allowed_nodes": {"b": block, "c": block}}
+    why = "la HA bloque ce nœud (vm:102, règle d'affinité de nœud)"
+    assert by_vmid(plan(c, base))[102]["reason"] == f"{spec.NO_NODE_WHY} — b : {why} · c : {why}"
+    assert by_vmid(plan(c, base, target="b"))[102]["reason"] == f"{spec.NO_NODE_WHY} — b : {why}"
+
+
 def test_machines_that_cannot_move_are_listed_with_their_reason(lab, monkeypatch):
     c, base = lab
     monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "101")
@@ -207,7 +217,7 @@ def test_machines_that_cannot_move_are_listed_with_their_reason(lab, monkeypatch
     assert m[100]["reason"] is None
     assert {v: m[v]["reason"] for v in m if v != 100} == {
         101: spec.PROTECTED, 102: spec.LOCKED, 103: spec.PASSTHROUGH, 104: spec.LOCAL_DISK, 105: spec.BIND_MOUNT, 106: spec.PASSTHROUGH,
-        107: spec.MODEL, 108: spec.CDROM, 109: spec.NO_NODE, 110: spec.NO_RAM}
+        107: spec.MODEL, 108: spec.CDROM, 109: f"{spec.NO_NODE_WHY} — b : stockage indisponible : x", 110: spec.NO_RAM}
     assert all(m[v]["target"] is None for v in m if v != 100)
 
 
@@ -647,7 +657,7 @@ def test_a_rule_already_disabled_is_never_reenabled(lab):
 def test_resource_affinity_is_never_touched(lab):
     c, base = lab
     ha_cluster()
-    ST["pre"][100] = {"allowed_nodes": [], "not_allowed_nodes": {"b": {"blocking-ha-resources": [{"sid": "vm:101", "cause": "resource-affinity"}]}}}
+    ST["pre"][100] = {"allowed_nodes": [], "not_allowed_nodes": {"b": {"blocking-ha-resources": [{"sid": "vm:100", "cause": "resource-affinity"}]}}}
     p = plan(c, base, target="b")
     assert by_vmid(p)[100]["target"] is None and p["ha_rules"] == [] and not WRITES
 
@@ -766,3 +776,29 @@ def test_only_an_administrator_puts_a_rule_back(lab, role):
     assert c.post("/api/kaji-users", json={"username": role, "password": PWD, "role": role}).status_code in (200, 201)
     c.post("/api/auth/logout"); c.post("/api/auth/login", json={"username": role, "password": PWD})
     assert c.post(f"{base}/ha-suspensions/1/restore", json={"confirm": True}).status_code == 403
+
+
+def test_a_rule_disabled_between_the_preview_and_the_write_is_neither_touched_nor_remembered(lab, monkeypatch):
+    c, base = lab
+    ha_cluster(witness=True)
+    name_witness(c, base)
+    original = maintenance._suspend_rules
+
+    async def disabled_meanwhile(*args):
+        rule()["disable"] = 1
+        await original(*args)
+
+    monkeypatch.setattr(maintenance, "_suspend_rules", disabled_meanwhile)
+    enter(c, base, accept_rules=True)
+    until(c, base, "ok")
+    assert not rule_writes() and not suspended(c) and rule()["disable"] == 1
+
+
+def test_the_crm_gets_a_round_between_the_rule_change_and_the_first_migration(lab, monkeypatch):
+    c, base = lab
+    ha_cluster()
+    monkeypatch.setattr(maintenance, "CRM_ROUND", 0.4)
+    started = time.monotonic()
+    enter(c, base, target="b", accept_rules=True)
+    until(c, base, "ok")
+    assert posts() and time.monotonic() - started >= 0.4

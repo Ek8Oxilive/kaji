@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
+import { maintenanceReason } from "../lib/migration";
 import { tr } from "../lib/i18n";
 import type { ClusterCheck, ClusterPlan, ClusterRun } from "../lib/types/cluster-update";
 import { NodeUpgrade } from "./NodeUpgrade";
@@ -103,7 +104,7 @@ function Setup({ connId, onStarted }: { connId: number; onStarted: () => void })
                 </span>
               </label>
               {n.machines.some((m) => m.running && m.mode === "restart") && <p className="text-xs text-warn">{tr("Conteneurs redémarrés pendant leur déplacement : {list}", { list: n.machines.filter((m) => m.running && m.mode === "restart").map((m) => m.vmid).join(", ") })}</p>}
-              {n.machines.some((m) => m.reason) && <p className="text-xs text-muted">{tr("Restent sur le nœud : {list}", { list: n.machines.filter((m) => m.reason).map((m) => `${m.vmid} (${tr(m.reason!)})`).join(", ") })}</p>}
+              {n.machines.some((m) => m.reason) && <p className="text-xs text-muted">{tr("Restent sur le nœud : {list}", { list: n.machines.filter((m) => m.reason).map((m) => `${m.vmid} (${maintenanceReason(m.reason!)})`).join(", ") })}</p>}
             </div>
           ))}
         </fieldset>

@@ -207,6 +207,20 @@ def test_container_preflight_uses_the_hyphenated_keys():
     assert p["not_allowed"] == [{"node": "enzo2", "reasons": ["la HA bloque ce nœud (ct:200, règle d'affinité de nœud)"]}]
 
 
+# Réponse réelle de `GET /nodes/pve/qemu/102/migrate` (Enzo, 2026-12-28) : une règle HA d'affinité de nœud bloque les deux autres nœuds.
+HA_BLOCK = [{"cause": "node-affinity", "sid": "vm:102"}]
+REAL_HA_RAW = {"allowed_nodes": [], "dependent-ha-resources": [], "has-dbus-vmstate": 1, "local_disks": [], "local_resources": [],
+               "mapped-resource-info": {}, "mapped-resources": [], "running": 1,
+               "not_allowed_nodes": {"pve-witness": {"blocking-ha-resources": HA_BLOCK}, "pve2": {"blocking-ha-resources": HA_BLOCK}}}
+
+
+def test_real_ha_node_affinity_refusal_keeps_the_reason_for_each_node():
+    p = shape_preflight(REAL_HA_RAW, "pve", ["pve", "pve2", "pve-witness"])
+    why = ["la HA bloque ce nœud (vm:102, règle d'affinité de nœud)"]
+    assert p["preflight"] is True and p["running"] is True and p["allowed_nodes"] == []
+    assert p["not_allowed"] == [{"node": "pve-witness", "reasons": why}, {"node": "pve2", "reasons": why}]
+
+
 def test_blockers_are_explained_not_shown_as_raw_keys():
     raw = {"allowed_nodes": [], "not_allowed_nodes": {"enzo2": {
         "blocking-ha-resources": [{"sid": "vm:101", "cause": "resource-affinity"}],

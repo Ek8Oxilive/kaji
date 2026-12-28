@@ -22,7 +22,7 @@ sur celui qui a le plus de mémoire libre).
 ## Ce qui ne bouge pas (listé avec sa raison, jamais forcé)
 Modèles ; machines de `KAJI_PROTECTED_VMIDS` ; machines verrouillées ; vérifications préalables illisibles ; périphérique transmis (`hostpci`, `usb`,
 `devN`) ; dossier de l'hôte monté dans un conteneur ; CD/DVD local ; disque local d'une VM en marche sans `with_local_disks` ; aucun nœud permis par
-Proxmox (stockage, HA) ; stockage local absent ou trop plein ; mémoire insuffisante (10 % de la RAM de chaque nœud d'accueil reste libre).
+Proxmox (stockage, HA : la raison de chaque nœud visé est affichée, et la règle HA se modifie dans la page HA) ; stockage local absent ou trop plein ; mémoire insuffisante (10 % de la RAM de chaque nœud d'accueil reste libre).
 
 Refus de tout le vidage : cluster sans quorum, aucun nœud d'accueil, maintenance déjà ouverte (**une seule par cluster**). Un nœud témoin n'est jamais une
 destination, ni au plan, ni à l'écriture (`cluster.py::_px`), ni au retour.
