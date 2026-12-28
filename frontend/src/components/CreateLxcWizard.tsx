@@ -3,9 +3,10 @@ import { TemplateCatalogDialog } from "./TemplateCatalogDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Bridge, type LxcCreateBody, type LxcTemplates, type NodeInfo, type StorageInfo } from "../lib/api";
-import { bytes } from "../lib/format";
+import { bytes, memExact } from "../lib/format";
 import { LONG_TASK_SECONDS, runTask, WARN_SUFFIX } from "../lib/tasks";
 import { useSubmit } from "./HardwareDialogs";
+import { MemField } from "./MemField";
 import { PoolField } from "./PoolField";
 import { useToast } from "./Toast";
 import { Button, Field, Notice } from "./ui";
@@ -65,7 +66,7 @@ export function CreateLxcWizard({ connId, nodes, onClose }: { connId: number; no
   const pwOk = f.password === "" || (f.password.length >= 8 && f.password === f.password2);
   const valid = [
     /^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(f.hostname) && !!f.node && Number.isInteger(int(f.vmid)) && int(f.vmid) >= 100,
-    !!f.template && int(f.cores) >= 1 && int(f.memory) >= 16 && int(f.swap) >= 0 && !!f.storage && int(f.size) >= 1 && int(f.size) <= 65536,
+    !!f.template && int(f.cores) >= 1 && int(f.memory) >= 16 && int(f.memory) <= 4_194_304 && int(f.swap) >= 0 && int(f.swap) <= 4_194_304 && !!f.storage && int(f.size) >= 1 && int(f.size) <= 65536,
     (f.noNet || (/^[A-Za-z0-9_.-]{1,15}$/.test(f.bridge) && (f.tag.trim() === "" || (int(f.tag) >= 1 && int(f.tag) <= 4094))
       && (f.ipMode !== "static" || (/^[0-9a-fA-F:.]+\/\d{1,3}$/.test(f.ip) && (f.gw === "" || /^[0-9a-fA-F:.]+$/.test(f.gw)))))) && pwOk && keysOk,
     true,
@@ -124,10 +125,10 @@ export function CreateLxcWizard({ connId, nodes, onClose }: { connId: number; no
             <div><Button variant="ghost" onClick={() => setCatalog(true)} className="!px-3 !py-1.5" disabled={!f.node}>{tr("Télécharger un modèle…")}</Button></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label={tr("Cœurs")} type="number" min={1} max={512} value={f.cores} onChange={(e) => set("cores", e.target.value)} />
-              <Field label={tr("Swap (Mo)")} type="number" min={0} step={128} value={f.swap} onChange={(e) => set("swap", e.target.value)} />
+              <MemField label={tr("Swap")} value={f.swap} onChange={(v) => set("swap", v)} min={0} />
             </div>
             <div className="space-y-2">
-              <Field label={tr("Mémoire (Mo)")} type="number" min={16} step={64} value={f.memory} onChange={(e) => set("memory", e.target.value)} />
+              <MemField label={tr("Mémoire")} value={f.memory} onChange={(v) => set("memory", v)} min={16} />
               <div className="flex flex-wrap gap-1.5">{MEM.map((m) => <button key={m} type="button" onClick={() => set("memory", String(m))} className={`rounded-lg border px-2.5 py-1 text-xs transition ${f.memory === String(m) ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}>{m >= 1024 ? `${m / 1024} Go` : `${m} Mo`}</button>)}</div>
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
@@ -177,7 +178,7 @@ export function CreateLxcWizard({ connId, nodes, onClose }: { connId: number; no
             <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2 text-sm">
               {([
                 [tr("Nom"), `${f.hostname} (#${f.vmid})`], [tr("Nœud"), f.node], [tr("Pool"), f.pool || tr("aucun")], [tr("Modèle"), f.template.replace(/^.*vztmpl\//, "")],
-                [tr("Processeur"), tr("{cores} cœur{p}", { cores: f.cores, p: int(f.cores) > 1 ? "s" : "" })], [tr("Mémoire"), `${f.memory} Mo (swap ${f.swap} Mo)`], [tr("Disque"), tr("{size} Go sur {storage}", { size: f.size, storage: f.storage })],
+                [tr("Processeur"), tr("{cores} cœur{p}", { cores: f.cores, p: int(f.cores) > 1 ? "s" : "" })], [tr("Mémoire"), `${memExact(f.memory)} (swap ${memExact(f.swap)})`], [tr("Disque"), tr("{size} Go sur {storage}", { size: f.size, storage: f.storage })],
                 [tr("Type"), f.unprivileged ? tr("non privilégié") : tr("PRIVILÉGIÉ")], [tr("Imbrication"), f.nesting ? tr("oui") : tr("non")],
                 [tr("Réseau"), f.noNet ? tr("aucune carte") : `${f.bridge} · ${f.ipMode === "dhcp" ? "DHCP" : f.ipMode === "static" ? f.ip : tr("sans IP")}${f.tag ? ` · VLAN ${f.tag}` : ""}${f.firewall ? " · firewall" : ""}`],
                 [tr("Accès root"), [f.password && tr("mot de passe"), f.sshKeys.trim() && tr("clé SSH")].filter(Boolean).join(" + ") || tr("aucun")],

@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Bridge, type HwConfig, type HwDisk, type HwNet, type HwUpdate, type Iso, type StorageInfo } from "../lib/api";
 import { LONG_TASK_SECONDS, runTask } from "../lib/tasks";
-import { bytes, mem } from "../lib/format";
+import { bytes } from "../lib/format";
 import { Modal } from "./Modal";
+import { MemField } from "./MemField";
 import { Field } from "./ui";
 
 import { parseCpu } from "../lib/cpu";
@@ -34,11 +35,11 @@ export function MemoryDialog({ cfg, save, onClose }: Common) {
   const body: HwUpdate = {};
   if (m !== Number(cfg.settings.memory)) body.memory = m;
   if (qemu && !Number.isNaN(b) && b !== Number(cfg.settings.balloon ?? NaN)) body.balloon = b;
-  const ok = Number.isInteger(m) && m >= 16 && Object.keys(body).length > 0 && (!("balloon" in body) || (b >= 0 && b <= m));
+  const ok = Number.isInteger(m) && m >= 16 && m <= 4_194_304 && Object.keys(body).length > 0 && (!qemu || balloon === "" || (b >= 0 && b <= m));
   return (
     <Modal title={tr("Mémoire")} onClose={onClose} busy={busy} error={error} canSubmit={ok} submitLabel={tr("Enregistrer")} onSubmit={() => run(() => save(body))}>
-      <Field label={tr("Mémoire (Mo)")} type="number" min={16} step={256} value={memory} onChange={(e) => setMemory(e.target.value)} hint={Number.isFinite(m) ? `= ${mem(m)}` : undefined} autoFocus />
-      {qemu && <Field label={tr("Mémoire minimale / ballooning (Mo)")} type="number" min={0} value={balloon} onChange={(e) => setBalloon(e.target.value)} hint={tr("0 désactive le ballooning ; doit rester ≤ à la mémoire")} />}
+      <MemField label={tr("Mémoire")} value={memory} onChange={setMemory} min={16} autoFocus />
+      {qemu && <MemField label={tr("Mémoire minimale / ballooning")} value={balloon} onChange={setBalloon} min={0} limit={Number.isFinite(m) ? m : undefined} hint={tr("0 désactive le ballooning ; doit rester ≤ à la mémoire")} />}
     </Modal>
   );
 }
@@ -74,10 +75,10 @@ export function SwapDialog({ cfg, save, onClose }: Common) {
   const [swap, setSwap] = useState(String(cfg.settings.swap ?? 0));
   const { busy, error, run } = useSubmit(onClose);
   const s = num(swap);
-  const ok = Number.isInteger(s) && s >= 0 && s !== Number(cfg.settings.swap ?? 0);
+  const ok = Number.isInteger(s) && s >= 0 && s <= 4_194_304 && s !== Number(cfg.settings.swap ?? 0);
   return (
     <Modal title={tr("Swap")} onClose={onClose} busy={busy} error={error} canSubmit={ok} submitLabel={tr("Enregistrer")} onSubmit={() => run(() => save({ swap: s }))}>
-      <Field label={tr("Swap (Mo)")} type="number" min={0} step={128} value={swap} onChange={(e) => setSwap(e.target.value)} autoFocus />
+      <MemField label={tr("Swap")} value={swap} onChange={setSwap} min={0} autoFocus />
     </Modal>
   );
 }
