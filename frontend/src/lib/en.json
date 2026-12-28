@@ -3312,7 +3312,6 @@
   "dans aucun job planifié": "in no scheduled job",
   "{count} machine(s) sans sauvegarde de moins de {days} j": "{count} machine(s) without a backup newer than {days} d",
   "Voir la liste": "Show list",
-  "Ouvrir les sauvegardes": "Open backups",
   "Certains stockages n'ont pas pu être lus : la liste peut être fausse.": "Some storages could not be read: the list may be wrong.",
   "Sans sauvegarde": "Not backed up",
   "Âge maximal (jours)": "Maximum age (days)",
@@ -3483,5 +3482,10 @@
   "Mettre à jour": "Update",
   "La base est sauvegardée, puis Kaji est reconstruit et redémarré : interface et consoles coupées un court instant. Si la nouvelle version ne répond pas, l'ancienne est remise.": "The database is backed up, then Kaji is rebuilt and restarted: the interface and consoles drop for a moment. If the new version does not respond, the old one is restored.",
   "Nouvelle version de Kaji disponible": "New Kaji version available",
-  "Voir la mise à jour": "View the update"
+  "Voir la mise à jour": "View the update",
+  "la HA bloque ce nœud ({sid}, règle d'affinité de nœud)": "HA blocks this node ({sid}, node-affinity rule)",
+  "la HA bloque ce nœud ({sid}, règle d'affinité entre ressources)": "HA blocks this node ({sid}, resource-affinity rule)",
+  "stockage indisponible : {st}": "storage unavailable: {st}",
+  "La règle HA se modifie dans la page HA : ajoute le nœud à la règle, ou retire la machine de la règle.": "Change the HA rule on the HA page: add the node to the rule, or remove the guest from it.",
+  "La règle HA se modifie dans la page HA : change ou retire la règle d'affinité entre ressources.": "Change the HA rule on the HA page: edit or remove the resource-affinity rule."
 }

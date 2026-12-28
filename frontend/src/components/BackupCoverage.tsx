@@ -1,4 +1,4 @@
-/** Machines sans sauvegarde récente (#625) : avis du tableau de bord et onglet de la page Sauvegardes (cartes empilées, lisibles sur mobile). */
+/** Machines sans sauvegarde récente (#625) : avis et onglet de la page Sauvegardes (cartes empilées, lisibles sur mobile). */
 import { useState } from "react";
 import { useBackupCoverage } from "../lib/backupCoverage";
 import { locale, tr } from "../lib/i18n";
@@ -23,10 +23,9 @@ function Guests({ items }: { items: UncoveredGuest[] }) {
   );
 }
 
-/** Tableau de bord : rien si tout est sauvegardé ou si la requête échoue ; un avis si rien ne permet de conclure. */
-export function BackupCoverageNotice({ connId, onOpen }: { connId: number | null; onOpen?: () => void }) {
+/** Page Sauvegardes, hors onglet « Sans sauvegarde » : rien si tout est sauvegardé ou si la requête échoue ; un avis si rien ne permet de conclure. */
+export function BackupCoverageNotice({ connId, onOpen }: { connId: number; onOpen: () => void }) {
   const { days, query } = useBackupCoverage(connId);
-  const [open, setOpen] = useState(false);
   const items = query.data?.items ?? [];
   if (query.data?.blind) return <Notice kind="warn">{tr("Sauvegardes : lecture impossible (aucun stockage visible ou droits insuffisants). Aucune machine n'est déclarée sans sauvegarde.")}</Notice>;
   if (items.length === 0) return null;
@@ -34,13 +33,9 @@ export function BackupCoverageNotice({ connId, onOpen }: { connId: number | null
     <Notice kind="warn">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">{tr("{count} machine(s) sans sauvegarde de moins de {days} j", { count: items.length, days })}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" className="!px-3 !py-1.5" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tr("Masquer") : tr("Voir la liste")}</Button>
-          {onOpen && <Button variant="ghost" className="!px-3 !py-1.5" onClick={() => { try { sessionStorage.setItem("kaji.backupsTab", "coverage"); } catch { /* ignoré */ } onOpen(); }}>{tr("Ouvrir les sauvegardes")}</Button>}
-        </div>
+        <Button variant="ghost" className="!px-3 !py-1.5" onClick={onOpen}>{tr("Voir la liste")}</Button>
       </div>
       {!query.data?.complete && <p className="mt-1 text-xs">{tr("Certains stockages n'ont pas pu être lus : la liste peut être fausse.")}</p>}
-      {open && <div className="mt-2 max-h-72 overflow-y-auto"><Guests items={items} /></div>}
     </Notice>
   );
 }

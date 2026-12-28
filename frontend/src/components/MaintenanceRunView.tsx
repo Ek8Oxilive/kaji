@@ -1,6 +1,7 @@
 /** Suivi d'une maintenance : phase, état, barre de progression et une ligne par machine (statut, destination, détail). */
 import type { MaintenanceRun } from "../lib/types/maintenance";
 import { itemLabel, statusLabel } from "../lib/maintenance";
+import { maintenanceReason } from "../lib/migration";
 import { tr } from "../lib/i18n";
 
 const DONE = new Set(["moved", "returned", "stayed", "failed"]);
@@ -20,7 +21,7 @@ export function MaintenanceRunView({ run }: { run: MaintenanceRun }) {
       <ul className="divide-y divide-line/60">{run.items.map((i) => (
         <li key={i.vmid} className="py-1.5">
           <span className="break-words font-medium">{i.name ?? `#${i.vmid}`}</span>{" "}<span className="text-muted">#{i.vmid} · {i.type === "qemu" ? "VM" : "LXC"}</span>
-          <p className={tone(i.status)}>{itemLabel(i.status)}{i.target ? ` → ${i.target}` : ""}{i.detail ? <span className="break-words text-muted"> · {i.detail}</span> : null}</p>
+          <p className={tone(i.status)}>{itemLabel(i.status)}{i.target ? ` → ${i.target}` : ""}{i.detail ? <span className="break-words text-muted"> · {maintenanceReason(i.detail)}</span> : null}</p>
         </li>))}
       </ul>
     </div>

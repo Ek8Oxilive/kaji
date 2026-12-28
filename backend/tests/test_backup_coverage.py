@@ -1,6 +1,7 @@
 """VM et conteneurs sans sauvegarde récente (#625) : faux Proxmox strict (méthode et paramètres exacts), liste, périmètre, alerte, fuites."""
 import asyncio
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -261,3 +262,9 @@ def test_offline_node_is_not_taken_for_a_cluster_without_storage(client, cid):
     ST["res"].append({"type": "node", "node": "n3", "status": "offline"})
     r = get(client, cid).json()
     assert r["items"] == [] and r["blind"] and not r["no_storage"]
+
+
+def test_notice_lives_on_the_backups_page_not_the_dashboard():
+    src = Path(__file__).resolve().parents[2] / "frontend" / "src" / "pages"
+    assert "BackupCoverage" not in (src / "Dashboard.tsx").read_text(encoding="utf-8")
+    assert '{tab !== "coverage" && <BackupCoverageNotice ' in (src / "Sauvegardes.tsx").read_text(encoding="utf-8")

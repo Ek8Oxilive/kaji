@@ -1,7 +1,6 @@
 import { useWitness } from "../lib/useWitness";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { BackupCoverageNotice } from "../components/BackupCoverage";
 import { CloneDialog } from "../components/CloneDialog";
 import { CommandPalette, type Command } from "../components/CommandPalette";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -216,7 +215,6 @@ export function Dashboard({ restricted = false, onGoConnections, onOpenGuest, on
       <KajiUpdateNotice onOpen={() => onNavigatePage?.("updates")} />
       {!restricted && <UpdatesNotice connId={id} onOpen={() => onNavigatePage?.("updates")} />}
       {!restricted && <RestoreTestNotice connId={id} failures onOpen={() => onNavigatePage?.("backups")} />}
-      <BackupCoverageNotice connId={id} onOpen={restricted ? undefined : () => onNavigatePage?.("backups")} />
       {err && !problem && <Notice kind="error">{(err as Error).message} — <button className="underline" onClick={() => { status.refetch(); nodes.refetch(); guests.refetch(); }}>{tr("réessayer")}</button></Notice>}
 
       {(() => {
