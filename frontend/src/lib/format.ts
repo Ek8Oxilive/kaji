@@ -29,3 +29,10 @@ export function mem(mb: number | string | null | undefined): string {
   const [mbU, gbU] = getLang() === "en" ? ["MB", "GB"] : ["Mo", "Go"];
   return n >= 1024 ? `${(n / 1024).toFixed(n % 1024 ? 1 : 0)} ${gbU}` : `${n} ${mbU}`;
 }
+
+/** Récapitulatif d'une mémoire saisie (Mio) : en Go quand le compte tombe juste au quart de Go, sinon en Mo ; jamais arrondie. */
+export function memExact(mio: number | string): string {
+  const n = Number(mio), en = getLang() === "en";
+  if (n < 1024 || n % 256) return `${n} ${en ? "MB" : "Mo"}`;
+  return en ? `${n / 1024} GB` : `${String(n / 1024).replace(".", ",")} Go`;
+}

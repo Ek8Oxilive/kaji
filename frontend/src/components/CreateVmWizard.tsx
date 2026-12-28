@@ -2,9 +2,10 @@ import { useWitness } from "../lib/useWitness";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Bridge, type Iso, type NodeInfo, type StorageInfo, type VmCreateBody } from "../lib/api";
-import { bytes } from "../lib/format";
+import { bytes, memExact } from "../lib/format";
 import { runTask, WARN_SUFFIX } from "../lib/tasks";
 import { useSubmit } from "./HardwareDialogs";
+import { MemField } from "./MemField";
 import { PoolField } from "./PoolField";
 import { useToast } from "./Toast";
 import { Button, Field, Notice } from "./ui";
@@ -70,7 +71,7 @@ export function CreateVmWizard({ connId, nodes, onClose }: { connId: number; nod
   const win11 = f.ostype === "win11";
   const valid = [
     /^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(f.name) && !!f.node && Number.isInteger(int(f.vmid)) && int(f.vmid) >= 100,
-    int(f.cores) >= 1 && int(f.sockets) >= 1 && int(f.memory) >= 16 && /^[A-Za-z0-9_-]{1,40}$/.test(f.cpu)
+    int(f.cores) >= 1 && int(f.sockets) >= 1 && int(f.memory) >= 16 && int(f.memory) <= 4_194_304 && /^[A-Za-z0-9_-]{1,40}$/.test(f.cpu)
       && (f.noDisk ? !win11 : !!f.storage && int(f.size) >= 1 && int(f.size) <= 65536),
     f.noNet || (/^[A-Za-z0-9_.-]{1,15}$/.test(f.bridge) && (f.tag.trim() === "" || (int(f.tag) >= 1 && int(f.tag) <= 4094))),
     true,
@@ -125,7 +126,7 @@ export function CreateVmWizard({ connId, nodes, onClose }: { connId: number; nod
               <Field label={tr("Sockets")} type="number" min={1} max={8} value={f.sockets} onChange={(e) => set("sockets", e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Field label={tr("Mémoire (Mo)")} type="number" min={16} step={256} value={f.memory} onChange={(e) => set("memory", e.target.value)} />
+              <MemField label={tr("Mémoire")} value={f.memory} onChange={(v) => set("memory", v)} min={16} />
               <div className="flex flex-wrap gap-1.5">{MEM.map((m) => <button key={m} type="button" onClick={() => set("memory", String(m))} className={`rounded-lg border px-2.5 py-1 text-xs transition ${f.memory === String(m) ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}>{m >= 1024 ? `${m / 1024} Go` : `${m} Mo`}</button>)}</div>
             </div>
             <Field label={tr("Type de CPU")} list="wiz-cpu" value={f.cpu} onChange={(e) => set("cpu", e.target.value)} />
@@ -170,7 +171,7 @@ export function CreateVmWizard({ connId, nodes, onClose }: { connId: number; nod
             <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2 text-sm">
               {([
                 [tr("Nom"), `${f.name} (#${f.vmid})`], [tr("Nœud"), f.node], [tr("Pool"), f.pool || tr("aucun")], [tr("Système"), tr(OS.find(([v]) => v === f.ostype)?.[1] ?? f.ostype)],
-                [tr("Processeur"), `${int(f.cores) * int(f.sockets)} vCPU (${f.sockets} × ${f.cores}) · ${f.cpu}`], [tr("Mémoire"), `${f.memory} Mo`],
+                [tr("Processeur"), `${int(f.cores) * int(f.sockets)} vCPU (${f.sockets} × ${f.cores}) · ${f.cpu}`], [tr("Mémoire"), memExact(f.memory)],
                 [tr("Disque"), f.noDisk ? tr("aucun") : tr("{size} Go sur {storage}", { size: f.size, storage: f.storage })], ["ISO", f.iso || tr("aucune")],
                 [tr("Réseau"), f.noNet ? tr("aucune carte") : `${f.model} sur ${f.bridge}${f.tag ? ` · VLAN ${f.tag}` : ""}${f.firewall ? " · firewall" : ""}`],
               ] as const).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}
