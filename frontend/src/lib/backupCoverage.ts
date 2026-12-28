@@ -1,4 +1,4 @@
-/** VM et conteneurs sans sauvegarde récente (#625) : requête partagée par le tableau de bord et la page Sauvegardes ; âge maximal choisi gardé dans le navigateur. */
+/** VM et conteneurs sans sauvegarde récente (#625) : requête partagée par l'avis et l'onglet de la page Sauvegardes ; âge maximal choisi gardé dans le navigateur. */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "./api";
