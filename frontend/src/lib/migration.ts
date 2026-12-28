@@ -2,7 +2,7 @@
 import type { MigratePreflight } from "./api";
 import { tr } from "./i18n";
 
-export type Preflight = MigratePreflight & { local_cdroms?: string[]; bind_mounts?: string[]; devices?: string[] };
+export type Preflight = MigratePreflight & { local_cdroms?: string[]; bind_mounts?: string[]; devices?: string[]; ha_blocks?: Record<string, string[]> };
 
 /** Blocage quel que soit le nœud de destination et l'état de la machine. */
 export function hardBlock(p: Preflight): string | null {

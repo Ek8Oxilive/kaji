@@ -30,7 +30,7 @@ def guest(vmid, node="a", gtype="qemu", status="running", mem=GIB, **extra):
 def reset():
     WRITES.clear(); ST.clear()
     ST.update(nodes={"a": 0, "b": 0, "c": 0}, offline=set(), quorate=1, guests={}, config={}, pre={}, polls={}, fail=set(), hold=False,
-              tasks={}, n=0, ignore_move=set())
+              tasks={}, n=0, ignore_move=set(), rules={}, ha={}, stale_preflight=False, rule_refused=False)
 
 
 def add(*guests):
@@ -47,6 +47,24 @@ def _handler(request: httpx.Request) -> httpx.Response:
     p = request.url.path.removeprefix("/api2/json")
     ok = lambda data: httpx.Response(200, json={"data": data})      # noqa: E731
     parts = p.strip("/").split("/")
+    if request.method == "PUT" and p.startswith("/cluster/ha/rules/"):
+        data = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        WRITES.append(("PUT", p, dict(data)))
+        if ST["rule_refused"]:
+            return httpx.Response(500, json={"data": None})
+        r = ST["rules"][parts[3]]
+        assert data.pop("type") == r["type"] and data.pop("digest") == r["digest"]
+        assert set(data) <= {"disable", "delete", "nodes", "strict"}
+        if data.get("disable") == "0":                       # comme Proxmox 9 : `disable=0` est jeté sans rien changer
+            del data["disable"]
+        if data.pop("delete", None) == "disable":
+            r.pop("disable", None)
+        r.update({k: v if k == "nodes" else int(v) for k, v in data.items()})
+        return ok(None)
+    if p == "/cluster/ha/rules":
+        return ok([dict(r) for r in ST["rules"].values()])
+    if p == "/cluster/ha/resources":
+        return ok([{"sid": sid, "type": sid[:2], "state": "started", "failback": int(f)} for sid, f in ST["ha"].items()])
     if request.method == "DELETE":
         WRITES.append(("DELETE", p, {}))
         ST["tasks"][parts[3]].update(status="stopped", exitstatus="interrupted by signal")
@@ -85,16 +103,34 @@ def _handler(request: httpx.Request) -> httpx.Response:
     vmid = int(parts[3])
     if parts[4] == "migrate":
         pre = {"allowed_nodes": [n for n in ST["nodes"] if n != parts[1]], "running": 1, "local_disks": [], "local_resources": []}
-        return ok({**pre, **ST["pre"].get(vmid, {})})
+        return ok({**pre, **ha_preflight(vmid, parts[1], pre["allowed_nodes"]), **ST["pre"].get(vmid, {})})
     if parts[4] == "config":
         return ok(ST["config"].get(vmid, {"rootfs": "nfs:subvol-x,size=4G"}))
     return httpx.Response(501, json={"data": None})
+
+
+def ha_preflight(vmid: int, source: str, others: list[str]) -> dict:
+    """Comme Proxmox 9 : une règle de nœud active ne laisse migrer que vers les nœuds en ligne de priorité la plus haute (tous les nœuds si elle n'est pas stricte, à priorité -1)."""
+    sid = f"vm:{vmid}"
+    for r in ST["rules"].values():
+        if sid not in r["resources"].split(",") or (r.get("disable") and not ST["stale_preflight"]):
+            continue
+        prio = {n.partition(":")[0]: int(n.partition(":")[2] or 0) for n in r["nodes"].split(",")}
+        if not r.get("strict"):
+            for n in ST["nodes"]:
+                prio.setdefault(n, -1)
+        online = {n: v for n, v in prio.items() if n not in ST["offline"]}
+        best = {n for n, v in online.items() if v == max(online.values(), default=0)}
+        block = {"blocking-ha-resources": [{"sid": sid, "cause": "node-affinity"}]}
+        return {"allowed_nodes": [n for n in others if n in best], "not_allowed_nodes": {n: block for n in others if n not in best}}
+    return {}
 
 
 @pytest.fixture
 def lab(client, monkeypatch):
     reset()
     monkeypatch.setattr(maintenance, "POLL", 0.01)
+    monkeypatch.setattr(maintenance, "CRM_ROUND", 0.02)
     monkeypatch.setattr(maintenance, "ARRIVAL_SECONDS", 0.2)
     app.dependency_overrides[get_client_factory] = lambda: (lambda **kw: ProxmoxClient(**kw, transport=httpx.MockTransport(_handler)))
     client.post("/api/auth/setup", json={"username": "admin", "password": PWD})
@@ -529,3 +565,204 @@ def test_deleting_the_connection_forgets_its_maintenance(lab):
     assert c.delete(base).status_code == 204
     with Session(get_engine()) as db:
         assert not db.scalars(select(MaintenanceRun)).all() and not db.scalars(select(MaintenanceItem)).all()
+
+
+# ---------- règles HA d'affinité de nœud mises de côté ----------
+
+def ha_cluster(witness=False, strict=1, failback=True, disable=0):
+    """Comme le cluster d'Enzo : a (priorité 2) et b (priorité 1), c le témoin ou un nœud normal."""
+    ST["rules"] = {"prefere-a": {"rule": "prefere-a", "type": "node-affinity", "resources": "vm:100", "nodes": "a:2,b:1", "strict": strict, "digest": "d1"}}
+    if disable:
+        ST["rules"]["prefere-a"]["disable"] = 1
+    ST["ha"] = {"vm:100": failback}
+    add(guest(100, hastate="started"))
+
+
+def rule():
+    return ST["rules"]["prefere-a"]
+
+
+def rule_writes():
+    return [d for m, p, d in WRITES if m == "PUT"]
+
+
+def suspended(c):
+    return c.get("/api/ha-suspensions").json()["items"]
+
+
+def name_witness(c, base):
+    assert c.put(f"{base}/witness-nodes/c", json={"confirm": True}).status_code == 200
+
+
+def test_plan_lists_the_rules_and_writes_nothing(lab):
+    c, base = lab
+    ha_cluster()
+    p = plan(c, base, target="b")
+    assert p["ha_rules"] == [{"rule": "prefere-a", "mode": "disable", "resources": ["vm:100"], "vmids": [100], "nodes": []}]
+    assert by_vmid(p)[100]["target"] == "b" and spec.WARN_RULES_OFF in p["warnings"] and not WRITES and not suspended(c)
+
+
+def test_rule_is_disabled_before_the_move_and_reenabled_only_after_the_return(lab):
+    c, base = lab
+    ha_cluster()
+    assert enter(c, base, target="b").status_code == 409 and not WRITES          # sans `accept_rules`
+    assert enter(c, base, target="b", accept_rules=True).status_code == 202
+    run = until(c, base, "ok")
+    assert [m for m, _, _ in WRITES] == ["PUT", "POST"] and rule()["disable"] == 1
+    assert [(x["rule"], x["expected"], x["node"]) for x in suspended(c)] == [("prefere-a", True, "a")]
+    WRITES.clear()
+    assert c.post(f"{base}/maintenance/{run['id']}/restore", json=GO).status_code == 202
+    assert until(c, base, "ok")["closed"]
+    assert [(m, d.get("delete")) for m, _, d in WRITES] == [("POST", None), ("PUT", "disable")]
+    assert "disable" not in rule() and not suspended(c)
+    with Session(get_engine()) as db:
+        assert [a.action for a in db.scalars(select(AuditLog).where(AuditLog.action.like("ha-affinity-%")))] == ["ha-affinity-suspend", "ha-affinity-restore"]
+
+
+def test_with_a_witness_the_rule_is_narrowed_instead_and_put_back_exactly(lab):
+    c, base = lab
+    ha_cluster(witness=True, strict=0)
+    name_witness(c, base)
+    p = plan(c, base)
+    assert p["ha_rules"][0]["mode"] == "restrict" and p["ha_rules"][0]["nodes"] == ["a", "b"] and spec.WARN_RULES_RESTRICT in p["warnings"]
+    assert enter(c, base, accept_rules=True).status_code == 202
+    run = until(c, base, "ok")
+    assert (rule()["nodes"], rule()["strict"], rule().get("disable")) == ("a,b", 1, None) and ST["guests"][100]["node"] == "b"
+    c.post(f"{base}/maintenance/{run['id']}/restore", json=GO)
+    until(c, base, "ok")
+    assert (rule()["nodes"], rule()["strict"]) == ("a:2,b:1", 0) and not suspended(c)
+
+
+def test_a_rule_already_disabled_is_never_reenabled(lab):
+    c, base = lab
+    ha_cluster(disable=1)
+    ST["pre"][100] = {}
+    run = enter(c, base, target="b").json()
+    until(c, base, "ok")
+    c.post(f"{base}/maintenance/{run['id']}/restore", json=GO)
+    until(c, base, "ok")
+    assert rule()["disable"] == 1 and not rule_writes() and not suspended(c)
+
+
+def test_resource_affinity_is_never_touched(lab):
+    c, base = lab
+    ha_cluster()
+    ST["pre"][100] = {"allowed_nodes": [], "not_allowed_nodes": {"b": {"blocking-ha-resources": [{"sid": "vm:101", "cause": "resource-affinity"}]}}}
+    p = plan(c, base, target="b")
+    assert by_vmid(p)[100]["target"] is None and p["ha_rules"] == [] and not WRITES
+
+
+def test_another_refusal_on_the_same_node_keeps_the_rule(lab):
+    c, base = lab
+    ha_cluster()
+    ST["pre"][100] = {"allowed_nodes": [], "not_allowed_nodes": {"b": {"blocking-ha-resources": [{"sid": "vm:100", "cause": "node-affinity"}], "unavailable_storages": ["x"]}}}
+    assert plan(c, base, target="b")["ha_rules"] == [] and not WRITES
+
+
+def test_a_rule_holding_a_protected_machine_is_left_alone(lab, monkeypatch):
+    c, base = lab
+    ha_cluster()
+    rule()["resources"] = "vm:100,ct:116"
+    ST["ha"]["ct:116"] = True
+    monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "116")
+    p = plan(c, base, target="b")
+    assert by_vmid(p)[100]["reason"] == spec.PROTECTED_RULE and p["ha_rules"] == []
+
+
+def test_the_plan_is_checked_again_after_the_change_before_migrating(lab):
+    c, base = lab
+    ha_cluster()
+    ST["stale_preflight"] = True                                  # Proxmox refuse encore après la désactivation
+    assert enter(c, base, target="b", accept_rules=True).status_code == 202
+    run = until(c, base, "failed")
+    assert not posts() and items(run)[100]["status"] == "failed"
+    time.sleep(0.05)
+    assert "disable" not in rule() and not suspended(c)           # rien n'a bougé : la règle est remise tout de suite
+
+
+def test_a_refused_rule_write_stops_before_any_migration(lab):
+    c, base = lab
+    ha_cluster()
+    ST["rule_refused"] = True
+    enter(c, base, target="b", accept_rules=True)
+    run = until(c, base, "failed")
+    assert not posts() and not suspended(c) and "disable" not in rule() and run["error"]
+
+
+def test_stop_and_restart_leave_a_loud_reminder_and_the_button_puts_it_back(lab):
+    c, base = lab
+    ha_cluster()
+    ST["hold"] = True
+    run = enter(c, base, target="b", accept_rules=True).json()
+    for _ in range(500):
+        if posts():
+            break
+        time.sleep(0.01)
+    url = f"{base}/ha-suspensions/{suspended(c)[0]['id']}/restore"
+    assert c.post(url, json={"confirm": True}).status_code == 409            # la maintenance travaille
+    c.post(f"{base}/maintenance/{run['id']}/stop")
+    until(c, base, "stopped")
+    [x] = suspended(c)
+    assert not x["expected"] and rule()["disable"] == 1
+    assert c.post(url, json={}).status_code == 400 and rule()["disable"] == 1
+    assert c.post(url, json={"confirm": True}).status_code == 200
+    assert "disable" not in rule() and not suspended(c)
+
+
+@pytest.mark.parametrize("failback", [True, False])
+def test_closing_without_return_reenables_only_if_nothing_would_move(lab, failback):
+    c, base = lab
+    ha_cluster(failback=failback)
+    run = enter(c, base, target="b", accept_rules=True).json()
+    until(c, base, "ok")
+    assert c.post(f"{base}/maintenance/{run['id']}/close", json={"confirm": True, "type_name": "a"}).status_code == 200
+    if failback:
+        [x] = suspended(c)
+        assert x["error"] and not x["expected"] and rule()["disable"] == 1
+    else:
+        assert not suspended(c) and "disable" not in rule()
+
+
+def test_machines_already_brought_back_by_ha_still_get_their_rule_back(lab):
+    c, base = lab
+    ha_cluster()
+    run = enter(c, base, target="b", accept_rules=True).json()
+    until(c, base, "ok")
+    ST["guests"][100]["node"] = "a"
+    WRITES.clear()
+    c.post(f"{base}/maintenance/{run['id']}/restore", json=GO)
+    assert until(c, base, "ok")["closed"] and not posts() and "disable" not in rule()
+
+
+def test_a_failed_reenable_keeps_the_maintenance_open_and_is_retried(lab):
+    c, base = lab
+    ha_cluster()
+    run = enter(c, base, target="b", accept_rules=True).json()
+    until(c, base, "ok")
+    ST["rule_refused"] = True
+    c.post(f"{base}/maintenance/{run['id']}/restore", json=GO)
+    failed = until(c, base, "failed")
+    assert failed["error"] == maintenance.RULES_LEFT and not failed["closed"] and suspended(c)[0]["error"]
+    ST["rule_refused"] = False
+    assert c.post(f"{base}/maintenance/{run['id']}/restore", json=GO).status_code == 202
+    assert until(c, base, "ok")["closed"] and not suspended(c)
+
+
+def test_a_rule_changed_meanwhile_is_not_overwritten(lab):
+    c, base = lab
+    ha_cluster(witness=True)
+    name_witness(c, base)
+    run = enter(c, base, accept_rules=True).json()
+    until(c, base, "ok")
+    rule()["nodes"] = "a,b,c"
+    c.post(f"{base}/maintenance/{run['id']}/restore", json=GO)
+    until(c, base, "failed")
+    assert rule()["nodes"] == "a,b,c" and suspended(c)[0]["error"] == "la règle a été modifiée entre-temps : Kaji ne l'écrase pas tout seul"
+
+
+@pytest.mark.parametrize("role", ["operator", "viewer"])
+def test_only_an_administrator_puts_a_rule_back(lab, role):
+    c, base = lab
+    assert c.post("/api/kaji-users", json={"username": role, "password": PWD, "role": role}).status_code in (200, 201)
+    c.post("/api/auth/logout"); c.post("/api/auth/login", json={"username": role, "password": PWD})
+    assert c.post(f"{base}/ha-suspensions/1/restore", json={"confirm": True}).status_code == 403

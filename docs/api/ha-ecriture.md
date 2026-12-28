@@ -27,6 +27,8 @@ Chaque corps accepte aussi les **verrous** : `confirm`, `acknowledge_live`, `ack
 Machine inconnue ou de mauvais type (404), modèle (422), déjà en HA (409) ; ressource ou règle inconnue (404) ; règle au nom déjà pris (409) ; ressources d'une règle absentes de la HA (422) ; nœuds inconnus (422) ; type de règle non modifiable (422) ; `resource-affinity` : `affinity` obligatoire, au moins 2 ressources, ni `nodes` ni `strict` ; nœud cible inconnu, hors ligne ou égal au nœud actuel ; retrait d'une ressource encore citée par une règle (409, aucune règle n'est modifiée en douce).
 Champs en liste blanche ; **commentaires : ASCII imprimable seulement** (500 caractères max.) : constaté en réel, Proxmox altère les accents d'un commentaire de règle HA (« è » revient en `U+FFFD`), Kaji refuse donc ces caractères (422) ; un champ inconnu n'est jamais transmis. Après chaque écriture, l'état est **relu** : si Proxmox ne l'a pas appliqué, 502.
 
+Réactiver une règle : Proxmox 9 ignore `disable=0` sans le dire ; Kaji envoie donc `delete=disable` quand le corps contient `disable: false`.
+
 ## Audit
 Actions `ha-resource-create|update|delete`, `ha-rule-create|update|delete`, `ha-migrate`, `ha-relocate`, refus compris. Le commentaire n'est jamais copié dans l'audit (« défini »).
 

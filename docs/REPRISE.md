@@ -15,6 +15,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 - Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574, #612, #614, la page Compte, #619 à #623, #625 (sans sauvegarde), #631, #637, #638 (vieux snapshots), #639 et les dépendances : **à déployer** (`restart tls`).
 
 ## Reste, et qui peut le faire
+**Règles HA pendant maintenance et mise à jour** (`docs/api/maintenance.md`) : codé, jamais essayé sur un vrai cluster ; essai à faire avec l'accord d'Enzo.
 **Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : aucune erreur HTTP ni console, affichage corrigé (#604). Aucune écriture rejouée.
 
 **Accordé par Enzo (24/12)** : maintenance (#631), mise à jour du cluster (#635), rapport de santé, capacité (#627), « sans sauvegarde » (#625) et test de restauration (#637) codés, **à voir en réel** puis captures. Toute autre idée : la lui proposer d'abord.

@@ -363,7 +363,7 @@ def test_failed_drain_stops_everything_then_resumes_it(env):
     env.m.fail_drain = None
     go(env)
     run = run_engine(env)
-    assert run["wait"] == "upgrade" and ("resume", "n1", {"accept_running": True, "accept_remaining": True}) in env.m.calls
+    assert run["wait"] == "upgrade" and ("resume", "n1", {"accept_running": True, "accept_remaining": True, "accept_rules": True}) in env.m.calls
 
 
 def test_reboot_timeout_never_sends_a_second_reboot(env, monkeypatch):
@@ -497,3 +497,16 @@ def test_background_task_really_runs(client, monkeypatch):
         assert (run["status"], run["wait"]) == ("waiting", "upgrade"), run
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("mode,code", [("disable", "ha_rules_off"), ("restrict", "ha_rules_restrict")])
+def test_checks_announce_the_ha_rules_that_will_be_set_aside(env, mode, code):
+    STATE["guests"] = [guest()]
+    original = env.m.build_plan
+
+    async def plan(db, factory, conn_id, node, **kw):
+        return {**await original(db, factory, conn_id, node), "ha_rules": [{"rule": "prefere-n1", "mode": mode, "resources": ["vm:200"]}] if node == "n1" else []}
+
+    env.m.build_plan = plan
+    found = [c for c in checks(env)["checks"] if c["code"] == code]
+    assert [(c["level"], c["node"], c["detail"]) for c in found] == [("warn", "n1", "prefere-n1 (vm:200)")]

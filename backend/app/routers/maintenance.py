@@ -23,6 +23,7 @@ class EnterBody(BaseModel):
     type_name: str | None = Field(default=None, max_length=80)
     accept_running: bool = False
     accept_remaining: bool = False
+    accept_rules: bool = False
     with_local_disks: bool = True
     target: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$", description="Nœud de destination unique (sinon réparti)")
 
@@ -39,6 +40,7 @@ class ResumeBody(BaseModel):
     confirm: bool = False
     accept_running: bool = False
     accept_remaining: bool = False
+    accept_rules: bool = False
 
 
 class CloseBody(BaseModel):
@@ -83,7 +85,8 @@ async def enter(body: EnterBody, response: Response, conn_id: int, node: str = P
             return await maintenance.build_plan(db, factory, conn_id, node, with_local_disks=body.with_local_disks, target=body.target)
         guard.confirmed(body.confirm, body.type_name, node)
         run = await maintenance.start_drain(db, factory, conn_id, node, user.username, with_local_disks=body.with_local_disks, target=body.target,
-                                            accept_running=body.accept_running, accept_remaining=body.accept_remaining)
+                                            accept_running=body.accept_running, accept_remaining=body.accept_remaining,
+                                            accept_rules=body.accept_rules)
     response.status_code = 202
     return maintenance.shape_run(db, run)
 
@@ -102,7 +105,8 @@ async def resume(body: ResumeBody, conn_id: int, run_id: int, db: Session = Depe
     with _Guard(db, user, conn_id, "resume", f"maintenance/{run_id}") as guard:
         run = maintenance.get_run(db, conn_id, run_id)
         guard.confirmed(body.confirm)
-        run = await maintenance.resume(db, factory, run, user.username, accept_running=body.accept_running, accept_remaining=body.accept_remaining)
+        run = await maintenance.resume(db, factory, run, user.username, accept_running=body.accept_running, accept_remaining=body.accept_remaining,
+                                       accept_rules=body.accept_rules)
     return maintenance.shape_run(db, run)
 
 
@@ -121,10 +125,12 @@ async def restore(body: ExitBody, response: Response, conn_id: int, run_id: int,
 
 
 @router.post("/maintenance/{run_id}/close")
-async def close(body: CloseBody, conn_id: int, run_id: int, db: Session = Depends(get_db), user: AdminUser = Depends(current_user)):
+async def close(body: CloseBody, conn_id: int, run_id: int, db: Session = Depends(get_db), factory: Factory = Depends(get_client_factory),
+                user: AdminUser = Depends(current_user)):
     """Quitte la maintenance sans remettre les machines."""
     with _Guard(db, user, conn_id, "close", f"maintenance/{run_id}") as guard:
         run = maintenance.get_run(db, conn_id, run_id)
         guard.confirmed(body.confirm, body.type_name, run.node)
         run = maintenance.close_run(db, run, user.username)
+    await maintenance.release(db, factory, run, user.username)
     return maintenance.shape_run(db, run)

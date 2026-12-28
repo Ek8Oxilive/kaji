@@ -1,3 +1,4 @@
+import { HaSuspendedBanner } from "./components/HaSuspendedBanner";
 import { ToastProvider } from "./components/Toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -146,6 +147,7 @@ export default function App() {
   return (
     <ToastProvider>
       <Layout page={page} onNavigate={(p) => go(pageHash(p))} onLogout={logout} restricted={restricted}>
+        {!restricted && <HaSuspendedBanner admin={me.data?.role === "admin"} />}
         <Suspense fallback={<p role="status">{tr("Chargement…")}</p>}>
           {route.page === "machine" ? <Machine params={route.params} go={go} onGoConnections={goConnections} />
             : route.page === "node" && !restricted ? <NodePage params={route.params} go={go} onGoConnections={goConnections} />

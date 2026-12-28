@@ -17,6 +17,11 @@ NO_NODE = "aucun autre nœud ne peut l'accueillir (stockage, HA, droits ou nœud
 NO_STORAGE = "stockage local absent ou trop plein sur les autres nœuds"
 NO_RAM = "pas assez de mémoire libre sur les autres nœuds"
 
+PROTECTED_RULE = "règle d'affinité HA qui contient une machine protégée par Kaji : il ne la modifie pas"
+
+WARN_RULES_OFF = "Des règles d'affinité HA seront désactivées le temps de la maintenance, puis réactivées après le retour des machines. Pendant ce temps, la HA peut placer leurs machines sur n'importe quel nœud en cas de panne"
+WARN_RULES_RESTRICT = "Des règles d'affinité HA seront assouplies le temps de la maintenance (tous les nœuds sauf le témoin, sans priorité), puis remises telles quelles après le retour des machines"
+
 NOT_QUORATE = "Le cluster n'a pas le quorum : aucune migration possible"
 NO_TARGET = "Aucun autre nœud en ligne ne peut accueillir de machines"
 BAD_TARGET = "Nœud de destination invalide : il doit être en ligne, différent et ne pas être un témoin"

@@ -8,15 +8,15 @@ export const maintenanceKey = (connId: number | null) => ["maintenance", connId]
 const root = (connId: number) => `/api/connections/${connId}`;
 const post = <T,>(path: string, body: unknown) => api<T>(path, { method: "POST", body });
 
-export type StartOptions = { with_local_disks: boolean; target: string | null; accept_running: boolean; accept_remaining: boolean };
+export type StartOptions = { with_local_disks: boolean; target: string | null; accept_running: boolean; accept_remaining: boolean; accept_rules: boolean };
 
 export const maintenanceApi = {
   planStart: (c: number, node: string, o: Pick<StartOptions, "with_local_disks" | "target">) =>
-    post<MaintenancePlan>(`${root(c)}/nodes/${encodeURIComponent(node)}/maintenance`, { dry_run: true, confirm: false, type_name: "", accept_running: false, accept_remaining: false, ...o }),
+    post<MaintenancePlan>(`${root(c)}/nodes/${encodeURIComponent(node)}/maintenance`, { dry_run: true, confirm: false, type_name: "", accept_running: false, accept_remaining: false, accept_rules: false, ...o }),
   start: (c: number, node: string, o: StartOptions & { type_name: string }) =>
     post<MaintenanceRun>(`${root(c)}/nodes/${encodeURIComponent(node)}/maintenance`, { dry_run: false, confirm: true, ...o }),
   stop: (c: number, id: number) => post<MaintenanceRun>(`${root(c)}/maintenance/${id}/stop`, {}),
-  resume: (c: number, id: number, accept_running: boolean, accept_remaining: boolean) => post<MaintenanceRun>(`${root(c)}/maintenance/${id}/resume`, { confirm: true, accept_running, accept_remaining }),
+  resume: (c: number, id: number, accept_running: boolean, accept_remaining: boolean, accept_rules: boolean) => post<MaintenanceRun>(`${root(c)}/maintenance/${id}/resume`, { confirm: true, accept_running, accept_remaining, accept_rules }),
   planRestore: (c: number, id: number, node: string) => post<MaintenancePlan>(`${root(c)}/maintenance/${id}/restore`, { dry_run: true, confirm: false, type_name: node, accept_running: false, accept_remaining: false }),
   restore: (c: number, id: number, node: string, accept_running: boolean, accept_remaining: boolean) => post<MaintenanceRun>(`${root(c)}/maintenance/${id}/restore`, { dry_run: false, confirm: true, type_name: node, accept_running, accept_remaining }),
   close: (c: number, id: number, node: string) => post<MaintenanceRun>(`${root(c)}/maintenance/${id}/close`, { confirm: true, type_name: node }),
@@ -38,7 +38,7 @@ export const useMaintenanceNode = (connId: number | null): string | null => useM
 
 export function useRefreshMaintenance(connId: number) {
   const qc = useQueryClient();
-  return () => { for (const key of [maintenanceKey(connId), ["guests", connId], ["cluster", connId], ["taskbar", connId]]) void qc.invalidateQueries({ queryKey: key }); };
+  return () => { for (const key of [maintenanceKey(connId), ["guests", connId], ["cluster", connId], ["taskbar", connId], ["ha-suspensions"]]) void qc.invalidateQueries({ queryKey: key }); };
 }
 
 export const itemLabel = (s: string) => ({

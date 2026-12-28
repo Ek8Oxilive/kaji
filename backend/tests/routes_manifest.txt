@@ -203,6 +203,7 @@ GET /api/connections/{conn_id}/updates
 GET /api/connections/{conn_id}/witness-nodes
 GET /api/dashboards
 GET /api/glpi
+GET /api/ha-suspensions
 GET /api/health
 GET /api/kaji-update
 GET /api/kaji-users
@@ -301,6 +302,7 @@ POST /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/snapshots/{name}/ro
 POST /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/spice
 POST /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/template
 POST /api/connections/{conn_id}/guests/{node}/{gtype}/{vmid}/{action}
+POST /api/connections/{conn_id}/ha-suspensions/{row_id}/restore
 POST /api/connections/{conn_id}/ha/resources
 POST /api/connections/{conn_id}/ha/resources/{sid}/migrate
 POST /api/connections/{conn_id}/ha/resources/{sid}/relocate

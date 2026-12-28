@@ -437,6 +437,28 @@ class MaintenanceItem(Base):
     upid: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+class HaRuleSuspension(Base):
+    """Règle HA `node-affinity` mise de côté par Kaji le temps d'une maintenance (`app/affinity.py`) : la ligne reste « en attente » tant que `restored_at` est
+    vide. Écrite AVANT d'écrire chez Proxmox. Seules ces règles-là sont remises ensuite. Nouvelle table : pas de migration."""
+
+    __tablename__ = "ha_rule_suspensions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    run_id: Mapped[int] = mapped_column(Integer, index=True)              # maintenance qui l'a mise de côté
+    node: Mapped[str] = mapped_column(String(64))
+    rule: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8))                          # disable | restrict
+    resources: Mapped[str] = mapped_column(String(1024))                  # `vm:100,ct:101`
+    previous_nodes: Mapped[str] = mapped_column(String(1024))             # `a:2,b:1`
+    previous_strict: Mapped[bool] = mapped_column(Boolean, default=False)
+    applied_nodes: Mapped[str | None] = mapped_column(String(1024), nullable=True)     # mode restrict
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class RestoreTest(Base):
     """Un test de restauration (`app/restoretest.py`) : la copie temporaire (identifiant ET marque), où il en est, son résultat et l'état du nettoyage. Nouvelle table : pas de migration."""
 

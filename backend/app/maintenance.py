@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, witness
+from . import affinity, audit, witness
 from . import maintenancespec as spec
 from .config import get_settings
 from .db import get_engine
@@ -25,6 +25,7 @@ from .routers.migrate import lxc_local, migrate_params, shape_preflight
 log = logging.getLogger("kaji.maintenance")
 
 POLL = 1.0                      # secondes entre deux lectures (suivi d'une tâche, arrivée d'une machine)
+CRM_ROUND = 12.0                # un tour du CRM de la HA dure 10 s : laissé passer après un changement de règle
 TASK_SECONDS = 6 * 3600         # durée maximale suivie pour une migration
 ARRIVAL_SECONDS = 300           # délai pour voir la machine sur sa destination (la HA migre après la fin de sa tâche)
 READ_ERRORS = 10                # lectures d'état consécutives en échec avant d'abandonner
@@ -47,6 +48,8 @@ STOPPED = "arrêtée avant la fin"
 FAILED_RETURN = "Certaines machines ne sont pas revenues à leur place"
 INTERRUPTED = "Kaji a redémarré pendant les migrations"
 UNEXPECTED = "erreur inattendue (voir les journaux de Kaji)"
+NEED_RULES = "Des règles d'affinité HA doivent être mises de côté pour migrer : confirme que tu l'as lu"
+RULES_LEFT = "Machines revenues, mais des règles d'affinité HA n'ont pas pu être remises : utilise le bouton « Réactiver »"
 
 _tasks: dict[int, asyncio.Task] = {}
 
@@ -89,8 +92,9 @@ async def _preflight(db: Session, factory: Factory, conn_id: int, g: dict, onlin
     return {**pre, **lxc_local(config)}, spec.lxc_volumes(config)
 
 
-async def _assess(db, factory, conn_id, g, online, targets, storages, placement, with_local_disks) -> tuple[str | None, str | None, bool]:
-    """`(destination, raison, disques locaux)` d'une machine."""
+async def _assess(db, factory, conn_id, g, online, targets, storages, placement, with_local_disks, rules=None) -> tuple[str | None, str | None, bool]:
+    """`(destination, raison, disques locaux)` d'une machine. `rules` (`affinity.Rules`, pour un aperçu) : un nœud que seule une règle de nœud refuse devient
+    possible, et la règle est notée. Sans `rules` (juste avant d'écrire), seul ce que Proxmox permet MAINTENANT compte."""
     if g["template"]:
         return None, spec.MODEL, False
     if g["vmid"] in get_settings().protected_vmids:
@@ -104,7 +108,15 @@ async def _assess(db, factory, conn_id, g, online, targets, storages, placement,
     if reason := spec.machine_reason(g["type"], running, pre, with_local_disks):
         return None, reason, local
     allowed = [n for n in targets if n in pre["allowed_nodes"] and n != g["node"]]
+    unlock = {}
+    if not allowed and rules is not None:
+        unlock, refusal = await rules.unlockable(pre, [n for n in targets if n != g["node"]])
+        if refusal:
+            return None, refusal, local
+        allowed = list(unlock)
     dest, reason = placement.place(allowed, int(g["maxmem"] or 0) if running else 0, needs)
+    if dest in unlock:
+        rules.use(unlock[dest], g["vmid"])
     return dest, reason, local
 
 
@@ -141,9 +153,9 @@ async def build_plan(db: Session, factory: Factory, conn_id: int, node: str, *, 
     if mine and not targets:
         blocked = blocked or spec.NO_TARGET
     placement = spec.Placement(spec.free_ram(nodes), storages)
-    machines = []
+    machines, rules = [], affinity.Rules(db, factory, conn_id, [n["name"] for n in state["nodes"]])
     for g in mine:
-        machines.append(_entry(g, *await _assess(db, factory, conn_id, g, online, targets, storages, placement, with_local_disks)))
+        machines.append(_entry(g, *await _assess(db, factory, conn_id, g, online, targets, storages, placement, with_local_disks, rules)))
     warnings = []
     if any(m["reason"] and m["reason"] != spec.MODEL for m in machines):
         warnings.append(spec.WARN_STAYS)
@@ -153,7 +165,9 @@ async def build_plan(db: Session, factory: Factory, conn_id: int, node: str, *, 
         warnings.append(spec.WARN_QUORUM)
     if any(g["hastate"] for g in mine):
         warnings.append(spec.WARN_HA)
-    return {"node": node, "dry_run": True, "blocked": blocked, "warnings": warnings, "machines": machines}
+    ha_rules = rules.planned()
+    warnings += [w for mode, w in (("restrict", spec.WARN_RULES_RESTRICT), ("disable", spec.WARN_RULES_OFF)) if any(r["mode"] == mode for r in ha_rules)]
+    return {"node": node, "dry_run": True, "blocked": blocked, "warnings": warnings, "machines": machines, "ha_rules": ha_rules}
 
 
 async def _plan_return(db: Session, factory: Factory, conn_id: int, node: str, items: list[MaintenanceItem], with_local_disks: bool) -> dict:
@@ -181,7 +195,8 @@ async def _plan_return(db: Session, factory: Factory, conn_id: int, node: str, i
         warnings.append(spec.WARN_STAYS)
     if any(m["mode"] == "restart" for m in machines):
         warnings.append(spec.WARN_DOWNTIME)
-    return {"node": node, "dry_run": True, "blocked": blocked, "warnings": warnings, "machines": machines}
+    held = [affinity.shape(r) for r in affinity.pending(db, conn_id, items[0].run_id if items else None)] if items else []
+    return {"node": node, "dry_run": True, "blocked": blocked, "warnings": warnings, "machines": machines, "ha_rules": held}
 
 
 async def _still_running(db: Session, factory: Factory, conn_id: int, item: MaintenanceItem) -> bool:
@@ -259,10 +274,22 @@ def _must_be_idle(run: MaintenanceRun):
         raise HTTPException(409, BUSY)
 
 
-def _launch(db: Session, run: MaintenanceRun, factory: Factory, username: str):
+def _launch(db: Session, run: MaintenanceRun, factory: Factory, username: str, rules: list[str] = ()):
     run.status, run.error, run.stop_requested = "running", None, False
     db.commit()
-    _tasks[run.id] = asyncio.create_task(_execute(run.id, factory, username))
+    _tasks[run.id] = asyncio.create_task(_execute(run.id, factory, username, list(rules)))
+
+
+def _consent_rules(plan: dict, accept_rules: bool) -> list[str]:
+    names = [r["rule"] for r in plan["ha_rules"]]
+    if names and not accept_rules:
+        raise HTTPException(409, NEED_RULES)
+    return names
+
+
+async def release(db: Session, factory: Factory, run: MaintenanceRun, username: str) -> None:
+    """Après une clôture ou un échec : remet les règles HA de cette maintenance si cela ne déplace aucune machine ; sinon elles restent signalées."""
+    await affinity.restore_if_safe(db, factory, run.connection_id, affinity.pending(db, run.connection_id, run.id), username)
 
 
 async def wait(run_id: int) -> None:
@@ -272,12 +299,13 @@ async def wait(run_id: int) -> None:
 
 
 async def start_drain(db: Session, factory: Factory, conn_id: int, node: str, username: str, *, with_local_disks: bool = True,
-                      target: str | None = None, accept_running: bool = False, accept_remaining: bool = False) -> MaintenanceRun:
+                      target: str | None = None, accept_running: bool = False, accept_remaining: bool = False, accept_rules: bool = False) -> MaintenanceRun:
     """Ouvre la maintenance et lance le vidage en tâche de fond (ne bloque pas)."""
     if open_run(db, conn_id):
         raise HTTPException(409, OPEN_ELSEWHERE)
     plan = await build_plan(db, factory, conn_id, node, with_local_disks=with_local_disks, target=target)
     _consent(plan, accept_running, accept_remaining)
+    rules = _consent_rules(plan, accept_rules)
     if open_run(db, conn_id):                       # revérifié APRÈS les lectures : aucune attente entre ceci et l'insertion
         raise HTTPException(409, OPEN_ELSEWHERE)
     run = MaintenanceRun(connection_id=conn_id, node=node, created_by=username, with_local_disks=with_local_disks, status="running")
@@ -287,7 +315,7 @@ async def start_drain(db: Session, factory: Factory, conn_id: int, node: str, us
         db.add(MaintenanceItem(run_id=run.id, pos=pos, vmid=m["vmid"], gtype=m["type"], name=m["name"], was_running=m["running"],
                                live_ok=m["running"], origin=node, target=m["target"],
                                status="pending" if m["target"] else "stayed", detail=m["reason"]))
-    _launch(db, run, factory, username)
+    _launch(db, run, factory, username, rules)
     _audit(db, run, username, "enter", f"node/{node}", detail=f"{sum(1 for m in plan['machines'] if m['target'])} machine(s) à déplacer")
     return run
 
@@ -335,7 +363,7 @@ async def start_restore(db: Session, factory: Factory, run: MaintenanceRun, user
 
 
 async def resume(db: Session, factory: Factory, run: MaintenanceRun, username: str, *, accept_running: bool = False,
-                 accept_remaining: bool = False) -> MaintenanceRun:
+                 accept_remaining: bool = False, accept_rules: bool = False) -> MaintenanceRun:
     """Reprend la phase en cours après un arrêt, un échec ou un redémarrage : tout est revérifié."""
     _must_be_idle(run)
     if run.phase == "restore":
@@ -344,6 +372,7 @@ async def resume(db: Session, factory: Factory, run: MaintenanceRun, username: s
     plan = await build_plan(db, factory, run.connection_id, run.node, with_local_disks=run.with_local_disks)
     plan["machines"] = [m for m in plan["machines"] if m["vmid"] not in busy]
     _consent(plan, accept_running, accept_remaining)
+    rules = _consent_rules(plan, accept_rules)
     db.refresh(run)
     _must_be_idle(run)
     known = {i.vmid: i for i in items_of(db, run.id)}
@@ -358,7 +387,7 @@ async def resume(db: Session, factory: Factory, run: MaintenanceRun, username: s
     for pos, m in enumerate((m for m in plan["machines"] if m["vmid"] not in known), start=len(known)):
         db.add(MaintenanceItem(run_id=run.id, pos=pos, vmid=m["vmid"], gtype=m["type"], name=m["name"], was_running=m["running"], live_ok=m["running"],
                                origin=run.node, target=m["target"], status="pending" if m["target"] else "stayed", detail=m["reason"]))
-    _launch(db, run, factory, username)
+    _launch(db, run, factory, username, rules)
     _audit(db, run, username, "resume", f"node/{run.node}")
     return run
 
@@ -518,18 +547,41 @@ async def _settle(db: Session, factory: Factory, run: MaintenanceRun, item: Main
     db.commit()
 
 
-async def _execute(run_id: int, factory: Factory, username: str) -> None:
+async def _suspend_rules(db: Session, factory: Factory, run: MaintenanceRun, names: list[str], username: str) -> None:
+    """Met les règles confirmées de côté (stop relu avant chaque écriture), puis laisse un tour au CRM. Chaque machine est ensuite revérifiée avant de partir."""
+    changed = False
+    for name in names:
+        _check_stop(db, run)
+        changed = await affinity.suspend(db, factory, run, name, username) or changed
+    if changed:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + CRM_ROUND
+        while loop.time() < deadline:
+            _check_stop(db, run)
+            await asyncio.sleep(min(POLL, CRM_ROUND))
+
+
+async def _execute(run_id: int, factory: Factory, username: str, rules: list[str]) -> None:
     """La tâche de fond : une machine à la fois, arrêt au premier échec."""
     with Session(get_engine(), expire_on_commit=False) as db:
         run = db.get(MaintenanceRun, run_id)
         item = None
         try:
+            if run.phase == "drain":
+                await _suspend_rules(db, factory, run, rules, username)
             queue = ("pending", "migrating") if run.phase == "drain" else ("moved", "migrating")
             for item in [i for i in items_of(db, run_id) if i.status in queue]:
                 await _move(db, factory, run, item, username)
                 item = None
             left = run.phase == "restore" and any(i.status == "failed" for i in items_of(db, run_id))
-            run.status, run.error = ("failed", FAILED_RETURN) if left else ("ok", None)
+            error = FAILED_RETURN if left else None
+            if run.phase == "restore" and not left:               # nœud en ligne et machines revenues : les règles reviennent, puis seulement la clôture
+                _check_stop(db, run)
+                if not await affinity.restore_all(db, factory, affinity.pending(db, run.connection_id, run.id), username):
+                    error, left = RULES_LEFT, True
+                else:                                             # celles qu'une maintenance précédente avait laissées
+                    await affinity.restore_if_safe(db, factory, run.connection_id, affinity.pending(db, run.connection_id), username)
+            run.status, run.error = ("failed", error) if left else ("ok", None)
             run.closed = run.phase == "restore" and not left
             db.commit()
         except _Stop:
@@ -551,5 +603,7 @@ async def _execute(run_id: int, factory: Factory, username: str) -> None:
             run.status, run.error = "failed", reason[:300]
             db.commit()
             _audit(db, run, username, "enter" if run.phase == "drain" else "exit", f"node/{run.node}", status="error", detail=reason)
+            if run.phase == "drain":
+                await release(db, factory, run, username)
         finally:
             _tasks.pop(run_id, None)

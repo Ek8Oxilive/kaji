@@ -11,8 +11,14 @@ export type MaintenancePlanMachine = {
   local_disks: boolean;
 };
 
+/** Règle HA que Kaji met de côté pour pouvoir migrer : désactivée, ou limitée aux `nodes` (tous sauf le témoin). */
+export type HaRulePlan = { rule: string; mode: "disable" | "restrict"; resources: string[]; vmids: number[]; nodes: string[] };
+
+/** Règle HA encore de côté (`/api/ha-suspensions`). `expected` : sa maintenance est ouverte et se passe bien. */
+export type HaSuspension = HaRulePlan & { id: number; connection_id: number; connection: string | null; node: string; since: string; error: string | null; expected: boolean; busy: boolean };
+
 /** Aperçu (`dry_run`) : rien n'est lancé. `blocked` non null : l'action est impossible. */
-export type MaintenancePlan = { node: string; dry_run: true; blocked: string | null; warnings: string[]; machines: MaintenancePlanMachine[] };
+export type MaintenancePlan = { node: string; dry_run: true; blocked: string | null; warnings: string[]; machines: MaintenancePlanMachine[]; ha_rules?: HaRulePlan[] };
 
 export type MaintenanceItem = {
   vmid: number; type: "qemu" | "lxc"; name: string | null; was_running: boolean; origin: string;

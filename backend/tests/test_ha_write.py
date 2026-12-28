@@ -570,3 +570,13 @@ def test_routes_require_authentication(client):
     for m, p in (("post", "/resources"), ("put", "/resources/vm:100"), ("delete", "/resources/vm:100"), ("post", "/resources/vm:100/migrate"), ("post", "/rules"),
                  ("put", "/rules/r"), ("delete", "/rules/r")):
         assert getattr(client, m)(url(1, p)).status_code == 401
+
+
+def test_reenabling_a_rule_removes_the_key_because_proxmox_drops_disable_0(api):
+    c, cid = api
+    add_res("vm:100")
+    add_rule("r", disable=1, nodes="enzo")
+    r = c.put(url(cid, "/rules/r"), json={"type": "node-affinity", "disable": False, "confirm": True, "acknowledge_cut_access": True, "type_name": "COUPURE POSSIBLE"})
+    assert r.status_code == 200, r.text
+    sent = CALLS[-1][2]
+    assert sent["delete"] == "disable" and "disable" not in sent

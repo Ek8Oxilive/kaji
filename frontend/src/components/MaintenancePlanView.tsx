@@ -19,6 +19,16 @@ export function MaintenancePlanView({ plan }: { plan: MaintenancePlan }) {
       {plan.blocked && <Notice kind="error">{plan.blocked}</Notice>}
       {plan.warnings.map((w, i) => <Notice key={i} kind="warn">{w}</Notice>)}
       {plan.machines.length === 0 && !plan.blocked && <p className="text-muted">{tr("Aucune machine sur ce nœud.")}</p>}
+      {(plan.ha_rules?.length ?? 0) > 0 && <div>
+        <p className="font-medium text-warn">{plan.ha_rules!.every((r) => r.mode === "disable") ? tr("Règles HA désactivées puis réactivées par Kaji ({count})", { count: plan.ha_rules!.length })
+          : tr("Règles HA mises de côté puis remises par Kaji ({count})", { count: plan.ha_rules!.length })}</p>
+        <ul className="divide-y divide-line/60">{plan.ha_rules!.map((r) => (
+          <li key={r.rule} className="py-1.5">
+            <span className="break-all font-mono">{r.rule}</span>
+            <p className="break-words text-muted">{r.mode === "disable" ? tr("Désactivée") : tr("Limitée à {nodes}, sans priorité", { nodes: r.nodes.join(", ") })} · {tr("Machines concernées : {list}", { list: r.vmids.map((id) => { const m = plan.machines.find((x) => x.vmid === id); return m?.name ? `${m.name} (#${id})` : `#${id}`; }).join(", ") })}</p>
+          </li>))}
+        </ul>
+      </div>}
       {go.length > 0 && <div>
         <p className="font-medium">{tr("Machines déplacées ({count})", { count: go.length })}</p>
         <ul className="divide-y divide-line/60">{go.map((m) => (

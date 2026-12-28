@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, witness
 from ..db import get_db
+from ..haspec import SID
 from ..deps import get_client_factory
 from ..models import AdminUser
 from ..vmspec import STORAGE
@@ -41,12 +42,24 @@ class MigrateBody(BaseModel):
         return v
 
 
+def _node_affinity_only(reasons) -> list[str]:
+    """Les ressources HA qui bloquent ce nœud, si la SEULE raison est une règle d'affinité de nœud ; sinon `[]` (rien que Kaji puisse lever)."""
+    if not isinstance(reasons, dict) or any(v for k, v in reasons.items() if k != "blocking-ha-resources"):
+        return []
+    blocking = reasons.get("blocking-ha-resources")
+    if not isinstance(blocking, list) or not blocking:
+        return []
+    if any(not isinstance(b, dict) or b.get("cause") != "node-affinity" or not SID.fullmatch(str(b.get("sid"))) for b in blocking):
+        return []
+    return [b["sid"] for b in blocking]
+
+
 def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> dict:
     """Vérifications préalables de Proxmox, ou repli (tous les autres nœuds en ligne) si elles sont indisponibles."""
     if isinstance(raw, dict) and "allowed-nodes" in raw:           # conteneurs : mêmes champs que les VM, avec des tirets
         raw = {**raw, "allowed_nodes": raw["allowed-nodes"], "not_allowed_nodes": raw.get("not-allowed-nodes")}
     if not isinstance(raw, dict) or "allowed_nodes" not in raw:
-        return {"preflight": False, "running": None, "allowed_nodes": [n for n in online_nodes if n != source],
+        return {"preflight": False, "ha_blocks": {}, "running": None, "allowed_nodes": [n for n in online_nodes if n != source],
                 "not_allowed": [], "local_disks": [], "local_resources": [],
                 "local_cdroms": [], "bind_mounts": [], "devices": []}
     def reasons_of(v: dict | None) -> list[str]:
@@ -66,10 +79,11 @@ def shape_preflight(raw: dict | None, source: str, online_nodes: list[str]) -> d
 
     allowed = [n for n in raw.get("allowed_nodes", []) if n != source]
     refused = {n: reasons_of(v) for n, v in sorted((raw.get("not_allowed_nodes") or {}).items())}
+    ha_blocks = {n: sids for n, v in (raw.get("not_allowed_nodes") or {}).items() if n != source and (sids := _node_affinity_only(v))}
     # Un nœud à la fois autorisé et « refusé » sans aucune raison n'est pas refusé : on ne garde que les refus motivés.
     allowed = sorted(n for n in allowed if not refused.get(n))
     not_allowed = [{"node": n, "reasons": r} for n, r in refused.items() if r and n != source]
-    return {"preflight": True, "running": bool(raw.get("running")),
+    return {"preflight": True, "running": bool(raw.get("running")), "ha_blocks": ha_blocks,
             "allowed_nodes": allowed, "not_allowed": not_allowed,
             "local_disks": [{"volid": d.get("volid"), "size": d.get("size")} for d in raw.get("local_disks", []) if not d.get("cdrom")],
             "local_resources": list(raw.get("local_resources", [])),
