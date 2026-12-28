@@ -305,3 +305,6 @@ Liste (tableau de bord, Sauvegardes), règle d'alerte `backup`, `GET …/backup-
 Sources de `pve-ha-manager` lues : `disable=0` est jeté par l'API (réactiver = `delete=disable`, ce que la page HA ne faisait pas) ; la migration d'une
 machine HA n'est permise que vers les nœuds de priorité la plus haute en ligne ; le CRM recompile les règles avant de traiter ses commandes, tours de 10 s.
 Choix : avec un témoin, on assouplit la règle au lieu de la désactiver. Faux Proxmox seulement.
+## 2026-12-28 : mémoire vive saisie en Go (#659)
+- `components/MemField.tsx` + `lib/memunit.ts` : Go par défaut ou Mo, virgule ou point ; assistants VM et LXC, dialogues Mémoire et Swap. L'API reçoit toujours des Mio entiers ; `scripts/check-mem.mjs` en CI.
+- Non testé : vrai Proxmox, anglais à l'écran, 1400 px, vrai téléphone ; pas de capture.

@@ -1764,8 +1764,6 @@
   "Mot de passe root du nœud contacté": "Root password of the contacted node",
   "Mot de passe…": "Password…",
   "Mémoire": "Memory",
-  "Mémoire (Mo)": "Memory (MB)",
-  "Mémoire minimale / ballooning (Mo)": "Minimum memory / ballooning (MB)",
   "Mémoire vidéo (Mo)": "Video memory (MB)",
   "Métadonnées (meta-data)": "Metadata (meta-data)",
   "Méthode (obligatoire)": "Method (required)",
@@ -2471,7 +2469,6 @@
   "Suspension": "Suspend",
   "Suspension de VM": "VM suspend",
   "Swap": "Swap",
-  "Swap (Mo)": "Swap (MB)",
   "Symboles VNC": "VNC symbols",
   "Synchronisation lancée": "Synchronization started",
   "Synchroniser un realm": "Synchronize a realm",
@@ -3503,5 +3500,12 @@
   "la HA bloque ce nœud ({sid}, règle d'affinité entre ressources)": "HA blocks this node ({sid}, resource-affinity rule)",
   "stockage indisponible : {st}": "storage unavailable: {st}",
   "La règle HA se modifie dans la page HA : ajoute le nœud à la règle, ou retire la machine de la règle.": "Change the HA rule on the HA page: add the node to the rule, or remove the guest from it.",
-  "La règle HA se modifie dans la page HA : change ou retire la règle d'affinité entre ressources.": "Change the HA rule on the HA page: edit or remove the resource-affinity rule."
+  "La règle HA se modifie dans la page HA : change ou retire la règle d'affinité entre ressources.": "Change the HA rule on the HA page: edit or remove the resource-affinity rule.",
+  "Mémoire minimale / ballooning": "Minimum memory / ballooning",
+  "Nombre attendu, par exemple 1,5": "Enter a number, for example 1.5",
+  "Nombre entier de Mo attendu": "Enter a whole number of MB",
+  "Minimum : {v}": "Minimum: {v}",
+  "Maximum : {v}": "Maximum: {v}",
+  "Doit rester ≤ à la mémoire ({v})": "Must stay ≤ memory ({v})",
+  "Unité de {label}": "Unit for {label}"
 }
