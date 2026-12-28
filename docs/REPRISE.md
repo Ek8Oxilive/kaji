@@ -4,7 +4,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 ## État (2026-12-25)
 - Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). #628 : rapport de santé hebdomadaire par mail / Teams (`docs/api/rapport-sante.md`), faux serveurs seulement. #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4). « Compte » : page `#/account`.
-- #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`) ; #635 : mise à jour du cluster nœud par nœud (`docs/api/mise-a-jour-cluster.md`, paquets installés à la main en root@pam). #658 : règles HA mises de côté puis remises. Faux Proxmox seulement.
+- #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`) ; #635 : mise à jour du cluster nœud par nœud (`docs/api/mise-a-jour-cluster.md`, paquets installés à la main en root@pam). #658 : règles HA mises de côté puis remises. #662, #664 : corrigés après relecture. Faux Proxmox seulement.
 - #640 : tickets GLPI (migration 6), faux GLPI seul.
 - #639 : lien Zabbix, essayé avec un Zabbix 7.0 jetable ; reste le vrai (Enzo).
 - #637 : test de restauration de VM (`docs/api/test-restauration.md`).
