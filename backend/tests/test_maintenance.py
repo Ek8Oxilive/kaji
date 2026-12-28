@@ -612,6 +612,24 @@ def test_plan_lists_the_rules_and_writes_nothing(lab):
     assert by_vmid(p)[100]["target"] == "b" and spec.WARN_RULES_OFF in p["warnings"] and not WRITES and not suspended(c)
 
 
+@pytest.mark.parametrize("strict,chosen,offered", [(1, "b", ["b"]), (0, "c", ["b", "c"])])
+def test_lifting_a_strict_rule_never_offers_a_node_it_leaves_out(lab, strict, chosen, offered):
+    """Témoin pas encore déclaré dans Kaji, et c a le plus de mémoire libre : une règle stricte « a, b » ne doit pas envoyer la machine sur c."""
+    c, base = lab
+    ha_cluster(strict=strict)
+    ST["nodes"]["b"] = 10 * GIB
+    assert by_vmid(plan(c, base))[100]["target"] == chosen
+    for node in ("b", "c"):
+        assert (by_vmid(plan(c, base, target=node))[100]["target"] == node) == (node in offered)
+
+
+def test_a_strict_rule_naming_only_the_drained_node_can_still_be_lifted(lab):
+    c, base = lab
+    ha_cluster()
+    rule()["nodes"] = "a"
+    assert by_vmid(plan(c, base))[100]["target"] in ("b", "c")
+
+
 def test_rule_is_disabled_before_the_move_and_reenabled_only_after_the_return(lab):
     c, base = lab
     ha_cluster()

@@ -61,7 +61,9 @@ class Rules:
         return self._rules
 
     async def unlockable(self, pre: dict, targets: list[str]) -> tuple[dict[str, list[str]], str | None]:
-        """`({nœud: [règles]}, refus)` : les nœuds d'accueil que seules des règles de nœud actives ferment."""
+        """`({nœud: [règles]}, refus)` : les nœuds d'accueil que seules des règles de nœud actives ferment.
+
+        Une règle STRICTE qui nomme un autre nœud en ligne ne s'ouvre qu'aux nœuds qu'elle nomme : la mettre de côté n'envoie pas la machine sur un nœud qu'elle exclut."""
         out, refusal = {}, None
         protected = get_settings().protected_vmids
         for node, sids in (pre.get("ha_blocks") or {}).items():
@@ -72,6 +74,9 @@ class Rules:
                 rule = next((r for r in await self.rules() if r["type"] == "node-affinity" and not r["disable"] and sid in r["resources"]
                              and RULE.fullmatch(r["rule"])), None)
                 if rule is None:
+                    break
+                named = {n["node"] for n in rule["nodes"]}
+                if rule["strict"] and node not in named and named & {*pre.get("ha_blocks", {}), *pre.get("allowed_nodes", [])}:
                     break
                 if any(vmid_of(s) in protected for s in rule["resources"]):
                     refusal = spec.PROTECTED_RULE

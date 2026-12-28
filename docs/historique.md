@@ -308,3 +308,9 @@ Choix : avec un témoin, on assouplit la règle au lieu de la désactiver. Faux 
 ## 2026-12-28 : mémoire vive saisie en Go (#659)
 - `components/MemField.tsx` + `lib/memunit.ts` : Go par défaut ou Mo, virgule ou point ; assistants VM et LXC, dialogues Mémoire et Swap. L'API reçoit toujours des Mio entiers ; `scripts/check-mem.mjs` en CI.
 - Non testé : vrai Proxmox, anglais à l'écran, 1400 px, vrai téléphone ; pas de capture.
+
+## 2026-12-28 : relecture du code avant l'installation chez SICA (#662, #664)
+- #662 : lecture partielle des sauvegardes, la règle d'alerte ne déclare plus aucune machine (seulement « Lecture impossible »).
+- #664 : une règle d'affinité stricte mise de côté n'ouvre plus un nœud qu'elle ne nomme pas (témoin non déclaré).
+- Vérifié dans pve-ha-manager (HEAD 5.2.8) : depuis 5.2.1, avec `failback`, le préalable de migration bloque aussi les nœuds de priorité inférieure ; `disable=0` est ignoré.
+- Faux Proxmox seulement.
