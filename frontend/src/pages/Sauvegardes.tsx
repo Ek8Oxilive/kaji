@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BackupCoveragePanel } from "../components/BackupCoverage";
+import { BackupCoverageNotice, BackupCoveragePanel } from "../components/BackupCoverage";
 import { DeleteBackupDialog, LaunchBackupDialog, RestoreDialog } from "../components/BackupDialogs";
 import { JobsPanel } from "../components/BackupJobs";
 import { RestoreTestDialog } from "../components/RestoreTestDialog";
@@ -18,8 +18,8 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale(
 const rowKey = (b: BackupRow) => `${b.node}/${b.storage}/${b.volid}`;
 
 type Tab = "list" | "coverage" | "snapshots" | "jobs" | "tests";
-/** Onglet demandé par le tableau de bord (« Ouvrir les sauvegardes », « Voir les essais »). */
-const askedTab = (): Tab => { try { const t = sessionStorage.getItem("kaji.backupsTab"); return t === "coverage" || t === "tests" ? t : "list"; } catch { return "list"; } };
+/** Onglet demandé par le tableau de bord (« Voir les essais »). */
+const askedTab = (): Tab => { try { const t = sessionStorage.getItem("kaji.backupsTab"); return t === "tests" ? t : "list"; } catch { return "list"; } };
 
 export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }) {
   const { conns, active, id } = useActiveConnection();
@@ -84,6 +84,7 @@ export function Sauvegardes({ onGoConnections }: { onGoConnections: () => void }
       </div>
 
       <RestoreTestNotice connId={id} failures={tab !== "tests"} />
+      {tab !== "coverage" && <BackupCoverageNotice connId={id} onOpen={() => setTab("coverage")} />}
 
       {tab === "tests" && <RestoreTestPanel connId={id} nodes={nodes.data ?? []} guests={guests.data ?? []} />}
       {tab === "jobs" && <JobsPanel connId={id} nodes={nodes.data ?? []} guests={launchable} stores={stores} />}

@@ -3312,7 +3312,6 @@
   "dans aucun job planifié": "in no scheduled job",
   "{count} machine(s) sans sauvegarde de moins de {days} j": "{count} machine(s) without a backup newer than {days} d",
   "Voir la liste": "Show list",
-  "Ouvrir les sauvegardes": "Open backups",
   "Certains stockages n'ont pas pu être lus : la liste peut être fausse.": "Some storages could not be read: the list may be wrong.",
   "Sans sauvegarde": "Not backed up",
   "Âge maximal (jours)": "Maximum age (days)",
