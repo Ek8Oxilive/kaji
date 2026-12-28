@@ -203,6 +203,18 @@ def test_blind_read_is_signalled_without_touching_machine_alerts(client, cid, br
     assert [(o["subject"], o["state"]) for o in run(40)] == [("Lecture impossible", "resolved")]
 
 
+def test_partial_read_accuses_no_machine_but_still_resolves(client, cid):
+    """Un stockage en panne ou un nœud hors ligne : « pas vue » ne veut pas dire « aucune sauvegarde »."""
+    rule(cid, minutes=1)
+    run(); run(1)                                              # 101 (ancienne) et 103 (aucune) déclenchées
+    del ST["content"][("n2", "local")]                         # la seule sauvegarde de 102 devient illisible
+    ST["content"][("n1", "nas")].append(vz(103, 0))
+    run(20)
+    assert [(o["subject"], o["state"]) for o in run(22)] == [("Lecture impossible", "firing")]
+    assert [(s, st) for s, st, _, _ in events()] == [("Lecture impossible", "firing"), ("VM 101", "firing"), ("VM 103", "resolved")]
+    assert not any("CT 102" in t for t in SENT)
+
+
 def test_rights_hiding_backups_are_reported(client, cid):
     ST["rights"] = {"vms": ["VM.Audit"], "storage": ["Datastore.Audit", "Datastore.AllocateSpace"]}
     r = get(client, cid).json()
