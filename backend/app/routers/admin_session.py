@@ -78,16 +78,21 @@ class Ctx:
         raise HTTPException(code, msg)
 
 
+def _spare(p: dict) -> dict:
+    """Les adresses de secours de la connexion, s'il y en a : une session administrateur bascule comme le reste."""
+    return {k: p[k] for k in ("failover",) if k in p}
+
+
 def admin_client(db: Session, factory: Factory, conn_id: int, s: AdminSession):
     """Client Proxmox qui agit avec l'identité de la session administrateur (à fermer avec `aclose`)."""
     p = _params(_get_or_404(db, conn_id))
     if getattr(s, "kind", "token") == "ticket" and getattr(s, "ticket", None) is not None and getattr(s, "csrf", None) is not None:
         return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id="", token_secret="", ticket=s.ticket.get_secret_value(),
-                                 csrf=s.csrf.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+                                 csrf=s.csrf.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"), **_spare(p)))
     if getattr(s, "kaji_token", False):
         factory = _kaji_factory(factory)
     return _as_admin(factory(host=p["host"], port=p["port"], user=s.user, token_id=s.token_id, token_secret=s.secret.get_secret_value(),
-                             verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+                             verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"), **_spare(p)))
 
 
 def _kaji_factory(factory: Factory) -> Factory:
@@ -142,7 +147,7 @@ async def open_session(body: OpenBody, conn_id: int, db: Session = Depends(get_d
         c.refuse("Utilise un token distinct de celui de Kaji : le token permanent ne doit pas pouvoir écrire de droits", 422)
     p = _params(conn)
     client = _as_admin(factory(host=p["host"], port=p["port"], user=body.user, token_id=body.token_id,
-                               token_secret=body.secret.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert")))
+                               token_secret=body.secret.get_secret_value(), verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"), **_spare(p)))
     try:
         perms = await client.get("/access/permissions")
     except httpx.HTTPError as e:
@@ -186,7 +191,7 @@ async def open_with_password(body: TicketBody, conn_id: int, db: Session = Depen
     if not sessions.allow_attempt(user.id):
         c.refuse("Trop d'essais : attends une minute", status.HTTP_429_TOO_MANY_REQUESTS)
     p = _params(_get_or_404(db, conn_id))
-    anon = factory(host=p["host"], port=p["port"], user="", token_id="", token_secret="", anonymous=True, verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"))
+    anon = factory(host=p["host"], port=p["port"], user="", token_id="", token_secret="", anonymous=True, verify_ssl=p["verify_ssl"], pinned_cert=p.get("pinned_cert"), **_spare(p))
     try:
         res = await anon.post("/access/ticket", username=body.username, password=body.password.get_secret_value())
         ticket = res.get("ticket") if isinstance(res, dict) else None
@@ -211,7 +216,7 @@ async def open_with_password(body: TicketBody, conn_id: int, db: Session = Depen
     if not (isinstance(ticket, str) and TICKET_RX.fullmatch(ticket) and not ticket.startswith("PVE:!tfa!") and isinstance(csrf, str) and CSRF_RX.fullmatch(csrf)):
         c.refuse("Réponse de connexion illisible : session non ouverte", status.HTTP_502_BAD_GATEWAY)
     probe = _as_admin(factory(host=p["host"], port=p["port"], user=body.username, token_id="", token_secret="", ticket=ticket, csrf=csrf, verify_ssl=p["verify_ssl"],
-                              pinned_cert=p.get("pinned_cert")))
+                              pinned_cert=p.get("pinned_cert"), **_spare(p)))
     try:
         perms = await probe.get("/access/permissions")
     except httpx.HTTPError as e:

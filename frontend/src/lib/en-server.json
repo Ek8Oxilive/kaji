@@ -804,5 +804,14 @@
  "Règle en attente introuvable": "Pending rule not found",
  "ressources locales non transférables": "local resources cannot be transferred",
  "identité de la machine non prise en charge par ce nœud": "guest identity not supported by this node",
- "aucun autre nœud ne peut l'accueillir": "no other node can take it"
+ "aucun autre nœud ne peut l'accueillir": "no other node can take it",
+  "Impossible de lire les certificats des nœuds : l'adresse ne peut pas être vérifiée": "The node certificates cannot be read: the address cannot be checked",
+  "Confirmation requise (renvoie la requête avec confirm=true) : le jeton de la connexion pourra être envoyé à cette adresse": "Confirmation required (send the request again with confirm=true): the connection token may be sent to this address",
+  "C'est déjà l'adresse principale de la connexion": "This is already the main address of the connection",
+  "Nombre maximal d'adresses de secours atteint": "Maximum number of backup addresses reached",
+  "Adresse injoignable : impossible de lire son certificat": "Address unreachable: its certificate cannot be read",
+  "Le certificat présenté n'est plus celui que tu as vu : vérifie de nouveau l'adresse": "The certificate presented is no longer the one you saw: check the address again",
+  "Ce certificat n'est celui d'aucun nœud de ce cluster : adresse refusée": "This certificate does not belong to any node of this cluster: address refused",
+  "Adresse introuvable": "Address not found",
+  "Le certificat présenté n'est plus celui épinglé pour cette adresse : retire-la et vérifie-la de nouveau": "The certificate presented is no longer the one pinned for this address: remove it and check it again"
 }

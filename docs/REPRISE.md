@@ -2,7 +2,7 @@
 
 Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perdre aucune fonction de l'interface Proxmox**. Détail et preuves : `grep -i mot docs/historique.md`. **Une session neuve par lot.**
 
-## État (2026-12-25)
+## État (2026-12-28)
 - Livré : M0 à M15 (parité : `docs/parite-proxmox.md` ; réel ou expérimental : `docs/statut-fonctions.md`), jalons J1 à J4 codés. #601 : boutons « Migrer » dans « Mises à jour » (aucune migration réelle par ce chemin). #628 : rapport de santé hebdomadaire par mail / Teams (`docs/api/rapport-sante.md`), faux serveurs seulement. #572 : l'audit dit quel compte ou jeton Proxmox a servi (migration 4). « Compte » : page `#/account`.
 - #631 : mode maintenance d'un nœud (`docs/api/maintenance.md`) ; #635 : mise à jour du cluster nœud par nœud (`docs/api/mise-a-jour-cluster.md`, paquets installés à la main en root@pam). #658 : règles HA mises de côté puis remises. #662, #664 : corrigés après relecture. Faux Proxmox seulement.
 - #640 : tickets GLPI (migration 6), faux GLPI seul.
@@ -12,7 +12,7 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 - Passe du 23/12 (#619 à #623, faux Proxmox).
 - Version `v1.0.0-rc2` (préversion), **pas prête pour la production** : preuves réelles et relectures tierces manquent (#463, Enzo).
 - Cluster réel : Proxmox 9.1.9, nœuds `enzo` et `enzo2`, 17 machines, VM 115 arrêtée ; ni ZFS, ni Ceph, ni PBS.
-- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574, #612, #614, la page Compte, #619 à #623, #625 (sans sauvegarde), #631, #637, #638 (vieux snapshots), #639, #659, #667 et les dépendances : **à déployer** (`restart tls`).
+- Déployé : CT 116, `https://kaji.home` ou `https://192.168.1.214` (VPN). Dernier : `14fc4bb` (#600, #602), 22/12, base en schéma 5 ; avant : `6b7c1db`, images `:avant-602`, `/root/sauvegardes/kaji-20261222-140810.db`. #574, #612, #614, la page Compte, #619 à #623, #625 (sans sauvegarde), #631, #637, #638 (vieux snapshots), #639, #659, #667, #668 et les dépendances : **à déployer** (`restart tls`).
 
 ## Reste, et qui peut le faire
 **Passe V1 du 23/12** (lecture seule, 390/768/1400 px) : rien à signaler (#604).

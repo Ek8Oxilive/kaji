@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AddressesDialog } from "../components/AddressesDialog";
 import { FirstConnectionGuide } from "../components/FirstConnectionGuide";
 import { ServiceTokenDialog } from "../components/ServiceTokenDialog";
 import { TlsPinDialog } from "../components/TlsPinDialog";
 import { Button, Field, Notice } from "../components/ui";
 import { api, type Connection, type ProbeResult } from "../lib/api";
+import type { Addresses } from "../lib/types/adresses";
 
 import { tr } from "../lib/i18n";
 const EMPTY = { name: "", host: "", port: 8006, user: "", token_id: "", token_secret: "", verify_ssl: false };
@@ -14,7 +16,18 @@ function ProbeBadge({ r }: { r: ProbeResult }) {
   return r.ok ? <Notice kind="ok">{tr("Connexion réussie : Proxmox VE {version}", { version: r.version })}</Notice> : <Notice kind="error">{r.error ?? tr("Échec")}</Notice>;
 }
 
+/** L'adresse vers laquelle Kaji parle, affichée dès qu'une connexion a des adresses de secours. */
+function ActiveAddress({ connId }: { connId: number }) {
+  const q = useQuery({ queryKey: ["addresses", connId], refetchInterval: 15_000, queryFn: () => api<Addresses>(`/api/connections/${connId}/addresses`) });
+  if (!q.data?.addresses.length) return null;
+  const spare = q.data.addresses.find((a) => a.current);
+  return spare
+    ? <Notice kind="warn">{tr("Adresse de secours en cours : {address} ({node}). L'adresse principale ne répond pas.", { address: `${spare.host}:${spare.port}`, node: spare.node })}</Notice>
+    : <p className="text-xs text-muted">{tr("Adresse en cours : la principale · {count} de secours", { count: q.data.addresses.length })}</p>;
+}
+
 export function Connections() {
+  const queryClient = useQueryClient();
   const [items, setItems] = useState<Connection[] | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [formProbe, setFormProbe] = useState<ProbeResult | null>(null);
@@ -24,6 +37,7 @@ export function Connections() {
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [pinFor, setPinFor] = useState<Connection | null>(null);
   const [svcFor, setSvcFor] = useState<Connection | null>(null);
+  const [addrFor, setAddrFor] = useState<Connection | null>(null);
   const who = useQuery({ queryKey: ["me"], staleTime: 60_000, queryFn: () => api<{ username: string; role: string }>("/api/auth/me") });
 
   const load = useCallback(() => api<Connection[]>("/api/connections").then(setItems).catch((e) => setFormError(e.message)), []);
@@ -73,11 +87,13 @@ export function Connections() {
               {c.tls_pinned ? <span className="shrink-0 rounded-full border border-ok/40 bg-ok/10 px-2 py-0.5 text-xs text-ok">{tr("Certificat épinglé")}</span>
                 : !c.verify_ssl && <span className="shrink-0 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs text-warn">{tr("SSL non vérifié")}</span>}
             </div>
+            {who.data?.role === "admin" && <ActiveAddress connId={c.id} />}
             {probes[c.id] && <ProbeBadge r={probes[c.id]} />}
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => probe(c.id)}>{tr("Tester")}</Button>
               <Button variant="ghost" onClick={() => setPinFor(c)}>{c.tls_pinned ? tr("Certificat…") : tr("Épingler le certificat…")}</Button>
               {who.data?.role === "admin" && <Button variant="ghost" onClick={() => setSvcFor(c)}>{tr("Jeton de service…")}</Button>}
+              {who.data?.role === "admin" && <Button variant="ghost" onClick={() => setAddrFor(c)}>{tr("Adresses de secours…")}</Button>}
               {confirmDel === c.id
                 ? <><Button variant="danger" onClick={() => remove(c.id)}>{tr("Confirmer la suppression")}</Button><Button variant="ghost" onClick={() => setConfirmDel(null)}>{tr("Annuler")}</Button></>
                 : <Button variant="danger" onClick={() => setConfirmDel(c.id)}>{tr("Supprimer")}</Button>}
@@ -107,6 +123,7 @@ export function Connections() {
         </div>
       </form>
       {pinFor && <TlsPinDialog connId={pinFor.id} name={pinFor.name} onClose={() => { setPinFor(null); load(); }} />}
+      {addrFor && <AddressesDialog connId={addrFor.id} name={addrFor.name} port={addrFor.port} onClose={() => { queryClient.invalidateQueries({ queryKey: ["addresses", addrFor.id] }); setAddrFor(null); }} />}
       {svcFor && <ServiceTokenDialog conn={svcFor} onClose={() => setSvcFor(null)} />}
     </div>
   );

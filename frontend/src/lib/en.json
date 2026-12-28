@@ -3516,5 +3516,22 @@
   "Machine gérée par la HA.": "This machine is managed by HA.",
   "Impossible de savoir si cette machine est gérée par la HA. Si elle l'est :": "Could not tell whether HA manages this machine. If it does:",
   "L'arrêt passe par la HA, qui la garde ensuite à l'état « stopped » : elle ne redémarrera pas seule après la mise à jour.": "The shutdown goes through HA, which then keeps it in the “stopped” state: it will not start again by itself after the upgrade.",
-  "J'accepte : avec la HA, la VM est forcée à s'arrêter (coupure) si elle ne s'éteint pas en 60 s.": "I accept: with HA, the VM is forced off (hard power cut) if it does not shut down within 60 s."
+  "J'accepte : avec la HA, la VM est forcée à s'arrêter (coupure) si elle ne s'éteint pas en 60 s.": "I accept: with HA, the VM is forced off (hard power cut) if it does not shut down within 60 s.",
+  "Adresse de secours en cours : {address} ({node}). L'adresse principale ne répond pas.": "Backup address in use: {address} ({node}). The main address is not responding.",
+  "Adresse en cours : la principale · {count} de secours": "Address in use: the main one · backups: {count}",
+  "Adresse injoignable : impossible de lire son certificat.": "Address unreachable: its certificate cannot be read.",
+  "Adresse principale": "Main address",
+  "Utilisée en ce moment": "In use now",
+  "Adresses de secours de {name}": "Backup addresses of {name}",
+  "Adresses de secours…": "Backup addresses…",
+  "Si l'adresse principale ne répond plus, Kaji passe seul à une adresse de secours, puis revient quand elle répond.": "If the main address stops responding, Kaji switches to a backup address on its own, then comes back when it answers.",
+  "Ajouter cette adresse": "Add this address",
+  "Injoignable au dernier essai": "Unreachable on last attempt",
+  "Certificat refusé": "Certificate refused",
+  "Ajouter une adresse": "Add an address",
+  "Vérifier l'adresse": "Check the address",
+  "Proposer les adresses des nœuds": "Suggest node addresses",
+  "Aucune autre adresse de nœud à proposer.": "No other node address to suggest.",
+  "Ce certificat n'est celui d'aucun nœud de ce cluster : adresse refusée.": "This certificate does not belong to any node of this cluster: address refused.",
+  "{address} présente le certificat du nœud {node}. En l'ajoutant, tu autorises Kaji à lui envoyer le jeton de la connexion.": "{address} presents the certificate of node {node}. By adding it, you allow Kaji to send it the connection token."
 }
