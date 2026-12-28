@@ -39,7 +39,8 @@ Arrêt d'une machine gérée par la HA : la demande déjà transmise à la HA ne
 ## Règles HA d'affinité de nœud (`app/affinity.py`)
 Proxmox refuse de migrer une machine hors des nœuds de priorité la plus haute de sa règle `node-affinity` (`not_allowed_nodes.<nœud>.blocking-ha-resources`,
 `cause: node-affinity`). Quand c'est la **seule** raison du refus d'un nœud d'accueil, l'aperçu le propose quand même et liste `ha_rules[{rule, mode,
-resources, vmids, nodes}]`. L'entrée et la reprise exigent alors `accept_rules`.
+resources, vmids, nodes}]`. Une règle **stricte** qui nomme un autre nœud en ligne n'ouvre que les nœuds qu'elle nomme
+(un témoin pas encore déclaré n'est donc pas proposé). L'entrée et la reprise exigent alors `accept_rules`.
 
 | Cluster | Ce que Kaji écrit avant de migrer | Après |
 |---|---|---|
