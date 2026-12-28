@@ -28,6 +28,7 @@ Cycle (par nœud ou stockage) : seuil dépassé → `pending` ; encore dépassé
 
 ## Garde-fous
 - **Webhook** : écriture seule, **chiffré en base** (même clé que les jetons Proxmox), jamais renvoyé, jamais journalisé ni dans l'audit ni dans une erreur ; adresses locales refusées (boucle locale, `localhost`, lien local, réservée…, comme les téléchargements) **à l'enregistrement ET à l'envoi** ; `http` ou `https` sans identifiants dans l'adresse ; envoi en POST JSON `{text, kaji}` (compatible Slack, Mattermost, Teams), 5 s, **redirections jamais suivies** ; un échec est noté dans l'alerte (« notification échouée »), sans l'adresse.
+- Sauvegardes lues en partie (nœud hors ligne, stockage en panne ou inactif) : **aucune nouvelle alerte par machine** (« pas vue » ne veut pas dire « aucune sauvegarde »), l'alerte « Lecture impossible » le signale ; les alertes ouvertes restent, sauf si une sauvegarde récente est vue.
 - Connexion Proxmox injoignable : **rien n'est déclenché ni résolu à tort** ; une règle en erreur n'arrête pas les autres ; mesures de Proxmox traitées comme non fiables (types, bornes, noms assainis).
 - Évaluation toutes les 60 s dans la boucle du planificateur (`app/scheduler.py`, coupée par `KAJI_SCHEDULER=false`). Une seule instance de Kaji doit tourner.
 - Audit : `alert-rule-create|update|delete`, `alert-test` (utilisateur de Kaji) et `alert-firing|resolved` (utilisateur « alertes », texte sans adresse).
