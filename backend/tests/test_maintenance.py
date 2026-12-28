@@ -156,6 +156,16 @@ def test_dry_run_writes_nothing_and_places_every_machine(lab):
     assert not WRITES and state(c, base) == {"run": None, "last": None}
 
 
+def test_a_machine_refused_by_ha_says_why_for_each_targeted_node(lab):
+    c, base = lab
+    add(guest(102))
+    block = {"blocking-ha-resources": [{"cause": "node-affinity", "sid": "vm:102"}]}
+    ST["pre"][102] = {"allowed_nodes": [], "not_allowed_nodes": {"b": block, "c": block}}
+    why = "la HA bloque ce nœud (vm:102, règle d'affinité de nœud)"
+    assert by_vmid(plan(c, base))[102]["reason"] == f"{spec.NO_NODE_WHY} — b : {why} · c : {why}"
+    assert by_vmid(plan(c, base, target="b"))[102]["reason"] == f"{spec.NO_NODE_WHY} — b : {why}"
+
+
 def test_machines_that_cannot_move_are_listed_with_their_reason(lab, monkeypatch):
     c, base = lab
     monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "101")
@@ -171,7 +181,7 @@ def test_machines_that_cannot_move_are_listed_with_their_reason(lab, monkeypatch
     assert m[100]["reason"] is None
     assert {v: m[v]["reason"] for v in m if v != 100} == {
         101: spec.PROTECTED, 102: spec.LOCKED, 103: spec.PASSTHROUGH, 104: spec.LOCAL_DISK, 105: spec.BIND_MOUNT, 106: spec.PASSTHROUGH,
-        107: spec.MODEL, 108: spec.CDROM, 109: spec.NO_NODE, 110: spec.NO_RAM}
+        107: spec.MODEL, 108: spec.CDROM, 109: f"{spec.NO_NODE_WHY} — b : stockage indisponible : x", 110: spec.NO_RAM}
     assert all(m[v]["target"] is None for v in m if v != 100)
 
 

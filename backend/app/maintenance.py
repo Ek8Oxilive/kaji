@@ -105,6 +105,8 @@ async def _assess(db, factory, conn_id, g, online, targets, storages, placement,
         return None, reason, local
     allowed = [n for n in targets if n in pre["allowed_nodes"] and n != g["node"]]
     dest, reason = placement.place(allowed, int(g["maxmem"] or 0) if running else 0, needs)
+    if reason == spec.NO_NODE:
+        reason = spec.no_node_reason(pre, targets)
     return dest, reason, local
 
 
