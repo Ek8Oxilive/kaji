@@ -314,3 +314,6 @@ Choix : avec un témoin, on assouplit la règle au lieu de la désactiver. Faux 
 - #664 : une règle d'affinité stricte mise de côté n'ouvre plus un nœud qu'elle ne nomme pas (témoin non déclaré).
 - Vérifié dans pve-ha-manager (HEAD 5.2.8) : depuis 5.2.1, avec `failback`, le préalable de migration bloque aussi les nœuds de priorité inférieure ; `disable=0` est ignoré.
 - Faux Proxmox seulement.
+
+## 2026-12-28 : « Éteindre » sur les machines qui bloquent une mise à jour (#666, PR #667)
+Arrêt propre par l'action existante ; machines protégées exclues. VM en HA : Proxmox force après 60 s (`forceStop=1`, code de `pve-ha-manager`), case à cocher obligatoire. Essayé sur faux Proxmox seulement.

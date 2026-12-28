@@ -86,6 +86,14 @@ async def _blocking(client, node: str) -> list[dict]:
     return found
 
 
+async def _ha_guests(client) -> set[int] | None:
+    """Les machines gérées par la HA (`hastate` de `/cluster/resources`) ; `None` si illisible : on ne dit jamais « hors HA » sans preuve."""
+    state, rows = await _read(client, "/cluster/resources")
+    if state != "ok" or not isinstance(rows, list):
+        return None
+    return {r.get("vmid") for r in rows if isinstance(r, dict) and r.get("hastate")}
+
+
 def _client(db: Session, factory: Factory, conn_id: int, adm):
     """Avec la session root@pam, la liste des machines est complète ; avec le jeton (aperçu seulement), elle dépend de ses droits."""
     conn = _get_or_404(db, conn_id)
@@ -101,7 +109,9 @@ async def upgrade_check(request: Request, conn_id: int, node: str = Path(pattern
     client = _client(db, factory, conn_id, adm)
     try:
         kept = get_settings().protected_vmids                        # dont le conteneur de Kaji : migré à part, jamais en groupe
-        found = [{**g, "protected": g["vmid"] in kept} for g in await _blocking(client, node)]
+        found = await _blocking(client, node)
+        ha = await _ha_guests(client) if found else set()
+        found = [{**g, "protected": g["vmid"] in kept, "ha": None if ha is None else g["vmid"] in ha} for g in found]
         return {"node": node, "blockers": found, "root_session": is_root_session(adm)}
     finally:
         await client.aclose()

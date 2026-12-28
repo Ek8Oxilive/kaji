@@ -13,6 +13,10 @@ Pour enchaîner tous les nœuds (vider, mettre à jour, redémarrer, remettre) :
    conteneur en marche : redémarrage. Les machines non migrables sont nommées avec la raison (CD/DVD local, dossier de l'hôte monté,
    périphérique transmis à une VM en marche, destination refusée par Proxmox, aucun autre nœud). Les machines de `KAJI_PROTECTED_VMIDS`
    (dont le conteneur de Kaji) ne partent jamais en groupe : à migrer en dernier avec leur bouton.
+   « Éteindre » (machine en marche, non protégée) : arrêt propre par l'action `…/shutdown` (droit `VM.PowerMgmt`, audit), puis attente de
+   l'arrêt réel (3 min). Kaji n'envoie jamais d'arrêt forcé. Avec la HA, l'arrêt la fait passer à l'état « stopped » (elle ne redémarre pas seule), et
+   **Proxmox force l'arrêt d'une VM après 60 s** (`forceStop=1` ajouté par la HA) : une case à cocher le fait accepter. Un conteneur n'est
+   pas forcé (la HA le met en erreur).
 3. « Mettre à jour le nœud… » puis « Ouvrir une session root@pam… » (mot de passe, et code TOTP si le compte en a un).
 4. Retaper le nom du nœud, « Lancer la mise à jour », répondre aux questions d'apt dans le terminal, puis `exit`.
 5. Si Kaji l'indique, redémarrer le nœud soi-même (page du nœud). Kaji ne redémarre jamais automatiquement.
@@ -26,7 +30,7 @@ Attention : `pveupgrade` laisse un shell root à la fin de la mise à jour.
 ## API
 - `GET /api/connections/{id}/updates` : par nœud `{node, online, state, packages, reboot_advised}` (`state` : `ok`, `forbidden`, `error`,
   `offline` ; `reboot_advised` : noyau installé plus récent que le noyau en marche, `null` si indéterminable).
-- `GET /api/connections/{id}/nodes/{node}/upgrade` : `{blockers, root_session}` (chaque machine : `protected`), aucune écriture.
+- `GET /api/connections/{id}/nodes/{node}/upgrade` : `{blockers, root_session}` (chaque machine : `protected`, `ha` : `null` si illisible), aucune écriture.
 - `POST /api/connections/{id}/nodes/{node}/upgrade` (administrateurs de Kaji) :
   - `{"confirm": true, "type_name": "<nœud>"}` : `{session}` à ouvrir sur `/api/console/{session}`.
   - Refus : 400 (confirmation), 403 (pas de session root@pam), 409 (machine non arrêtée, nœud hors ligne), 502 (liste illisible).

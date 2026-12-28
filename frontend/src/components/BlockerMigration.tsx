@@ -1,4 +1,4 @@
-/** Page « Mises à jour » : les machines qui empêchent la mise à jour d'un nœud, avec les boutons pour les migrer.
+/** Page « Mises à jour » : les machines qui empêchent la mise à jour d'un nœud, avec les boutons pour les migrer ou les éteindre.
  *  Une par une : la fenêtre de migration de la page Machine. Toutes : la migration groupée du nœud (mêmes contrôles serveur, nom retapé). */
 import { useWitness } from "../lib/useWitness";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { LONG_TASK_SECONDS, waitTask } from "../lib/tasks";
 import type { BulkResult } from "../lib/types/groupees";
 import type { Blocker } from "../lib/types/mises-a-jour";
 import { tr } from "../lib/i18n";
+import { ShutdownDialog, useBlockerShutdown } from "./BlockerShutdown";
 import { MigrateDialog } from "./HardwareDialogs";
 import { Modal } from "./Modal";
 import { StartMaintenanceDialog } from "./MaintenanceDialogs";
@@ -34,6 +35,8 @@ export function BlockerMigration({ connId, node, blockers, onChanged }: { connId
     onChanged();
     for (const key of [["guests", connId], ["cluster", connId], ["taskbar", connId]]) void qc.invalidateQueries({ queryKey: key });
   };
+  const off = useBlockerShutdown(connId, node, refresh);
+  const [ask, setAsk] = useState<Blocker | null>(null);
   const follow = async (upid: string | null) => {
     setAll(null); setRunning(true); setMsg(null);
     void qc.invalidateQueries({ queryKey: ["taskbar", connId] });
@@ -52,17 +55,22 @@ export function BlockerMigration({ connId, node, blockers, onChanged }: { connId
         <p>{tr("Mise à jour impossible : {count} machine(s) à migrer ou arrêter d'abord.", { count: blockers.length })}</p>
         <ul className="mt-2 divide-y divide-line/60">{blockers.map((g) => (
           <li key={g.vmid} className="flex flex-wrap items-center gap-2 py-1.5">
-            <span className="min-w-0 flex-1 break-words">
+            <span className="min-w-0 flex-[1_1_12rem] break-words">
               <a className="underline" href={guestHash({ node, type: g.type, vmid: g.vmid })}>{label(g)}</a>{" "}
               <span className="text-muted">#{g.vmid} · {kind(g)} · {g.status === "running" ? tr("En marche") : g.status}{g.protected ? ` · ${tr("protégée, à migrer en dernier")}` : ""}</span>
             </span>
-            <Button variant="ghost" className="!px-3 !py-1" disabled={running} aria-label={tr("Migrer « {name} »", { name: label(g) })} onClick={() => { setMsg(null); setOne(g); }}>{tr("Migrer")}</Button>
+            <span className="ml-auto flex flex-wrap gap-2">
+              {!g.protected && g.status === "running" && <Button variant="ghost" className="!px-3 !py-1" disabled={running || off.state[g.vmid]?.busy} aria-label={tr("Éteindre « {name} »", { name: label(g) })} onClick={() => { setMsg(null); setAsk(g); }}>{off.state[g.vmid]?.busy ? tr("Arrêt en cours…") : tr("Éteindre")}</Button>}
+              <Button variant="ghost" className="!px-3 !py-1" disabled={running || off.state[g.vmid]?.busy} aria-label={tr("Migrer « {name} »", { name: label(g) })} onClick={() => { setMsg(null); setOne(g); }}>{tr("Migrer")}</Button>
+            </span>
           </li>))}
         </ul>
-        {others.length > 0 && <Button className="mt-2 !px-3 !py-1.5" disabled={running} onClick={() => { setMsg(null); setAll(others); }}>{running ? tr("Migration en cours…") : tr("Migrer toutes les machines…")}</Button>}
+        {others.length > 0 && <Button className="mt-2 !px-3 !py-1.5" disabled={running || off.busy} onClick={() => { setMsg(null); setAll(others); }}>{running ? tr("Migration en cours…") : tr("Migrer toutes les machines…")}</Button>}
         {running && <p className="mt-1 text-muted" role="status">{tr("Migration en cours : suis-la dans la barre des tâches.")}</p>}
       </Notice>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      {Object.entries(off.state).map(([vmid, s]) => !s.busy && <Notice key={vmid} kind={s.error ? "error" : "ok"}>{s.error ? `${s.name} : ${s.error}` : tr("« {name} » est éteinte.", { name: s.name })}</Notice>)}
+      {ask && <ShutdownDialog guest={ask} onClose={() => setAsk(null)} onConfirm={() => { setAsk(null); void off.stop(ask); }} />}
       {one && <MigrateDialog connId={connId} node={node} gtype={one.type} vmid={one.vmid} name={label(one)} running={one.status === "running"} base={base(connId, node, one)}
         warning={one.protected ? tr("Machine protégée par Kaji. Si c'est le conteneur qui héberge Kaji, l'interface sera coupée pendant la migration : Proxmox la termine seul, recharge la page une ou deux minutes après.") : undefined}
         onClose={() => { setOne(null); refresh(); }} onDone={async () => { refresh(); }} />}
