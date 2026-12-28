@@ -100,7 +100,7 @@ def _message(rule: AlertRule, subject: str, value: int | None, state: str) -> st
     what = LABEL.get(rule.kind, rule.kind)
     if rule.kind == "backup":
         if subject == UNREADABLE:
-            base = "sauvegardes à nouveau lisibles" if state == "resolved" else "sauvegardes illisibles (droits du jeton ou stockages) : aucune surveillance possible"
+            base = "sauvegardes à nouveau lisibles" if state == "resolved" else "sauvegardes illisibles en tout ou partie (droits du jeton, nœud ou stockage) : surveillance incomplète"
         elif state == "resolved":
             base = f"{subject} : plus en défaut de sauvegarde"
         else:
@@ -158,6 +158,10 @@ async def _threshold_rule(db: Session, notifier: Notifier, rule: AlertRule, m: d
         current = {s: e.value for s, e in opened.items()} | {UNREADABLE: 0}
     else:
         current = breaches(rule.kind, rule.threshold, m)
+        if rule.kind == "backup" and m["backup"][0]["unreadable"]:
+            # lecture partielle : « pas vue » ne veut pas dire « aucune sauvegarde ». Aucune machine n'est déclenchée, les alertes ouvertes restent ;
+            # celles dont une sauvegarde récente a été vue se résolvent quand même
+            frozen, current = set(current), {UNREADABLE: 0}
     for subject, value in current.items():
         ev = opened.get(subject)
         if ev is None:
