@@ -790,5 +790,8 @@
   "Une mise à jour du cluster est en cours : attends sa fin avant de mettre Kaji à jour": "A cluster update is in progress: wait for it to finish before updating Kaji",
   "Une mise en maintenance est en cours : attends sa fin avant de mettre Kaji à jour": "A maintenance operation is in progress: wait for it to finish before updating Kaji",
   "Un test de restauration est en cours : attends sa fin avant de mettre Kaji à jour": "A restore test is in progress: wait for it to finish before updating Kaji",
-  "Impossible de déposer la demande de mise à jour (droits du dossier maj/demande)": "Could not create the update request (permissions of the maj/demande folder)"
+  "Impossible de déposer la demande de mise à jour (droits du dossier maj/demande)": "Could not create the update request (permissions of the maj/demande folder)",
+ "ressources locales non transférables": "local resources cannot be transferred",
+ "identité de la machine non prise en charge par ce nœud": "guest identity not supported by this node",
+ "aucun autre nœud ne peut l'accueillir": "no other node can take it"
 }
