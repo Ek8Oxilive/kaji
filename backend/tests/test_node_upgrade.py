@@ -50,6 +50,8 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return ok(STATE.get("qemu", [{"vmid": 100, "name": "web", "status": "stopped"}, {"vmid": 900, "template": 1, "status": "stopped"}]))
     if path == "/nodes/enzo/lxc":
         return ok(STATE.get("lxc", [{"vmid": "116", "name": "ct", "status": "stopped"}]))
+    if path == "/cluster/resources":
+        return ok(STATE.get("resources", []))
     if path == "/nodes/enzo/apt/update":
         return ok([{"Package": "pve-manager", "OldVersion": "9.1.9", "Version": "9.2.1", "Title": "PVE", "Origin": "Proxmox"}])
     if path == "/nodes/enzo/apt/versions":
@@ -185,6 +187,22 @@ def test_check_marks_protected_guests(api, monkeypatch):
     monkeypatch.setattr(get_settings(), "kaji_protected_vmids", "116")
     STATE["lxc"] = [{"vmid": "116", "name": "kaji", "status": "running"}, {"vmid": "102", "name": "a", "status": "running"}]
     assert {g["vmid"]: g["protected"] for g in _check(c, cid).json()["blockers"]} == {102: False, 116: True}
+
+
+def test_check_says_which_guests_ha_manages(api):
+    c, cid = api
+    STATE["lxc"] = [{"vmid": "102", "status": "running"}, {"vmid": "104", "status": "running"}]
+    STATE["resources"] = [{"type": "lxc", "vmid": 102, "hastate": "started"}, {"type": "lxc", "vmid": 104}]
+    assert {g["vmid"]: g["ha"] for g in _check(c, cid).json()["blockers"]} == {102: True, 104: False}
+
+
+@pytest.mark.parametrize("broken", [{"fail": {"/cluster/resources": 403}}, {"resources": {"data": "?"}}])
+def test_check_never_claims_no_ha_without_proof(api, broken):
+    c, cid = api
+    STATE["lxc"] = [{"vmid": "102", "status": "running"}]
+    STATE.update(broken)
+    r = _check(c, cid)
+    assert r.status_code == 200 and [g["ha"] for g in r.json()["blockers"]] == [None] and SECRET not in r.text
 
 
 def test_check_writes_nothing_and_no_audit(api):

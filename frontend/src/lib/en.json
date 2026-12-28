@@ -3507,5 +3507,14 @@
   "Minimum : {v}": "Minimum: {v}",
   "Maximum : {v}": "Maximum: {v}",
   "Doit rester ≤ à la mémoire ({v})": "Must stay ≤ memory ({v})",
-  "Unité de {label}": "Unit for {label}"
+  "Unité de {label}": "Unit for {label}",
+  "Éteindre « {name} »": "Shut down \"{name}\"",
+  "Éteindre « {name} » ?": "Shut down \"{name}\"?",
+  "Arrêt en cours…": "Shutting down…",
+  "« {name} » est éteinte.": "\"{name}\" is shut down.",
+  "La machine ne s'est pas éteinte à temps. Regarde sa console ; si elle est gérée par la HA, vérifie aussi son état sur la page « HA ».": "The machine did not shut down in time. Check its console; if HA manages it, also check its state on the “HA” page.",
+  "Machine gérée par la HA.": "This machine is managed by HA.",
+  "Impossible de savoir si cette machine est gérée par la HA. Si elle l'est :": "Could not tell whether HA manages this machine. If it does:",
+  "L'arrêt passe par la HA, qui la garde ensuite à l'état « stopped » : elle ne redémarrera pas seule après la mise à jour.": "The shutdown goes through HA, which then keeps it in the “stopped” state: it will not start again by itself after the upgrade.",
+  "J'accepte : avec la HA, la VM est forcée à s'arrêter (coupure) si elle ne s'éteint pas en 60 s.": "I accept: with HA, the VM is forced off (hard power cut) if it does not shut down within 60 s."
 }
