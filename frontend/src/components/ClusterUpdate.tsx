@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
+import { clusterUpdateKey, useClusterUpdate } from "../lib/clusterUpdate";
 import { maintenanceReason } from "../lib/migration";
 import { tr } from "../lib/i18n";
 import type { ClusterCheck, ClusterPlan, ClusterRun } from "../lib/types/cluster-update";
@@ -171,9 +172,8 @@ function Progress({ connId, run, onChanged }: { connId: number; run: ClusterRun;
 
 export function ClusterUpdate({ connId }: { connId: number }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["cluster-update", connId], retry: false, refetchInterval: (s) => s.state.data?.run?.status === "running" ? 3000 : 15000,
-    queryFn: () => api<{ run: ClusterRun | null }>(`/api/connections/${connId}/cluster-update`) });
-  const changed = () => void qc.invalidateQueries({ queryKey: ["cluster-update", connId] });
+  const q = useClusterUpdate(connId);
+  const changed = () => void qc.invalidateQueries({ queryKey: clusterUpdateKey(connId) });
   return (
     <section className="panel space-y-3 p-4" aria-label={tr("Mise à jour du cluster")}>
       <div>

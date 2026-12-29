@@ -7,7 +7,9 @@ Pour enchaîner tous les nœuds (vider, mettre à jour, redémarrer, remettre) :
 
 ## Utilisation
 1. « Actualiser la liste » (`apt update`, droit `Sys.Modify` sur `/nodes`).
-2. Migrer ou arrêter **toutes** les VM et tous les conteneurs du nœud (le conteneur de Kaji aussi : migre-le d'abord).
+2. Vider le nœud : « Mettre en maintenance… » sur sa carte (`maintenance.md` ; grisé, avec la raison, si une maintenance ou une mise à jour du cluster est
+   en cours ; absent sur un nœud témoin). Après la mise à jour, « Sortir de la maintenance… » sur la même carte remet les machines. Ou à la main :
+   migrer ou arrêter **toutes** les VM et tous les conteneurs du nœud (le conteneur de Kaji aussi : migre-le d'abord).
    Le message rouge les liste avec un bouton « Migrer » par machine (fenêtre de la page Machine) et « Migrer toutes les machines… » (migration
    groupée du nœud, `POST …/bulk` : destination, mode de chaque machine, confirmation, nom du nœud retapé). VM en marche : à chaud ;
    conteneur en marche : redémarrage. Les machines non migrables sont nommées avec la raison (CD/DVD local, dossier de l'hôte monté,

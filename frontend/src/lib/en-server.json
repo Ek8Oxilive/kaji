@@ -813,5 +813,6 @@
   "Le certificat présenté n'est plus celui que tu as vu : vérifie de nouveau l'adresse": "The certificate presented is no longer the one you saw: check the address again",
   "Ce certificat n'est celui d'aucun nœud de ce cluster : adresse refusée": "This certificate does not belong to any node of this cluster: address refused",
   "Adresse introuvable": "Address not found",
-  "Le certificat présenté n'est plus celui épinglé pour cette adresse : retire-la et vérifie-la de nouveau": "The certificate presented is no longer the one pinned for this address: remove it and check it again"
+  "Le certificat présenté n'est plus celui épinglé pour cette adresse : retire-la et vérifie-la de nouveau": "The certificate presented is no longer the one pinned for this address: remove it and check it again",
+ "Une mise à jour du cluster est en cours et gère la maintenance elle-même : arrête-la d'abord": "A cluster update is in progress and manages maintenance itself: stop it first"
 }

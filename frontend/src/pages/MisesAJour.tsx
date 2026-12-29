@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ClusterUpdate } from "../components/ClusterUpdate";
 import { KajiUpdatePanel } from "../components/KajiUpdatePanel";
+import { NodeMaintenance, StartMaintenanceButton } from "../components/NodeMaintenance";
 import { NodeUpgrade } from "../components/NodeUpgrade";
 import { Button, Notice } from "../components/ui";
 import { api } from "../lib/api";
@@ -48,9 +49,11 @@ function NodeCardUpdates({ connId, n }: { connId: number; n: NodeUpdates }) {
         </div>
         {n.online && <div className="flex flex-wrap gap-2">
           <Button variant="ghost" className="!px-3 !py-1.5" disabled={busy} onClick={refresh}>{busy ? tr("Actualisation…") : tr("Actualiser la liste")}</Button>
+          {!witness.has(n.node) && maintenance !== n.node && <StartMaintenanceButton connId={connId} node={n.node} online={n.online} variant="ghost" className="!px-3 !py-1.5" />}
           <Button className="!px-3 !py-1.5" disabled={open} onClick={() => setOpen(true)}>{tr("Mettre à jour le nœud…")}</Button>
         </div>}
       </div>
+      {(!witness.has(n.node) || maintenance === n.node) && <NodeMaintenance connId={connId} node={n.node} online={n.online} compact />}
       {n.reboot_advised && <Notice kind="warn">{tr("Redémarrage conseillé : un noyau plus récent est installé que celui en marche.")}</Notice>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       {open && <NodeUpgrade connId={connId} node={n.node} onClose={() => { setOpen(false); void qc.invalidateQueries({ queryKey: ["updates", connId] }); }} />}
