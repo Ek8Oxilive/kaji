@@ -3516,5 +3516,7 @@
   "Machine gérée par la HA.": "This machine is managed by HA.",
   "Impossible de savoir si cette machine est gérée par la HA. Si elle l'est :": "Could not tell whether HA manages this machine. If it does:",
   "L'arrêt passe par la HA, qui la garde ensuite à l'état « stopped » : elle ne redémarrera pas seule après la mise à jour.": "The shutdown goes through HA, which then keeps it in the “stopped” state: it will not start again by itself after the upgrade.",
-  "J'accepte : avec la HA, la VM est forcée à s'arrêter (coupure) si elle ne s'éteint pas en 60 s.": "I accept: with HA, the VM is forced off (hard power cut) if it does not shut down within 60 s."
+  "J'accepte : avec la HA, la VM est forcée à s'arrêter (coupure) si elle ne s'éteint pas en 60 s.": "I accept: with HA, the VM is forced off (hard power cut) if it does not shut down within 60 s.",
+  "La mise à jour du cluster est en cours : elle gère la maintenance elle-même.": "The cluster update is in progress: it manages maintenance itself.",
+  "Une maintenance est déjà ouverte sur {node} : termine-la d'abord.": "A maintenance is already open on {node}: finish it first."
 }

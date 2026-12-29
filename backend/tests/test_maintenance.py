@@ -8,12 +8,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import maintenance, maintenancespec as spec
+from app import clusterupdate, maintenance, maintenancespec as spec
 from app.config import get_settings
 from app.db import get_engine
 from app.deps import get_client_factory
 from app.main import app
-from app.models import AuditLog, MaintenanceItem, MaintenanceRun
+from app.models import AuditLog, ClusterUpdate, MaintenanceItem, MaintenanceRun
 from app.proxmox import ProxmoxClient
 
 PWD = "un-mot-de-passe-solide"
@@ -820,3 +820,51 @@ def test_the_crm_gets_a_round_between_the_rule_change_and_the_first_migration(la
     enter(c, base, target="b", accept_rules=True)
     until(c, base, "ok")
     assert posts() and time.monotonic() - started >= 0.4
+
+
+# ---------- pendant une mise à jour du cluster (#670) ----------
+
+def cluster_update(base, status, closed=False):
+    with Session(get_engine()) as s:
+        s.add(ClusterUpdate(connection_id=int(base.rsplit("/", 1)[1]), status=status, closed=closed, nodes_json="[]", created_by="admin"))
+        s.commit()
+
+
+def drained(c, base):
+    add(guest(200))
+    assert enter(c, base).status_code == 202
+    return until(c, base, "ok")["id"]
+
+
+@pytest.mark.parametrize("route", ["enter", "resume", "restore", "close"])
+def test_a_waiting_cluster_update_refuses_every_maintenance_action(lab, route):
+    c, base = lab
+    rid = None if route == "enter" else drained(c, base)
+    add(guest(201))
+    cluster_update(base, "waiting")
+    before = len(WRITES)
+    url = f"{base}/nodes/a/maintenance" if rid is None else f"{base}/maintenance/{rid}/{route}"
+    r = c.post(url, json={"confirm": True, "type_name": "a", "accept_running": True, "accept_remaining": True, "accept_rules": True})
+    assert r.status_code == 409 and "mise à jour du cluster est en cours" in r.json()["detail"]
+    assert len(WRITES) == before
+    run = state(c, base)["run"]
+    assert (run is None) if rid is None else (run["id"] == rid and run["phase"] == "drain" and run["status"] == "ok")
+    with Session(get_engine()) as s:
+        last = s.scalars(select(AuditLog).order_by(AuditLog.id.desc())).first()
+        assert last.status == "error" and last.action.startswith("maintenance-")
+
+
+def test_a_running_cluster_update_refuses_too(lab, monkeypatch):
+    c, base = lab
+    add(guest(200))
+    monkeypatch.setattr(clusterupdate, "latest", lambda db, cid: ClusterUpdate(status="running", closed=False))
+    assert enter(c, base).status_code == 409 and posts() == []
+
+
+@pytest.mark.parametrize("status,closed", [("stopped", False), ("failed", False), ("interrupted", False), ("waiting", True), ("ok", False)])
+def test_a_cluster_update_that_no_longer_acts_blocks_nothing(lab, status, closed):
+    c, base = lab
+    add(guest(200))
+    cluster_update(base, status, closed)
+    assert enter(c, base).status_code == 202
+    until(c, base, "ok")

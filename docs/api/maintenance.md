@@ -1,6 +1,7 @@
 # Mode maintenance d'un nœud
 
-Vider un nœud (migrer ses VM et conteneurs ailleurs), puis remettre chacun à sa place. Page du nœud → « Système » → « Maintenance ».
+Vider un nœud (migrer ses VM et conteneurs ailleurs), puis remettre chacun à sa place. Page du nœud → « Système » → « Maintenance »,
+ou page « Mises à jour », carte du nœud : « Mettre en maintenance… », puis avancement, arrêt, reprise et sortie au même endroit (#670).
 Ce n'est **pas** le mode maintenance de la HA de Proxmox (`ha-manager crm-command node-maintenance`, sans API) : rien n'est posé sur le nœud.
 
 ## Routes (préfixe `/api/connections/{id}`)
@@ -24,7 +25,8 @@ Modèles ; machines de `KAJI_PROTECTED_VMIDS` ; machines verrouillées ; vérifi
 `devN`) ; dossier de l'hôte monté dans un conteneur ; CD/DVD local ; disque local d'une VM en marche sans `with_local_disks` ; aucun nœud permis par
 Proxmox (stockage, HA : la raison de chaque nœud visé est affichée, et la règle HA se modifie dans la page HA) ; stockage local absent ou trop plein ; mémoire insuffisante (10 % de la RAM de chaque nœud d'accueil reste libre).
 
-Refus de tout le vidage : cluster sans quorum, aucun nœud d'accueil, maintenance déjà ouverte (**une seule par cluster**). Un nœud témoin n'est jamais une
+Refus de tout le vidage : cluster sans quorum, aucun nœud d'accueil, maintenance déjà ouverte (**une seule par cluster**), mise à jour du cluster
+en cours ou en attente (409 pour entrer, reprendre, sortir et quitter ; `stop` reste permis ; arrêtée ou en échec, elle ne bloque plus). Un nœud témoin n'est jamais une
 destination, ni au plan, ni à l'écriture (`cluster.py::_px`), ni au retour.
 
 ## Déroulement
