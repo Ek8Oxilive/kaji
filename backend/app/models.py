@@ -37,6 +37,29 @@ class Connection(Base):
         return fingerprint_of_pem(self.tls_cert_pem) if self.tls_cert_pem else None
 
 
+class ConnectionAddress(Base):
+    """Adresse de secours d'une connexion (#668) : un autre nœud du même cluster, avec son certificat PUBLIC épinglé. `for_host`/`for_port` : l'adresse principale
+    pour laquelle elle a été validée (elle ne sert que tant que c'est la même). Aucun secret."""
+
+    __tablename__ = "connection_addresses"
+    __table_args__ = (UniqueConstraint("conn_id", "host", "port"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conn_id: Mapped[int] = mapped_column(Integer, index=True)
+    for_host: Mapped[str] = mapped_column(String(255))
+    for_port: Mapped[int] = mapped_column(Integer)
+    host: Mapped[str] = mapped_column(String(255))
+    port: Mapped[int] = mapped_column(Integer)
+    node: Mapped[str] = mapped_column(String(100))
+    tls_cert_pem: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def tls_fingerprint(self) -> str | None:
+        from .tlspin import fingerprint_of_pem
+        return fingerprint_of_pem(self.tls_cert_pem)
+
+
 class AdminUser(Base):
     """Compte du dashboard. Mot de passe stocké haché (argon2id)."""
 

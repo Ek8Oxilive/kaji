@@ -6,6 +6,9 @@ Tous les changements notables de Kaji. Format inspiré de [Keep a Changelog](htt
 
 ## [Non publié]
 
+### Ajouté
+- **Adresses de secours d'une connexion** (#668) : Kaji bascule sur un autre nœud quand l'adresse principale ne répond plus, puis revient (`docs/api/adresses-de-secours.md`).
+
 ### Sécurité
 - **Corrections de la relecture de sécurité #449** (un commit et un test de non-régression par constat) :
   - **Limiteur de connexions** : un succès ne remet plus à zéro les échecs de l'adresse (avant, 20 mots de passe faux sur `admin` passaient sans blocage avec une connexion valide intercalée) ; les échecs sont aussi comptés **par compte** (nom haché, jamais écrit en clair), pour le mot de passe local et l'annuaire. Même changement pour le SSO et le TOTP.

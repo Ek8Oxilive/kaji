@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import addresses, audit
 from ..db import get_db
 from ..devicespec import parse_vga
 from ..deps import get_client_factory
@@ -42,7 +42,7 @@ async def open_spice(conn_id: int, node: str = Path(pattern=NODE), gtype: Litera
         if not (vga and str(vga["type"] or "").startswith("qxl")):
             refuse(409, "Cette VM n'a pas de carte d'affichage SPICE (qxl) : choisis-la dans l'onglet Périphériques, puis redémarre la VM")
     params = {}
-    proxy = proxy_host(conn.host)
+    proxy = proxy_host(addresses.current_host(conn))
     if proxy:
         params["proxy"] = proxy                          # le nœud que le client joint (celui de la connexion), pas le nom interne du nœud
     try:

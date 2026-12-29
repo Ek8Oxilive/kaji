@@ -6,6 +6,7 @@ DELETE /api/connections/{conn_id}/access/realms/{realm}
 DELETE /api/connections/{conn_id}/access/tfa/{userid}/{entry}
 DELETE /api/connections/{conn_id}/access/users/{userid}
 DELETE /api/connections/{conn_id}/access/users/{userid}/tokens/{tokenid}
+DELETE /api/connections/{conn_id}/addresses/{address_id}
 DELETE /api/connections/{conn_id}/admin-session
 DELETE /api/connections/{conn_id}/alerts/rules/{rid}
 DELETE /api/connections/{conn_id}/backup-jobs/{job_id}
@@ -91,6 +92,8 @@ GET /api/connections/{conn_id}/access/tfa/{userid}
 GET /api/connections/{conn_id}/access/users
 GET /api/connections/{conn_id}/access/users/{userid}/impact
 GET /api/connections/{conn_id}/access/users/{userid}/tokens
+GET /api/connections/{conn_id}/addresses
+GET /api/connections/{conn_id}/addresses/suggestions
 GET /api/connections/{conn_id}/admin-session
 GET /api/connections/{conn_id}/admin-session/kaji-token
 GET /api/connections/{conn_id}/admin-session/whoami
@@ -246,6 +249,9 @@ POST /api/connections/{conn_id}/access/users
 POST /api/connections/{conn_id}/access/users/{userid}/tokens
 POST /api/connections/{conn_id}/acme/accounts
 POST /api/connections/{conn_id}/acme/accounts/{name}/delete
+POST /api/connections/{conn_id}/addresses
+POST /api/connections/{conn_id}/addresses/check
+POST /api/connections/{conn_id}/addresses/{address_id}/test
 POST /api/connections/{conn_id}/admin-session
 POST /api/connections/{conn_id}/admin-session/kaji-token
 POST /api/connections/{conn_id}/admin-session/renew

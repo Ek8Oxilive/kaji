@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, pveidentity, tokenkey
+from .. import addresses, audit, pveidentity, tokenkey
 from ..config import get_settings
 from ..db import get_db
 from ..deps import Factory, get_base_client_factory
@@ -52,7 +52,8 @@ def get_service_token(conn_id: int = Path(ge=1), db: Session = Depends(get_db)):
 async def _privileges(base: Factory, conn: Connection, body: TokenIn) -> set[str] | None:
     """Tous les privilèges que Proxmox accorde à ce jeton (tous chemins), lus AVEC le jeton. `None` si Proxmox ne les dit pas ou répond de façon inattendue."""
     client = base(host=conn.host, port=conn.port, user=body.pve_user, token_id=body.token_id, token_secret=body.secret.get_secret_value(),
-                  verify_ssl=conn.verify_ssl, pinned_cert=conn.tls_cert_pem or None)
+                  verify_ssl=conn.verify_ssl, pinned_cert=conn.tls_cert_pem or None,
+                  **addresses.client_kwargs(conn))
     try:
         data = await client.get("/access/permissions")
     except httpx.HTTPError:

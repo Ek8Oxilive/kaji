@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import audit, roles, scope
+from .. import addresses, audit, roles, scope
 from ..config import get_settings
 from ..crypto import SecretUnreadable, decrypt, encrypt
 from ..db import get_db
@@ -121,7 +121,7 @@ def _params(c: Connection) -> dict:
         log.warning("connexion %s : jeton illisible avec la clé actuelle", c.id)
         raise HTTPException(status.HTTP_409_CONFLICT, UNREADABLE_DETAIL)
     return dict(host=c.host, port=c.port, user=c.user, token_id=c.token_id, token_secret=secret,
-                verify_ssl=c.verify_ssl, pinned_cert=c.tls_cert_pem or None)
+                verify_ssl=c.verify_ssl, pinned_cert=c.tls_cert_pem or None, **addresses.client_kwargs(c))
 
 
 def _get_or_404(db: Session, conn_id: int) -> Connection:
@@ -153,6 +153,8 @@ def create_connection(body: ConnectionCreate, db: Session = Depends(get_db), use
     c = Connection(**data, token_secret_enc=encrypt(get_settings().kaji_secret_key, body.token_secret))
     db.add(c)
     try:
+        db.flush()
+        addresses.drop(db, c.id)               # SQLite réutilise les identifiants : jamais les adresses d'une connexion disparue
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -192,6 +194,9 @@ def update_connection(conn_id: int, body: ConnectionUpdate, db: Session = Depend
         dropped = sum(db.execute(delete(model).where(model.conn_id == c.id)).rowcount for model in (UserToken, ServiceToken))
         if dropped:
             changed.append(f"{dropped} jeton(s) personnel(s) ou de service retiré(s)")
+        dropped = addresses.drop(db, c.id)     # les adresses de secours appartenaient à l'ancien cluster
+        if dropped:
+            changed.append(f"{dropped} adresse(s) de secours retirée(s)")
     for k, v in merged.model_dump().items():
         setattr(c, k, v)
     try:
@@ -210,6 +215,7 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
     if db.scalars(select(RestoreTest.id).where(RestoreTest.connection_id == conn_id, (RestoreTest.status == "running") | (RestoreTest.cleanup == "left"))).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Un essai de restauration est en cours ou sa copie est encore sur ce cluster : termine le nettoyage d'abord (Sauvegardes › Essais)")
     db.delete(c)
+    addresses.drop(db, conn_id)
     db.execute(delete(UserToken).where(UserToken.conn_id == conn_id))          # les jetons personnels de cette connexion n'ont plus d'objet
     db.execute(delete(ServiceToken).where(ServiceToken.conn_id == conn_id))    # ni son jeton de service
     db.execute(delete(HealthReport).where(HealthReport.conn_id == conn_id))    # ni son rapport de santé (secrets d'envoi compris)
@@ -227,4 +233,7 @@ def delete_connection(conn_id: int, db: Session = Depends(get_db), user: AdminUs
 @router.post("/{conn_id}/test")
 async def test_saved(conn_id: int, db: Session = Depends(get_db),
                      factory: Factory = Depends(get_client_factory)):
-    return await probe(factory, **_params(_get_or_404(db, conn_id)))
+    """Teste l'adresse PRINCIPALE seule (chaque adresse de secours a son propre essai : `connection_addresses`)."""
+    params = _params(_get_or_404(db, conn_id))
+    params.pop("failover", None)
+    return await probe(factory, **params)

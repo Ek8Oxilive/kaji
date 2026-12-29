@@ -4,6 +4,7 @@ from urllib.parse import quote, urlencode
 
 import httpx
 
+from . import failover as failover_mod
 from . import pveidentity
 from .tlspin import context_for
 
@@ -38,7 +39,8 @@ class ProxmoxClient:
 
     def __init__(self, host: str, user: str, token_id: str, token_secret: str,
                  port: int = 8006, verify_ssl: bool = False, pinned_cert: str | None = None,
-                 transport: httpx.AsyncBaseTransport | None = None, *, ticket: str | None = None, csrf: str | None = None, anonymous: bool = False):
+                 transport: httpx.AsyncBaseTransport | None = None, *, ticket: str | None = None, csrf: str | None = None, anonymous: bool = False,
+                 failover: failover_mod.Failover | None = None):
         """Authentification : par défaut un jeton d'API. `ticket` + `csrf` : session par ticket (cookie `PVEAuthCookie` + `CSRFPreventionToken`), seule façon
         d'appeler les routes que Proxmox interdit aux jetons (`allowtoken: 0`, comme l'écriture de la double authentification). `anonymous` : aucune
         authentification (seulement pour `POST /access/ticket`, qui interdit justement les jetons)."""
@@ -55,6 +57,11 @@ class ProxmoxClient:
         # Nom de l'identité (jamais le secret ni le ticket) pour l'audit ; sa nature est dite par qui construit le client (`pveidentity.mark`).
         self.identity_account: str | None = None if anonymous else user if ticket is not None else f"{user}!{token_id}"
         self.identity_kind: str | None = None
+        # Adresses de secours (`app/failover.py`) : un transport qui les essaie remplace la vérification unique ci-dessous.
+        self._failover = failover
+        self._primary = failover_mod.Endpoint(host, port, pinned_cert)
+        if failover:
+            transport = failover_mod.FailoverTransport(failover, self._primary, verify_ssl, transport)
         self._client = httpx.AsyncClient(
             base_url=f"https://{host}:{port}/api2/json",
             headers=auth_headers,
@@ -72,9 +79,13 @@ class ProxmoxClient:
         vérification du certificat que les appels REST. L'adresse contient un ticket : **ne jamais la journaliser**."""
         host, port, verify, auth = self._ws
         pveidentity.note(self.identity_account, self.identity_kind, write=True)       # la console WebSocket n'est pas un appel httpx : relevée ici
+        pin = self._pin
+        if self._failover:                                       # l'adresse en cours, avec SON certificat ; une console ouverte ne bascule pas
+            ep = failover_mod.current_endpoint(self._failover, self._primary)
+            host, port, pin = f"[{ep.host}]" if ":" in ep.host else ep.host, ep.port, ep.pinned_cert
         query = urlencode(params, quote_via=quote)
-        if self._pin:
-            ctx = context_for(self._pin)
+        if pin:
+            ctx = context_for(pin)
         else:
             ctx = ssl.create_default_context()
             if not verify:

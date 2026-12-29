@@ -318,5 +318,7 @@ Choix : avec un témoin, on assouplit la règle au lieu de la désactiver. Faux 
 ## 2026-12-28 : « Éteindre » sur les machines qui bloquent une mise à jour (#666, PR #667)
 Arrêt propre par l'action existante ; machines protégées exclues. VM en HA : Proxmox force après 60 s (`forceStop=1`, code de `pve-ha-manager`), case à cocher obligatoire. Essayé sur faux Proxmox seulement.
 
+## 2026-12-28 : adresses de secours d'une connexion (#668)
+Kaji (relancé sur un autre nœud par la HA) ne voyait plus le cluster si le nœud configuré tombait. `app/failover.py` : transport qui essaie les adresses, bascule sur échec de **connexion** seulement. Adresse acceptée si elle présente le certificat d'un nœud (`certificates/info`), épinglé : les jetons personnels et de service sont donc conservés. Table neuve `connection_addresses` (schéma inchangé). Faux Proxmox et vraies connexions TLS locales seulement ; écran vu à 390 et 1400 px ; 14 mutations tuées. Jamais essayé sur un vrai cluster ; captures à faire après déploiement.
 ## 2026-12-29 : bouton « Mettre en maintenance » dans « Mises à jour » (#670)
 Carte de chaque nœud (sauf témoin) : départ, avancement, arrêt, reprise, sortie, avec les composants de la page du nœud. Le serveur refuse désormais (409) d'entrer, reprendre, sortir ou quitter pendant une mise à jour du cluster en cours ou en attente : rien ne l'empêchait. Faux Proxmox seulement.

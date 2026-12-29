@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, pveidentity, tokenkey
+from .. import addresses, audit, pveidentity, tokenkey
 from ..config import get_settings
 from ..db import get_db
 from ..deps import Factory, get_base_client_factory
@@ -118,7 +118,8 @@ async def _inspect(base: Factory, conn: Connection, body: TokenIn):
     """Interroge Proxmox AVEC le jeton à enregistrer. Renvoie `info` = `{"privsep": bool, "expire": epoch|0}` si Proxmox laisse le jeton se lire lui-même, sinon `None`.
     Lève `HTTPException` : 422 si Proxmox refuse le jeton (sans jamais recopier une valeur saisie), l'erreur habituelle si Proxmox est injoignable."""
     client = base(host=conn.host, port=conn.port, user=body.pve_user, token_id=body.token_id, token_secret=body.secret.get_secret_value(),
-                  verify_ssl=conn.verify_ssl, pinned_cert=conn.tls_cert_pem or None)
+                  verify_ssl=conn.verify_ssl, pinned_cert=conn.tls_cert_pem or None,
+                  **addresses.client_kwargs(conn))
     try:
         try:
             await client.get("/version")
