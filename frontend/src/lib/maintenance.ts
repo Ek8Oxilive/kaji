@@ -38,7 +38,7 @@ export const useMaintenanceNode = (connId: number | null): string | null => useM
 
 export function useRefreshMaintenance(connId: number) {
   const qc = useQueryClient();
-  return () => { for (const key of [maintenanceKey(connId), ["guests", connId], ["cluster", connId], ["taskbar", connId], ["ha-suspensions"]]) void qc.invalidateQueries({ queryKey: key }); };
+  return () => { for (const key of [maintenanceKey(connId), ["guests", connId], ["cluster", connId], ["taskbar", connId], ["ha-suspensions"], ["upgrade-check", connId], ["cluster-checks", connId]]) void qc.invalidateQueries({ queryKey: key }); };
 }
 
 export const itemLabel = (s: string) => ({

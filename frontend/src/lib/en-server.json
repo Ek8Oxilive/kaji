@@ -804,5 +804,6 @@
  "Règle en attente introuvable": "Pending rule not found",
  "ressources locales non transférables": "local resources cannot be transferred",
  "identité de la machine non prise en charge par ce nœud": "guest identity not supported by this node",
- "aucun autre nœud ne peut l'accueillir": "no other node can take it"
+ "aucun autre nœud ne peut l'accueillir": "no other node can take it",
+ "Une mise à jour du cluster est en cours et gère la maintenance elle-même : arrête-la d'abord": "A cluster update is in progress and manages maintenance itself: stop it first"
 }
