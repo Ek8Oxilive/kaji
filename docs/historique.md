@@ -325,3 +325,6 @@ Carte de chaque nœud (sauf témoin) : départ, avancement, arrêt, reprise, sor
 
 ## 2026-12-30 : auteur des tâches (#673, PR #674)
 Tâches, barre, tiroir et onglet d'une machine : compte de Kaji qui a lancé la tâche (`app/taskauthor.py`, audit retrouvé par UPID et connexion). UPID ajouté à l'audit : consoles, SPICE, actions groupées d'un nœud, réseau, SDN, synchronisation d'annuaire, cluster, agrandissement de disque, planificateur. Tous les noms pour un administrateur, le sien seulement pour les autres rôles (comme `/api/audit`). Faux Proxmox seulement.
+
+## 2026-12-30 : SSO en premier sur l'écran de connexion (#675)
+SSO actif : son bouton d'abord, « Compte local » replié en dessous, ouvert d'office après un refus du SSO. Sans SSO : inchangé. Vu dans un navigateur avec un Kaji local (états simulés, connexion locale et refus réels) ; pas avec un vrai fournisseur.

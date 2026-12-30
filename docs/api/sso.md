@@ -24,7 +24,7 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 ## Routes (publiques : il n'y a pas encore de session)
 | Route | Rôle |
 |---|---|
-| `GET /api/auth/oidc/status` | `{enabled, label}` : l'écran de connexion y lit s'il doit montrer le bouton |
+| `GET /api/auth/oidc/status` | `{enabled, label}` : l'écran de connexion y lit s'il doit montrer le bouton (voir « Écran de connexion ») |
 | `GET /api/auth/oidc/login` | 404 si désactivé ; sinon pose un cookie d'état signé et **redirige (303)** vers le fournisseur |
 | `GET /api/auth/oidc/callback?code&state` | vérifie, ouvre la session et redirige vers `/` ; **tout refus** redirige vers `/?sso=erreur` (ou `/?sso=trop` si l'adresse est bloquée) |
 
@@ -48,6 +48,11 @@ Pour un fournisseur dont le nom est un UPN (Entra ID, guide pas à pas : `docs/s
 - `prenom.nom@exemple.fr` désigne `prenom.nom` (minuscules) **seulement** si ce qui suit l'unique `@` est exactement ce domaine, casse ignorée. Autre domaine, sous-domaine, suffixe, sosie Unicode, nom sans domaine, invité (`…#EXT#@…`) : refus.
 - Le compte existant est cherché **sans tenir compte de la casse** ; deux comptes qui ne diffèrent que par la casse : refus.
 - Le domaine ne sert qu'au **premier passage** : ensuite le lien `(émetteur, sub)` fait foi. Pour couper l'accès d'une personne, le faire chez le fournisseur (ou supprimer son compte de Kaji).
+
+## Écran de connexion (#675)
+- **SSO actif** : son bouton est l'action principale, avec le focus. En dessous, « Compte local » (« Compte local ou <annuaire> » si LDAP est actif) ouvre le formulaire en un clic. **Aucune redirection automatique** : le compte local reste le secours.
+- **Refus du SSO** (`?sso=erreur`, `?sso=trop`) : message au-dessus du bouton, compte local déjà ouvert.
+- **SSO inactif ou état illisible** : le formulaire seul, comme avant. État sans réponse après 2,5 s : l'écran s'affiche avec le formulaire ouvert, le bouton s'ajoute s'il arrive.
 
 ## Audit
 `login-sso` : succès (« connexion par le fournisseur d'identité ») et refus avec un **motif court** (`état invalide`, `jeton refusé…`, `nom refusé : …`, `ce nom de compte est déjà relié à une autre identité`, `aucun compte de Kaji pour cette personne`… ; tableau complet : `docs/sso-entra-id.md`). Jamais un code, un jeton, un secret, un `sub` ni un message du fournisseur.
