@@ -28,7 +28,7 @@ SECRET_FIELD = "ce-secret-ne-doit-apparaitre-nulle-part"
 def adm(client, monkeypatch):
     for k in ("URL", "START_TLS", "CA_FILE", "BASE_DN", "BIND_DN", "BIND_PASSWORD", "USER_FILTER", "USERNAME_ATTR", "AUTO_CREATE", "DEFAULT_ROLE", "ALLOW_ADMIN", "LABEL"):
         monkeypatch.delenv(f"KAJI_LDAP_{k}", raising=False)
-    for k in ("ISSUER", "CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "SCOPES", "USERNAME_CLAIM", "AUTO_CREATE", "DEFAULT_ROLE", "ALLOW_ADMIN", "LABEL"):
+    for k in ("ISSUER", "CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "SCOPES", "USERNAME_CLAIM", "USERNAME_DOMAIN", "AUTO_CREATE", "DEFAULT_ROLE", "ALLOW_ADMIN", "LABEL"):
         monkeypatch.delenv(f"KAJI_OIDC_{k}", raising=False)
     get_settings.cache_clear()
     directory = FakeDirectory()
@@ -168,6 +168,16 @@ def test_the_sso_configuration_is_checked_like_at_startup(adm):
     assert put(adm, "oidc", {**OIDC, "username_claim": "a b"}, {"client_secret": "x"}, confirm=True).status_code == 422
     assert put(adm, "oidc", OIDC, {"client_secret": "x"}, confirm=True).status_code == 200
     assert adm.get("/api/auth/oidc/status").json()["enabled"] is True
+
+
+def test_the_domain_to_strip_is_validated_saved_and_shown(adm):
+    for bad in ("@societe.test", "societe", "a.fr b.fr", "*.societe.test", "https://societe.test"):
+        r = put(adm, "oidc", {**OIDC, "username_domain": bad}, {"client_secret": "x"}, confirm=True)
+        assert r.status_code == 422 and "username_domain" in r.json()["detail"] and bad not in r.text
+    assert adm.get("/api/auth-settings").json()["oidc"]["values"]["username_domain"] == ""
+    assert put(adm, "oidc", {**OIDC, "username_domain": " exemple.fr "}, {"client_secret": "x"}, confirm=True).status_code == 200
+    assert adm.get("/api/auth-settings").json()["oidc"]["values"]["username_domain"] == "exemple.fr"
+    assert put(adm, "oidc", {"username_domain": ""}, confirm=True).status_code == 200
 
 
 def test_an_unknown_provider_is_a_404_and_too_many_fields_a_422(adm):

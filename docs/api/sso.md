@@ -10,6 +10,7 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 | `KAJI_OIDC_REDIRECT_URI` | adresse de retour **exacte**, en https, terminée par `/api/auth/oidc/callback` ; la même chez le fournisseur |
 | `KAJI_OIDC_SCOPES` | `openid profile` par défaut (`openid` est toujours ajouté) |
 | `KAJI_OIDC_USERNAME_CLAIM` | champ du jeton qui désigne le compte de Kaji (`preferred_username` par défaut) |
+| `KAJI_OIDC_USERNAME_DOMAIN` | domaine à retirer du nom (vide par défaut) : avec `exemple.fr`, `prenom.nom@exemple.fr` devient `prenom.nom` ; voir « Nom avec domaine » |
 | `KAJI_OIDC_AUTO_CREATE`, `KAJI_OIDC_DEFAULT_ROLE` | créer un compte à la première connexion, avec le rôle des groupes (voir ci-dessous), sinon ce rôle par défaut (`viewer` ou `operator`) ; **administrateur seulement par groupe** ; `false` par défaut |
 | `KAJI_OIDC_ALLOW_ADMIN` | `true` (défaut) : un administrateur déjà relié `(émetteur, sub)`, ou donné par le groupe administrateur, peut se connecter par le SSO ; `false` : administrateurs réservés au mot de passe local (même s'ils étaient déjà reliés). Un compte administrateur existant n'est **jamais relié par son nom seul** (`preferred_username` n'est ni unique ni vérifié) |
 | `KAJI_OIDC_GROUPS_CLAIM` | champ de l'ID token qui liste les groupes (défaut `groups` ; ajouter le périmètre `groups` chez le fournisseur) |
@@ -40,10 +41,16 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 - **Premier passage** : `KAJI_OIDC_USERNAME_CLAIM` doit désigner un compte de Kaji **existant** (3 à 64 caractères : lettres, chiffres, `.`, `_`, `-`) qui n'est relié à **personne d'autre** ; le lien est posé et ne bouge plus. **Un nom d'utilisateur repris par quelqu'un d'autre ne donne donc jamais accès au compte.**
 - **Sinon** : refus, sauf `KAJI_OIDC_AUTO_CREATE=true` : compte neuf au rôle donné par les groupes (sinon rôle par défaut), avec un **mot de passe que personne ne connaît**.
 - Le **rôle** est celui du compte de Kaji, recalculé à chaque connexion si un groupe est configuré (voir « Groupes → rôle ») ; le périmètre (`docs/api/roles-perimetre.md`) s'applique comme pour une connexion par mot de passe.
-- Une adresse e-mail (`a@b.com`) **ne peut pas** servir de nom de compte (le `@` n'est pas permis) : utiliser `preferred_username` ou un champ personnalisé.
+- Une adresse (`a@b.com`) **ne peut pas** servir telle quelle de nom de compte (le `@` n'est pas permis) : régler le domaine à retirer, ou utiliser un autre champ.
+
+### Nom avec domaine (`KAJI_OIDC_USERNAME_DOMAIN`)
+Pour un fournisseur dont le nom est un UPN (Entra ID, guide pas à pas : `docs/sso-entra-id.md`). Un seul domaine, sans `@` ni joker.
+- `prenom.nom@exemple.fr` désigne `prenom.nom` (minuscules) **seulement** si ce qui suit l'unique `@` est exactement ce domaine, casse ignorée. Autre domaine, sous-domaine, suffixe, sosie Unicode, nom sans domaine, invité (`…#EXT#@…`) : refus.
+- Le compte existant est cherché **sans tenir compte de la casse** ; deux comptes qui ne diffèrent que par la casse : refus.
+- Le domaine ne sert qu'au **premier passage** : ensuite le lien `(émetteur, sub)` fait foi. Pour couper l'accès d'une personne, le faire chez le fournisseur (ou supprimer son compte de Kaji).
 
 ## Audit
-`login-sso` : succès (« connexion par le fournisseur d'identité ») et refus avec un **motif court** (`état invalide`, `jeton refusé…`, `aucun compte de Kaji pour cette personne`…). Jamais un code, un jeton, un secret, un `sub` ni un message du fournisseur.
+`login-sso` : succès (« connexion par le fournisseur d'identité ») et refus avec un **motif court** (`état invalide`, `jeton refusé…`, `nom refusé : …`, `ce nom de compte est déjà relié à une autre identité`, `aucun compte de Kaji pour cette personne`… ; tableau complet : `docs/sso-entra-id.md`). Jamais un code, un jeton, un secret, un `sub` ni un message du fournisseur.
 
 ## Limites connues
 - **Essai réel du 2026-11-17** (ticket #443) : Keycloak 26.0 jetable (Docker rootless) et Kaji lancé en local, en `http://localhost`, parcours simulé avec curl. Vu : découverte, signature (JWKS réel), PKCE, nonce et audience acceptés ; compte existant connecté ; personne sans compte Kaji refusée ; compte désactivé refusé par Keycloak ; repli par le compte local ; aucun secret dans l'audit ni le fichier d'export.
@@ -54,5 +61,5 @@ Se connecter à Kaji par le fournisseur d'identité de l'entreprise (Keycloak, E
 - Une seule instance de Kaji : l'état de la connexion est un cookie, mais les caches (découverte, clés) sont en mémoire.
 
 ## Tests
-`backend/tests/test_sso.py` : désactivé par défaut ; configuration (10 cas invalides, démarrage refusé) ; départ (PKCE, état et nonce frais, cookie) ; parcours complet (liaison, renommage, nom repris refusé, création automatique au rôle mini, mot de passe inconnu, champ de nom invalide) ; état (mauvais, absent, falsifié, expiré, rejeu, erreur du fournisseur sans recopier son message) ; ID token (nonce, audience, émetteur, expiration, `sub`, clé étrangère, `none`, `HS256`, rotation et clé inconnue, relecture limitée) ; fournisseur en panne ou hostile ; limiteur ; secrets absents de l'audit et des réponses. **Mutations** sur chaque vérification de sécurité (émetteur, algorithmes, nonce, audience, `azp`, `sub`, expiration, PKCE, état, liaison, création automatique, rôle, limiteur) : **toutes détectées**, sauf une mutation sans effet sur le comportement (un argument de décodage ajouté en trop) ; 4 lacunes de test d'abord, comblées.
+`backend/tests/test_sso.py` : désactivé par défaut ; configuration (10 cas invalides, démarrage refusé) ; départ (PKCE, état et nonce frais, cookie) ; parcours complet (liaison, renommage, nom repris refusé, création automatique au rôle mini, mot de passe inconnu, champ de nom invalide) ; état (mauvais, absent, falsifié, expiré, rejeu, erreur du fournisseur sans recopier son message) ; ID token (nonce, audience, émetteur, expiration, `sub`, clé étrangère, `none`, `HS256`, rotation et clé inconnue, relecture limitée) ; fournisseur en panne ou hostile ; limiteur ; secrets absents de l'audit et des réponses. façon Entra ID (émetteur v2.0, UPN, rôles d'application, domaines pièges, invités, casse). **Mutations** sur chaque vérification de sécurité (émetteur, algorithmes, nonce, audience, `azp`, `sub`, expiration, PKCE, état, liaison, création automatique, rôle, limiteur) : **toutes détectées**, sauf une mutation sans effet sur le comportement (un argument de décodage ajouté en trop) ; 4 lacunes de test d'abord, comblées.
 **Jamais vu** : le bouton dans le navigateur (le frontend compile ; pas de vérification visuelle) ; essai avec un vrai fournisseur : voir « Limites connues ».

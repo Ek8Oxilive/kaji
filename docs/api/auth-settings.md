@@ -19,6 +19,8 @@ La page **Compte → Authentification…** (administrateurs) règle la connexion
 - **Administrateurs et groupes** : « Autoriser les administrateurs » (`allow_admin`, vrai par défaut) ; « Groupe administrateur » et « Groupe opérateur » font suivre le rôle aux groupes à chaque connexion (`docs/api/ldap.md`, `docs/api/sso.md`) ; vides, aucun rôle n'est modifié.
 - Le test de connexion n'envoie **jamais le mot de passe d'une personne** ; ses réponses sont des textes courts et fixes.
 
+- **Domaine à retirer du nom** (`username_domain`, SSO) : facultatif, un seul nom de domaine ; voir `docs/api/sso.md`. Entra ID, champ par champ : `docs/sso-entra-id.md`.
+
 ## Limites connues
 - **Cette fenêtre n'a pas été essayée avec un vrai annuaire ni un vrai fournisseur** (les essais réels, `docs/api/ldap.md` et `docs/api/sso.md`, ne passaient pas par elle ou ne le disent pas) : ses tests utilisent un annuaire simulé (`ldap3` MOCK) et un faux fournisseur.
 - Les messages de refus du serveur sont en français (comme les autres messages dynamiques).

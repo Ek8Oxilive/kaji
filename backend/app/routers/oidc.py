@@ -74,9 +74,10 @@ async def sso_callback(request: Request, code: str | None = None, state: str | N
     except oidc.OidcError as e:
         return _refuse(db, request, str(e))
     groups = rolemap.as_list(claims.get(s.kaji_oidc_groups_claim))[:500]
-    user = oidc.resolve_user(db, doc["issuer"], claims, s, groups)
-    if user is None:
-        return _refuse(db, request, "aucun compte de Kaji pour cette personne")
+    try:
+        user = oidc.resolve_user(db, doc["issuer"], claims, s, groups)
+    except oidc.OidcError as e:
+        return _refuse(db, request, str(e))
     if change := rolemap.apply(db, user, rolemap.target_role(s, "oidc", groups)):                  # groupes → rôle, à chaque connexion (sans groupe configuré : rien)
         audit.record(db, username=user.username, connection_id=None, action="role-sync", target="oidc", status="started", detail=f"rôle {change[0]} → {change[1]} (groupes du fournisseur)")
     # pas de remise à zéro de l'adresse sur un succès : la fenêtre expire d'elle-même (voir routers/auth.py)
