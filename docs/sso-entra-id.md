@@ -44,7 +44,7 @@ Pourquoi des rôles d'application plutôt que `groups` : Entra met des identifia
 **Un membre de `Kaji.Admin` est administrateur de Kaji, donc de Proxmox.** « Tester la connexion » vérifie seulement que Kaji joint Microsoft et que l'émetteur est bon, **pas** le secret ni l'adresse de retour. Puis « Enregistrer ».
 
 ## 4. Essai
-Garder la session administrateur ouverte. Dans une **fenêtre privée** : bouton « Microsoft », connexion, puis vérifier le nom (`prenom.nom`) et le rôle dans **Compte**. Recommencer avec une personne non affectée : Microsoft doit la refuser.
+Garder la session administrateur ouverte. Dans une **fenêtre privée** : bouton « Se connecter avec Microsoft » (en premier ; « Compte local » en dessous reste le secours), connexion, puis vérifier le nom (`prenom.nom`) et le rôle dans **Compte**. Recommencer avec une personne non affectée : Microsoft doit la refuser.
 
 ## 5. Retour arrière
 **Compte → Authentification… → SSO → Retirer mes réglages…** : le bouton disparaît, le mot de passe local continue de marcher. Une session déjà ouverte dure jusqu'à son expiration.
