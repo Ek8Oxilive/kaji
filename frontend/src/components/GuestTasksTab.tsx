@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Guest } from "../lib/api";
 import { duration, taskLabel } from "../lib/taskLabels";
 import type { TaskList, TaskRow } from "../lib/types/taches";
+import { TaskAuthor } from "./TaskAuthor";
 import { Badge, TaskDrawer, when } from "./TaskDrawer";
 import { Button, Notice } from "./ui";
 
@@ -54,7 +55,7 @@ export function GuestTasksTab({ connId, guest }: { connId: number; guest: Guest 
                     <td className="px-4 py-2"><Badge s={t.state} /></td>
                     <td className="px-4 py-2">
                       <button type="button" className="text-left font-medium hover:underline focus-visible:underline" onClick={(e) => { e.stopPropagation(); setOpen(t); }}>{taskLabel(t.type)}</button>
-                      <span className="block text-xs text-muted">{t.node ?? "–"} · {t.user ?? "–"}{t.token ? `!${t.token}` : ""}{t.by_kaji && <span className="ml-2 rounded-md border border-line px-1.5 py-0.5 text-[0.7rem]">{tr("Kaji")}</span>}</span>
+                      <span className="block text-xs text-muted">{t.node ?? "–"} · <TaskAuthor t={t} inline /></span>
                       {t.status_text && <span className="block max-w-md truncate text-xs text-danger" title={t.status_text}>{t.status_text}</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 text-muted">{when(t.start)}</td>

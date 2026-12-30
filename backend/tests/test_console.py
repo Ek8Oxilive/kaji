@@ -176,6 +176,7 @@ def test_open_asks_proxmox_with_the_right_calls(api):
     opened(api, "term", gtype="lxc", vmid=105)
     posts = [(m, p, f) for m, p, f in CALLS if m == "POST"]
     assert posts == [("POST", "/nodes/pve1/qemu/100/vncproxy", {"websocket": "1"}), ("POST", "/nodes/pve1/lxc/105/termproxy", {})]
+    assert [r["upid"] for r in api[0].get("/api/audit").json()[:2]] == ["UPID:x", "UPID:x"]      # la page Tâches nomme qui a ouvert la console
 
 
 @pytest.mark.parametrize("status,template", [("stopped", 0), ("running", 1), ("paused", 0)])
@@ -612,6 +613,7 @@ def test_node_console_is_audited_without_ticket(api):
     node_opened(api)
     rows = audit_rows()
     assert [(r.action, r.status, r.target) for r in rows] == [("console-open", "started", "node/pve1 (term)")]
+    assert rows[0].upid == "UPID:x"
     assert TICKET not in str(rows[0].detail)
 
 

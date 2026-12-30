@@ -22,8 +22,8 @@ class Ctx:
     def __init__(self, db, factory, user, conn_id, action, target):
         self.db, self.factory, self.user, self.conn_id, self.action, self.target = db, factory, user, conn_id, action, target
 
-    def log(self, st, detail=None):
-        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail)
+    def log(self, st, detail=None, upid: str | None = None):
+        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail, upid=upid)
 
     def refuse(self, msg, code):
         self.log("error", msg)
@@ -373,7 +373,7 @@ async def apply(body: Locks, conn_id: int, db: Session = Depends(get_db), factor
     if (r := ctx.gate(body, lk, {"pending": pend})) is not None:
         return r
     upid = await ctx.px("put", "/cluster/sdn")
-    ctx.log("started", "configuration SDN appliquée" + (" ; touche le réseau des nœuds ou supprime des objets" if lk["cut"] else ""))
+    ctx.log("started", "configuration SDN appliquée" + (" ; touche le réseau des nœuds ou supprime des objets" if lk["cut"] else ""), upid=audit.task_upid(upid))
     return {"applied": True, "task": upid if isinstance(upid, str) and len(upid) < 300 else None, "locks": lk}
 
 

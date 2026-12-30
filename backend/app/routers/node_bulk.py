@@ -72,7 +72,7 @@ async def bulk(body: BulkBody, conn_id: int, node: str = Path(pattern=NODE), db:
                          **proxmox_params(p, body.force_stop, body.timeout, body.with_local_disks, body.max_workers))
     except HTTPException as e:
         fail(e.status_code, str(e.detail))
-    audit.record(db, username=user.username, connection_id=conn_id, action=act, target=target, status="started",
+    audit.record(db, username=user.username, connection_id=conn_id, action=act, target=target, status="started", upid=audit.task_upid(upid),
                  detail=f"{len(p['apply'])} machine(s)" + (f" vers {body.target}" if body.action == "migrateall" else ""))
     return {"node": node, "action": body.action, "upid": upid if isinstance(upid, str) else None, "vmids": [g["vmid"] for g in p["apply"]]}
 

@@ -93,6 +93,7 @@ def test_startall_sends_only_stopped_listed_machines_with_force(api):
     r = bulk(c, cid, "startall", [100, 101, 102], confirm=True, type_name=None)
     assert r.status_code == 200 and r.json() == {"node": "enzo", "action": "startall", "upid": UPID, "vmids": [100, 101]}
     assert writes() == [("POST", "/nodes/enzo/startall", {"vms": "100,101", "force": "1"})]   # 103 non listée : jamais envoyée ; 102 déjà en marche
+    assert c.get("/api/audit").json()[0]["upid"] == UPID                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
 
 
 def test_startall_needs_confirm_but_not_the_node_name(api):

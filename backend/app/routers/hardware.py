@@ -167,7 +167,7 @@ async def resize_disk(body: ResizeBody, conn_id: int, node: str = Path(pattern=N
     is_disk = (body.disk == "rootfs" or bool(MP_KEY.fullmatch(body.disk))) if gtype == "lxc" else bool(DISK_KEY.fullmatch(body.disk))
     if not is_disk or body.disk not in cfg or parse_disk(body.disk, cfg[body.disk])["kind"] != "disk":
         refuse(f"Disque inconnu : {body.disk}", 404)
-    await px("put", f"{path}/resize", disk=body.disk, size=f"+{body.add_gb}G")
+    upid = await px("put", f"{path}/resize", disk=body.disk, size=f"+{body.add_gb}G")
     audit.record(db, username=user.username, connection_id=conn_id, action="resize", target=f"{target}:{body.disk}",
-                 status="started", detail=f"+{body.add_gb}G")
+                 status="started", detail=f"+{body.add_gb}G", upid=audit.task_upid(upid))
     return {"disk": body.disk, "added_gb": body.add_gb}

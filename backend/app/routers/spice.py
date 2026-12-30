@@ -54,6 +54,7 @@ async def open_spice(conn_id: int, node: str = Path(pattern=NODE), gtype: Litera
         text = build_vv(reply)
     except SpiceError as e:
         refuse(502, str(e))
-    audit.record(db, username=user.username, connection_id=conn_id, action="spice-open", target=target, status="started")
+    audit.record(db, username=user.username, connection_id=conn_id, action="spice-open", target=target, status="started",
+                 upid=audit.task_upid(reply.get("upid") if isinstance(reply, dict) else None))
     return Response(content=text, media_type="application/x-virt-viewer",
                     headers={"Content-Disposition": f'attachment; filename="kaji-{gtype}-{vmid}.vv"'})      # jamais mis en cache : le middleware pose `no-store` sur toute l'API

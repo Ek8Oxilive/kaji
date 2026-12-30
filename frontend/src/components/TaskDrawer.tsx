@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { TaskAuthor } from "./TaskAuthor";
 import { Button, Notice } from "./ui";
 import { api } from "../lib/api";
 import { STATE_LABEL } from "../lib/taskLabels";
@@ -81,7 +82,7 @@ export function TaskDrawer({ connId, task, label, onClose }: { connId: number; t
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{label}</h2>
-            <p className="truncate text-sm text-muted">{task.node} · {task.user ?? "–"}{task.token ? `!${task.token}` : ""} · {when(task.start)}</p>
+            <p className="truncate text-sm text-muted">{task.node} · <TaskAuthor t={task} inline /> · {when(task.start)}</p>
           </div>
           <Button variant="ghost" onClick={onClose} aria-label={tr("Fermer")} className="!px-3 !py-1" autoFocus>✕</Button>
         </div>

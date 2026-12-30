@@ -236,6 +236,7 @@ def test_apply_locks(api):
     n = len(WRITES)
     r = apply(c, cid, acknowledge_live=True)
     assert r.status_code == 200 and r.json()["applied"] and r.json()["task"].startswith("UPID:") and WRITES[n:] == [("PUT", "", {})]
+    assert c.get("/api/audit").json()[0]["upid"] == r.json()["task"]                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
     assert ST["changes"] is None
 
 

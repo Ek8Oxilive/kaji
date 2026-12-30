@@ -95,6 +95,7 @@ def test_a_due_start_runs_once_and_is_audited(env, client):
     assert row(sid)[2] == "2026-11-16 07:30"
     t = client.get("/api/audit").text
     assert "schedule-start" in t and "planificateur" in t
+    assert client.get("/api/audit").json()[0]["upid"] == "UPID:enzo:0001:0002:0003:qmstart:115:kaji@pve!kaji:"
 
 
 def test_nothing_runs_when_not_due_or_disabled(env):

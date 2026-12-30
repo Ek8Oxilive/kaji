@@ -25,8 +25,8 @@ class Ctx:
     def __init__(self, db: Session, factory: Factory, conn_id: int, user: AdminUser, action: str, target: str):
         self.db, self.factory, self.conn_id, self.user, self.action, self.target = db, factory, conn_id, user, action, target
 
-    def log(self, st: str, detail: str | None = None):
-        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail)
+    def log(self, st: str, detail: str | None = None, upid: str | None = None):
+        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail, upid=upid)
 
     def refuse(self, msg: str, code: int):
         self.log("error", msg)
@@ -80,7 +80,7 @@ async def create_cluster(body: CreateBody, conn_id: int, db: Session = Depends(g
     if out:
         return out
     upid = _upid(await c.px("post", "/cluster/config", **params))
-    c.log("started", f"création demandée sur {here['name'] if here else '?'} ; liens : {len(body.links)}")
+    c.log("started", f"création demandée sur {here['name'] if here else '?'} ; liens : {len(body.links)}", upid=upid)
     return {"created": body.clustername, "node": here["name"] if here else None, "upid": upid, "locks": lk}
 
 
@@ -109,7 +109,7 @@ async def join_cluster(body: JoinBody, conn_id: int, db: Session = Depends(get_d
     if out:
         return out
     upid = _upid(await c.px("post", "/cluster/config/join", password=body.password.get_secret_value(), **params))
-    c.log("started", f"jonction demandée vers {body.hostname} ; mot de passe : défini ; liens : {len(body.links)}")
+    c.log("started", f"jonction demandée vers {body.hostname} ; mot de passe : défini ; liens : {len(body.links)}", upid=upid)
     return {"joining": here["name"] if here else None, "via": body.hostname, "upid": upid, "locks": lk}
 
 

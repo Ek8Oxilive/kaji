@@ -463,6 +463,7 @@ def test_sync_is_a_simulation_by_default(api):
     c, cid = api
     r = c.post(u(cid, "/corp/sync"), json={})
     assert r.status_code == 200 and r.json() == {"upid": UPID, "dry_run": True, "params": {"dry-run": "1"}}
+    assert c.get("/api/audit").json()[0]["upid"] == UPID                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
     assert WRITES[-1] == ("POST", "/access/domains/corp/sync", {"dry-run": "1"})
 
 

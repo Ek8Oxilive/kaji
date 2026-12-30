@@ -52,8 +52,8 @@ async def _follow(db: Session, factory: Factory, s: ScheduledAction, upid, what:
         await asyncio.sleep(FOLLOW_EVERY)
 
 
-async def _execute(db: Session, factory: Factory, s: ScheduledAction, now_utc: datetime) -> tuple[str, str]:
-    """`(statut, détail)` : ok, skipped, refused, error."""
+async def _execute(db: Session, factory: Factory, s: ScheduledAction, now_utc: datetime, launched: list) -> tuple[str, str]:
+    """`(statut, détail)` : ok, skipped, refused, error. La tâche Proxmox lancée est ajoutée à `launched`."""
     if s.action not in ACTIONS:
         return "refused", "action inconnue"
     if s.vmid in get_settings().protected_vmids:
@@ -63,6 +63,7 @@ async def _execute(db: Session, factory: Factory, s: ScheduledAction, now_utc: d
         if s.action == "snapshot":
             name = "kaji-" + now_utc.strftime("%Y%m%d-%H%M")
             upid = await _px(db, factory, s.conn_id, "post", f"{base}/snapshot", snapname=name)
+            launched.append(upid)
             return await _follow(db, factory, s, upid, f"snapshot {name}")
         current = await _px(db, factory, s.conn_id, "get", f"{base}/status/current")
         running = isinstance(current, dict) and current.get("status") == "running"
@@ -73,6 +74,7 @@ async def _execute(db: Session, factory: Factory, s: ScheduledAction, now_utc: d
         if isinstance(current, dict) and str(current.get("template")) == "1":
             return "refused", "machine modèle"
         upid = await _px(db, factory, s.conn_id, "post", f"{base}/status/{s.action}")
+        launched.append(upid)
         return await _follow(db, factory, s, upid, s.action)
     except HTTPException as e:
         return "error", str(e.detail)[:180]
@@ -92,11 +94,12 @@ async def run_due(db: Session, factory: Factory, now_utc: datetime | None = None
         s.last_key = key                                        # mémorisé AVANT d'agir : un plantage ne rejoue pas l'action
         db.commit()
         with pveidentity.scope():                               # une portée par planification : jamais l'identité de la précédente
-            status, detail = await _execute(db, factory, s, now_utc)
+            launched: list = []
+            status, detail = await _execute(db, factory, s, now_utc, launched)
             s.last_run_at, s.last_status, s.last_detail = now_utc, status, detail[:200]
             db.commit()
             audit.record(db, username=ACTOR, connection_id=s.conn_id, action=f"schedule-{s.action}", target=_target(s),
-                         status="started" if status in ("ok", "skipped") else "error", detail=f"#{s.id} {status} : {detail}"[:200])
+                         status="started" if status in ("ok", "skipped") else "error", detail=f"#{s.id} {status} : {detail}"[:200], upid=audit.task_upid(launched[0]) if launched else None)
         done.append({"id": s.id, "status": status, "detail": detail})
     return done
 

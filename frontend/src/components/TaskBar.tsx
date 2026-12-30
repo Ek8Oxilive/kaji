@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { authorName } from "./TaskAuthor";
 import { Badge, TaskDrawer } from "./TaskDrawer";
 import { api, type Guest } from "../lib/api";
 import { useActiveConnection } from "../lib/connection";
@@ -54,6 +55,7 @@ export function TaskBar({ onOpenTasks }: { onOpenTasks: () => void }) {
               <button onClick={() => setSel(t)} className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-xs hover:bg-surface2">
                 <span className="w-20 shrink-0 sm:w-24"><Badge s={t.state} /></span>
                 <span className="min-w-0 flex-1 truncate">{label(t)}</span>
+                {authorName(t) && <span className="max-w-28 shrink-0 truncate text-muted sm:max-w-48" title={authorName(t)}>{authorName(t)}</span>}
                 <span className="hidden shrink-0 text-muted sm:inline">{t.node}</span>
                 <span className="hidden w-20 shrink-0 text-right text-muted sm:inline">{duration(t.duration)}</span>
               </button>

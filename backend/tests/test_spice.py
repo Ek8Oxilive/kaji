@@ -78,6 +78,9 @@ def test_vm_gets_a_vv_file(api):
     assert "ca=-----BEGIN CERTIFICATE-----\\nMIIBszCCAVmgAwIBAgIUAAAA\\nAAAA+/==\\n-----END CERTIFICATE-----\\n" in lines     # sauts de ligne écrits en `\n`
     assert len([x for x in lines if x.startswith("[")]) == 1                                                                      # une seule section
     assert posts() == [("POST", "/nodes/pve1/qemu/100/spiceproxy", {}, {"proxy": "10.0.0.5"})]                                      # proxy = hôte de la connexion
+    assert audit_rows()[-1].upid is None                                                                                          # réponse sans UPID : rien d'inventé
+    STATE["reply"] = {**GOOD, "upid": "UPID:x"}
+    assert c.post(url(cid)).status_code == 200 and audit_rows()[-1].upid == "UPID:x"
 
 
 def test_container_needs_no_display_card(api):

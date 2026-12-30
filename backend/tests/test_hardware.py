@@ -55,6 +55,7 @@ QEMU = {"name": "w11", "memory": 4096, "cores": 2, "sockets": 1, "scsi0": "local
         "ide2": "local:iso/win.iso,media=cdrom", "net0": "virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1"}
 LXC = {"hostname": "web", "memory": 512, "swap": 512, "cores": 1, "rootfs": "local-lvm:vm-105-disk-0,size=8G",
        "net0": "name=eth0,bridge=vmbr0,hwaddr=AA:BB:CC:00:11:22,ip=dhcp"}
+RESIZE = "UPID:enzo:00013111:09C0335D:6AEE209A:resize:108:kaji@pve!kaji:"
 WRITES = []
 CFG = {}
 FAIL = {}
@@ -70,7 +71,7 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"data": [{"key": "memory", "value": 4096, "pending": 8192}]})
     if request.method == "PUT":
         WRITES.append((p, {k: v[0] for k, v in parse_qs(request.content.decode()).items()}))
-        return httpx.Response(200, json={"data": None})
+        return httpx.Response(200, json={"data": RESIZE if p.endswith("/resize") else None})
     return httpx.Response(404, json={"data": None})
 
 
@@ -176,6 +177,7 @@ def test_resize_requires_confirmation_and_valid_disk(api):
     r = c.post(u(cid, "resize"), json={"disk": "scsi0", "add_gb": 5, "confirm": True})
     assert r.status_code == 202
     assert WRITES == [("/api2/json/nodes/enzo/qemu/108/resize", {"disk": "scsi0", "size": "+5G"})]
+    assert c.get("/api/audit").json()[0]["upid"] == RESIZE
 
 
 def test_resize_lxc_rootfs(api):
