@@ -16,7 +16,7 @@ from .models import AdminUser, AuditLog, ScheduledAction
 from .roles import normalize
 
 SCHEDULER = "planificateur"                      # `scheduler.ACTOR`
-_SCHEDULE_ID = re.compile(r"#([0-9]{1,18}) ")    # début du détail écrit par `scheduler.run_due`
+_SCHEDULE_ID = re.compile(r"#([0-9]{1,18}) .*", re.S)    # début du détail écrit par `scheduler.run_due`
 
 MARGIN = timedelta(days=1)
 
@@ -27,7 +27,7 @@ def _utc(d):
 
 def _schedule_author(db: Session, row: AuditLog) -> str | None:
     """Le créateur de la planification, seulement si c'est bien la même : SQLite peut redonner l'identifiant d'une planification supprimée à une nouvelle."""
-    m = _SCHEDULE_ID.match(row.detail or "")
+    m = _SCHEDULE_ID.fullmatch(row.detail or "")
     s = db.get(ScheduledAction, int(m[1])) if m else None
     if s is None or s.conn_id != row.connection_id or _utc(s.created_at) > _utc(row.ts):
         return None
