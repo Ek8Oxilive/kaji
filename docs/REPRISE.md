@@ -19,15 +19,15 @@ Kaji = interface web (FastAPI + React) du Proxmox perso d'Enzo ; but : **ne perd
 
 **Accordé par Enzo (24/12)** : maintenance (#631), mise à jour du cluster (#635), rapport de santé, capacité (#627), « sans sauvegarde » (#625) et test de restauration (#637) codés, **à voir en réel** puis captures. Toute autre idée : la lui proposer d'abord.
 
-**Agent seul** : boutons de la page d'une machine non filtrés par le rôle (le serveur refuse) ; appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri dans #557 : peu reste faisable) ; essais « expérimentaux » entrant dans le bac à sable.
+**Agent seul** : boutons de la page d'une machine non filtrés par le rôle (le serveur refuse) ; appareils `devN` d'un conteneur (à sonder avec un LXC jetable) ; captures manquantes (`docs/captures.md` : menu Apparence, guide de connexion) ; lignes 🟡 de la parité (tri : #557) ; essais « expérimentaux » entrant dans le bac à sable.
 
 **Enzo** (jeton, mot de passe, `.env`, étiquette, décision) :
 - Essai réel de la mise à jour d'un nœud (#599, session `root@pam`, `docs/api/mises-a-jour.md`) : jamais fait par un agent.
 - J2, procédure `docs/essais-j2-a-faire-par-enzo.md` : TOTP, compte restreint (#447), jeton de service (#441), formulaire de jeton (#442) ; pilote (#448).
 - Collecteur de journaux : export d'audit **activé le 01/12** sur le CT 116 par fichier (`KAJI_AUDIT_FILE=/data/audit.jsonl`, 600, rotation 10 Mo × 10 ; hôte : `/var/lib/docker/volumes/kaji_kaji-data/_data/audit.jsonl`) ; **pas de syslog** (aucun collecteur) : Enzo doit brancher le sien (`docs/api/audit-export.md`).
-- Essai Active Directory réel (VM 107, avec Enzo).
+- Essai Active Directory réel (VM 107) ; SSO Entra ID (`docs/sso-entra-id.md`).
 - #463 « stable » ; activer le signalement privé GitHub (désactivé).
-- Facultatif : entrée désactivée dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
+- Facultatif : entrée inactive dans `ceph.sources` d'`enzo2`, dossier vide `/var/lib/kaji-test` d'`enzo`. Risque assumé : jeton de Kaji `Administrator` + `KAJI_ADMIN_USE_KAJI_TOKEN`.
 
 **Un tiers** : #458 vérification d'une signature. #428, #449, #450, #461, #462 : déclarés validés par Enzo (23/12), sans compte rendu ; #451 : correctifs faits.
 

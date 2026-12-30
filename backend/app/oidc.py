@@ -21,7 +21,7 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import rolemap, roles
@@ -36,6 +36,7 @@ JWKS_REFETCH_MIN_SECONDS = 60
 CALLBACK_PATH = "/api/auth/oidc/callback"
 LOOPBACK = ("localhost", "127.0.0.1", "[::1]", "::1")
 USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,63}")
+DOMAIN = re.compile(r"(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
 
 
 class OidcError(Exception):
@@ -67,6 +68,8 @@ def check_config(s=None) -> list[str]:
         errors.append("KAJI_OIDC_DEFAULT_ROLE doit être operator ou viewer (jamais admin)")
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", s.kaji_oidc_username_claim):
         errors.append("KAJI_OIDC_USERNAME_CLAIM : nom de champ invalide")
+    if s.kaji_oidc_username_domain and not DOMAIN.fullmatch(s.kaji_oidc_username_domain):
+        errors.append("KAJI_OIDC_USERNAME_DOMAIN : un seul nom de domaine attendu, sans « @ » (exemple.fr)")
     if not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", s.kaji_oidc_groups_claim):
         errors.append("KAJI_OIDC_GROUPS_CLAIM : nom de champ invalide")
     return errors
@@ -220,8 +223,41 @@ async def verify_id_token(doc: dict, id_token: str, nonce: str, s=None) -> dict:
 
 
 # ---------------------------------------------------------------- de l'identité du fournisseur au compte de Kaji
-def resolve_user(db: Session, issuer: str, claims: dict, s=None, groups=()) -> AdminUser | None:
-    """Le compte de Kaji de cette personne, ou `None` (refus).
+def account_name(claims: dict, s=None) -> str:
+    """Le nom de compte Kaji que désigne le jeton, ou `OidcError` (motif sans aucune valeur reçue).
+    Sans `KAJI_OIDC_USERNAME_DOMAIN` : la valeur telle quelle. Avec : `nom@domaine` devient `nom` (en minuscules, comme un UPN) SEULEMENT si ce qui suit l'unique « @ » est
+    exactement ce domaine (casse ignorée) ; un autre domaine, un sous-domaine, un invité (`…#EXT#@…`) ou un nom sans domaine est refusé."""
+    s = s or get_settings()
+    value = claims.get(s.kaji_oidc_username_claim)
+    if not isinstance(value, str) or not value:
+        raise OidcError("nom absent du jeton (réglage « champ qui désigne le compte »)")
+    domain = s.kaji_oidc_username_domain
+    if not domain:
+        if "@" in value:
+            raise OidcError("nom refusé : il contient « @ » (règle le « domaine à retirer du nom »)")
+        if not USERNAME.fullmatch(value):
+            raise OidcError("nom refusé : 3 à 64 lettres, chiffres, points, tirets ou « _ » attendus")
+        return value
+    local, _at, got = value.partition("@")
+    if not got.isascii() or got.lower() != domain.lower():                     # `isascii` d'abord : `lower()` transforme certains sosies (« K » kelvin) en lettres ordinaires
+        raise OidcError("nom refusé : domaine absent ou différent de celui réglé")
+    if not USERNAME.fullmatch(local):
+        raise OidcError("nom refusé : avant le « @ », 3 à 64 lettres, chiffres, points, tirets ou « _ » attendus (invité ?)")
+    return local.lower()
+
+
+def _account_by_name(db: Session, name: str, s) -> AdminUser | None:
+    """Le compte de ce nom. Avec un domaine réglé, la casse est ignorée (un UPN n'en a pas) : `Alice` et `alice` ne deviennent jamais deux comptes ; un doute est un refus."""
+    if not s.kaji_oidc_username_domain:
+        return db.scalar(select(AdminUser).where(AdminUser.username == name))
+    found = db.scalars(select(AdminUser).where(func.lower(AdminUser.username) == name)).all()
+    if len(found) > 1:
+        raise OidcError("plusieurs comptes de Kaji portent ce nom à la casse près")
+    return found[0] if found else None
+
+
+def resolve_user(db: Session, issuer: str, claims: dict, s=None, groups=()) -> AdminUser:
+    """Le compte de Kaji de cette personne, ou `OidcError` (refus, avec son motif pour l'audit).
     1. déjà reliée : `(émetteur, sub)` → son compte (le nom a pu changer chez le fournisseur : le lien fait foi) ;
     2. sinon, le champ `KAJI_OIDC_USERNAME_CLAIM` désigne un compte EXISTANT **non administrateur** qui n'est relié à personne d'autre : on le relie (un administrateur n'est jamais relié par son nom) ;
     3. sinon, avec `KAJI_OIDC_AUTO_CREATE`, un compte neuf (rôle des groupes si la correspondance est configurée, sinon rôle par défaut ; administrateur SEULEMENT par groupe ; mot de passe inconnu de tous).
@@ -232,23 +268,23 @@ def resolve_user(db: Session, issuer: str, claims: dict, s=None, groups=()) -> A
     if ident is not None:
         linked = db.get(AdminUser, ident.user_id)
         if linked is not None and roles.normalize(linked.role) == "admin" and not s.kaji_oidc_allow_admin:
-            return None                                                  # administrateurs réservés au mot de passe local (`KAJI_OIDC_ALLOW_ADMIN=false`), même s'ils étaient déjà reliés
+            raise OidcError("administrateurs réservés au mot de passe local")          # (`KAJI_OIDC_ALLOW_ADMIN=false`), même s'ils étaient déjà reliés
+        if linked is None:
+            raise OidcError("aucun compte de Kaji pour cette personne")
         return linked
-    name = claims.get(s.kaji_oidc_username_claim)
-    if not isinstance(name, str) or not USERNAME.fullmatch(name):
-        return None
-    user = db.scalar(select(AdminUser).where(AdminUser.username == name))
+    name = account_name(claims, s)
+    user = _account_by_name(db, name, s)
     if user is not None:
         if roles.normalize(user.role) == "admin":
-            return None                                                  # un compte administrateur n'est JAMAIS relié par son nom seul (`preferred_username` n'est ni unique ni vérifié) ; il faut un lien `(émetteur, sub)` déjà posé
+            raise OidcError("un compte administrateur existant n'est jamais relié par son nom seul")          # (`preferred_username` n'est ni unique ni vérifié) ; il faut un lien `(émetteur, sub)` déjà posé
         if db.scalar(select(UserIdentity).where(UserIdentity.issuer == issuer, UserIdentity.user_id == user.id)) is not None:
-            return None                                                  # ce compte est déjà relié à UNE AUTRE personne : un nom repris ne donne pas accès
+            raise OidcError("ce nom de compte est déjà relié à une autre identité")          # un nom repris ne donne pas accès
     elif s.kaji_oidc_auto_create and (new_role := rolemap.new_account_role(s, "oidc", groups)) is not None:
         user = AdminUser(username=name, password_hash=hash_password(secrets.token_urlsafe(48)), role=new_role)          # administrateur SEULEMENT si un groupe le donne
         db.add(user)
         db.flush()
     else:
-        return None
+        raise OidcError("aucun compte de Kaji pour cette personne")
     db.add(UserIdentity(user_id=user.id, issuer=issuer, sub=sub))
     db.commit()
     return user
