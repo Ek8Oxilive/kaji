@@ -3538,5 +3538,8 @@
   "Ce certificat n'est celui d'aucun nœud de ce cluster : adresse refusée.": "This certificate does not belong to any node of this cluster: address refused.",
   "{address} présente le certificat du nœud {node}. En l'ajoutant, tu autorises Kaji à lui envoyer le jeton de la connexion.": "{address} presents the certificate of node {node}. By adding it, you allow Kaji to send it the connection token.",
   "La mise à jour du cluster est en cours : elle gère la maintenance elle-même.": "The cluster update is in progress: it manages maintenance itself.",
-  "Une maintenance est déjà ouverte sur {node} : termine-la d'abord.": "A maintenance is already open on {node}: finish it first."
+  "Une maintenance est déjà ouverte sur {node} : termine-la d'abord.": "A maintenance is already open on {node}: finish it first.",
+  "{name} (planifiée)": "{name} (scheduled)",
+  "Action planifiée": "Scheduled action",
+  "Par {name}": "By {name}"
 }

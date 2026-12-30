@@ -55,6 +55,11 @@ def record_refusal(db: Session, *, username: str, action: str, target: str, deta
     record(db, username=username, connection_id=None, action=action, target=target, status="error", detail=detail)
 
 
+def task_upid(raw) -> str | None:
+    """L'UPID d'une réponse de Proxmox, à noter dans l'audit (`app/taskauthor.py` s'en sert) ; toute autre réponse n'est jamais recopiée."""
+    return raw if isinstance(raw, str) and raw.startswith("UPID:") and len(raw) < 300 else None
+
+
 def record(db: Session, *, username: str, connection_id: int | None, action: str, target: str,
            status: str, upid: str | None = None, detail: str | None = None) -> None:
     global _last_purge

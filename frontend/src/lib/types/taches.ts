@@ -6,6 +6,7 @@ export type TaskRow = {
   user: string | null; token: string | null;
   start: string | null; end: string | null; duration: number | null;
   state: TaskState; status_text: string | null; by_kaji: boolean;
+  kaji_user: string | null; scheduled: boolean;            // compte de Kaji qui a lancé la tâche ; exécution du planificateur
 };
 
 export type TaskList = { tasks: TaskRow[]; failed: { node: string; reason: string }[] };

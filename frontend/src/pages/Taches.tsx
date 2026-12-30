@@ -5,6 +5,7 @@ import { ClusterLog } from "../components/ClusterLog";
 import { GlpiPanel } from "../components/GlpiPanel";
 import { HealthReportPanel } from "../components/HealthReportPanel";
 import { SchedulesPanel } from "../components/SchedulesPanel";
+import { authorName, TaskAuthor } from "../components/TaskAuthor";
 import { Badge, TaskDrawer, when } from "../components/TaskDrawer";
 import { Button, Notice } from "../components/ui";
 import { api, type Guest, type NodeInfo } from "../lib/api";
@@ -37,7 +38,7 @@ export function Taches({ onGoConnections }: { onGoConnections: () => void }) {
 
   // Proxmox appelle « erreur » tout ce qui n'est pas « OK », avertissements compris : on affine ici.
   const rows = (tasks.data?.tasks ?? []).filter((t) => (filter !== "warning" || t.state === "warning") && (filter !== "error" || t.state === "error")
-    && (!q || `${taskLabel(t.type)} ${t.type ?? ""} ${target(t)} ${t.user ?? ""} ${t.node ?? ""} ${t.status_text ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+    && (!q || `${taskLabel(t.type)} ${t.type ?? ""} ${target(t)} ${authorName(t)} ${t.user ?? ""} ${t.node ?? ""} ${t.status_text ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   const sel = "field !w-auto !py-1.5 text-sm";
 
   if (conns.isLoading) return <div className="mx-auto max-w-6xl space-y-3">{[0, 1, 2].map((i) => <div key={i} className="panel h-12 animate-pulse" />)}</div>;
@@ -101,10 +102,11 @@ export function Taches({ onGoConnections }: { onGoConnections: () => void }) {
                       <td className="px-4 py-2">
                         <button type="button" className="text-left font-medium hover:underline focus-visible:underline" onClick={(e) => { e.stopPropagation(); setOpen(t); }}>{taskLabel(t.type)}</button>
                         {target(t) && <span className="block text-xs text-muted">{target(t)}</span>}
+                        {authorName(t) && <span className="block text-xs text-muted sm:hidden">{tr("Par {name}", { name: authorName(t) })}</span>}
                         {t.status_text && <span className="block max-w-md truncate text-xs text-danger" title={t.status_text}>{t.status_text}</span>}
                       </td>
                       <td className="px-4 py-2 text-muted">{t.node ?? "–"}</td>
-                      <td className="px-4 py-2 text-muted">{t.user ?? "–"}{t.token ? `!${t.token}` : ""}{t.by_kaji && <span className="ml-2 rounded-md border border-line px-1.5 py-0.5 text-[0.7rem]">{tr("Kaji")}</span>}</td>
+                      <td className="px-4 py-2 text-muted"><TaskAuthor t={t} /></td>
                       <td className="whitespace-nowrap px-4 py-2 text-muted">{when(t.start)}</td>
                       <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums text-muted">{t.state === "running" ? tr("en cours") : duration(t.duration)}</td>
                     </tr>

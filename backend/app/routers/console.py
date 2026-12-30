@@ -95,7 +95,8 @@ async def open_console(body: ConsoleBody, request: Request, conn_id: int, node: 
     sid = SESSIONS.create(owner, Target(conn_id, node, gtype, vmid, body.kind, port, ticket, pve_user))
     if sid is None:
         refuse(429, "Trop de consoles demandées sans être ouvertes : réessaie dans quelques secondes")
-    audit.record(db, username=user.username, connection_id=conn_id, action="console-open", target=target, status="started")
+    audit.record(db, username=user.username, connection_id=conn_id, action="console-open", target=target, status="started",
+                 upid=audit.task_upid(reply.get("upid") if isinstance(reply, dict) else None))
     return {"session": sid, "kind": body.kind, "expires_in": int(SESSION_TTL), **({"ticket": ticket} if body.kind == "vnc" else {})}
 
 
@@ -136,7 +137,8 @@ async def open_node_console(body: NodeConsoleBody, request: Request, conn_id: in
     sid = SESSIONS.create(owner, Target(conn_id, node, "node", 0, "term", port, ticket, pve_user))
     if sid is None:
         refuse(429, "Trop de consoles demandées sans être ouvertes : réessaie dans quelques secondes")
-    audit.record(db, username=user.username, connection_id=conn_id, action="console-open", target=target, status="started")
+    audit.record(db, username=user.username, connection_id=conn_id, action="console-open", target=target, status="started",
+                 upid=audit.task_upid(reply.get("upid") if isinstance(reply, dict) else None))
     return {"session": sid, "kind": "term", "expires_in": int(SESSION_TTL)}
 
 

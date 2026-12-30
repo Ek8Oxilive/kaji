@@ -371,6 +371,7 @@ def test_apply_simple_zone_only_live_lock(api):
     n = len(WRITES)
     r = call(c, cid, "POST", "/apply", acknowledge_live=True)
     assert r.status_code == 200 and r.json()["task"].startswith("UPID:") and WRITES[n:] == [("PUT", "/cluster/sdn", {})]
+    assert c.get("/api/audit").json()[0]["upid"] == r.json()["task"]                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
 
 
 def test_apply_host_zone_and_deletions_need_phrase(api):

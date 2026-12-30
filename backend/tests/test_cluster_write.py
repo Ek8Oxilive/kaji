@@ -146,6 +146,7 @@ def test_create_sends_exactly_the_documented_parameters(api):
     r = create(c, cid, links=[{"link": 0, "address": "192.168.1.10", "priority": 5}, {"link": 1, "address": "10.0.0.7"}], nodeid=1, votes=2)
     assert r.status_code == 200, r.text
     assert r.json() == {"created": "lab", "node": "solo", "upid": UPID, "locks": {"blockers": [], "cut": [], "live": []}}
+    assert c.get("/api/audit").json()[0]["upid"] == UPID                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
     assert writes() == [("POST", "/cluster/config", {"clustername": "lab", "link0": "address=192.168.1.10,priority=5", "link1": "address=10.0.0.7", "nodeid": "1", "votes": "2"})]
 
 
@@ -223,6 +224,7 @@ def test_join_sends_the_documented_parameters_and_the_password_only_there(api):
     assert writes() == [("POST", "/cluster/config/join", {"hostname": "10.0.0.50", "fingerprint": FP, "password": ROOT_PW, "link0": "address=10.0.0.9", "nodeid": "3", "votes": "1"})]
     j = r.json()
     assert j == {"joining": "solo", "via": "10.0.0.50", "upid": UPID, "locks": j["locks"]} and ROOT_PW not in r.text and SECRET not in r.text
+    assert c.get("/api/audit").json()[0]["upid"] == UPID                           # sans lui, la page Tâches ne saurait pas nommer l'auteur
 
 
 def test_join_never_leaks_the_password_anywhere(api):

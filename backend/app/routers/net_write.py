@@ -22,8 +22,8 @@ class Ctx:
     def __init__(self, db, factory, user, conn_id, node, action, target):
         self.db, self.factory, self.user, self.conn_id, self.node, self.action, self.target = db, factory, user, conn_id, node, action, target
 
-    def log(self, st, detail=None):
-        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail)
+    def log(self, st, detail=None, upid: str | None = None):
+        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail, upid=upid)
 
     def refuse(self, msg, code):
         self.log("error", msg)
@@ -159,7 +159,7 @@ async def apply(body: Locks, conn_id: int, node: str = Path(pattern=NODE), db: S
     if (r := ctx.gate(body, lk)) is not None:
         return {**r, "changes": st["changes"]}
     upid = await ctx.px("put", f"/nodes/{node}/network")
-    ctx.log("started", "modifications appliquées (rechargement du réseau)" + (" ; touche l'interface d'administration" if lk["cut"] else ""))
+    ctx.log("started", "modifications appliquées (rechargement du réseau)" + (" ; touche l'interface d'administration" if lk["cut"] else ""), upid=audit.task_upid(upid))
     return {"applied": True, "task": upid if isinstance(upid, str) and len(upid) < 300 else None, "locks": lk}
 
 

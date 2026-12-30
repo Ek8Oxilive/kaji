@@ -30,8 +30,18 @@ Réponse : `{"tasks": [...], "failed": [{"node", "reason"}]}`.
 | `state` | `running`, `ok`, `warning` (« WARNINGS: n », réussie avec avertissements) ou `error` |
 | `status_text` | Message d'état d'une tâche **non réussie** (borné à 200 caractères), sinon `null` |
 | `by_kaji` | `true` si la tâche a été lancée par le **jeton de cette connexion** : même utilisateur **et** même nom de jeton |
+| `kaji_user` | Compte de Kaji qui a **lancé** la tâche, ou `null` si Kaji ne le sait pas (voir « Auteur ») |
+| `scheduled` | `true` si la tâche vient d'une action planifiée ; `kaji_user` est alors le créateur de la planification |
 
 Pour une tâche **active**, Proxmox renvoie `user` = « compte!jeton » sans `tokenid` (il ne découpe que les tâches archivées) : Kaji fait le découpage.
+
+### Auteur (`app/taskauthor.py`)
+Proxmox ne connaît que le jeton, le même pour tous. Le compte est retrouvé dans le **journal d'audit de Kaji** par l'UPID exact et la connexion, sans appel à Proxmox.
+- Celui qui **arrête** une tâche n'en devient pas l'auteur (`task-stop` est écarté) ; la première ligne d'audit qui porte l'UPID l'emporte.
+- **Droits** : le journal d'audit est réservé aux administrateurs, donc seul un administrateur voit tous les noms ; un opérateur ou un lecteur ne voit que **le sien** (les autres tâches gardent l'utilisateur Proxmox).
+- Action planifiée : `scheduled`, avec le créateur de la planification si elle existe encore ; le nom apparaît à la fin du suivi (15 s au plus après le lancement).
+- **Sans nom** (jamais deviné) : tâche lancée dans Proxmox ; tâches créées par Proxmox lui-même (HA, sauvegardes programmées, réplication, tâches filles d'un « tout démarrer / arrêter / migrer » : seule la tâche principale est nommée) ;
+  changement de disque ou d'option fait par un appel de Proxmox sans UPID ; audit purgé (`KAJI_AUDIT_RETENTION_DAYS`) ; consoles, actions groupées d'un nœud, réseau, SDN, agrandissement de disque et planifications lancés **avant** cette version (leur UPID n'était pas noté).
 
 Règles de prudence :
 - **Constaté en réel** : par défaut, Proxmox ne renvoie que les tâches **archivées** (terminées) ; Kaji demande donc `source=all`
@@ -45,7 +55,7 @@ Règles de prudence :
 
 ## Page « Tâches »
 
-Tableau (état en toutes lettres, tâche en français, machine nommée, nœud, utilisateur avec la mention **Kaji**, début, durée), filtres
+Tableau (état en toutes lettres, tâche en français, machine nommée, nœud, auteur : compte de Kaji puis utilisateur Proxmox en discret, sinon utilisateur Proxmox avec la mention **Kaji** pour son jeton ; début, durée), filtres
 (état, nœud, nombre, recherche), rafraîchissement toutes les 3 s tant qu'une tâche est en cours (15 s sinon). Un clic ouvre un **tiroir**
 avec l'état et le **journal**, lu par morceaux de 1000 lignes (20 000 au plus) et **suivi en direct** tant que la tâche tourne.
 Le filtre « Échecs » exclut les avertissements (que Proxmox compte comme « pas OK »).

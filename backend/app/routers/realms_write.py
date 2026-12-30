@@ -27,8 +27,8 @@ class Ctx:
     def __init__(self, db, user, conn_id, action, target):
         self.db, self.user, self.conn_id, self.action, self.target = db, user, conn_id, action, target
 
-    def log(self, st, detail=None):
-        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail)
+    def log(self, st, detail=None, upid: str | None = None):
+        audit.record(self.db, username=self.user.username, connection_id=self.conn_id, action=self.action, target=self.target, status=st, detail=detail, upid=upid)
 
     def refuse(self, msg, code):
         self.log("error", msg)
@@ -219,5 +219,5 @@ async def sync_realm(body: RealmSync, conn_id: int, realm: str = RID, db: Sessio
         c.confirmed(body.confirm, body.type_name, realm)
         c.cut_lock(bool(body.remove_vanished), body.acknowledge_cut_access, body.phrase, "la synchronisation supprimera ce qui a disparu de l'annuaire (" + ", ".join(body.remove_vanished) + ")")
     upid = await _call(c, db, factory, conn_id, s, "post", f"/access/domains/{realm}/sync", **params)
-    c.log("started", ("simulation" if body.dry_run else "synchronisation") + " : " + ", ".join(f"{k}={v}" for k, v in sorted(params.items())))
+    c.log("started", ("simulation" if body.dry_run else "synchronisation") + " : " + ", ".join(f"{k}={v}" for k, v in sorted(params.items())), upid=audit.task_upid(upid))
     return {"upid": upid if isinstance(upid, str) else None, "dry_run": body.dry_run, "params": params}
