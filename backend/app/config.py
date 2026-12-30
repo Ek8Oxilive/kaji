@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     kaji_oidc_redirect_uri: str = ""
     kaji_oidc_scopes: str = "openid profile"
     kaji_oidc_username_claim: str = "preferred_username"
+    kaji_oidc_username_domain: str = ""             # domaine à retirer du nom (Entra ID : `prenom.nom@exemple.fr` → `prenom.nom`) ; vide : le nom est pris tel quel ; renseigné : tout autre domaine est refusé
     kaji_oidc_auto_create: bool = False
     kaji_oidc_default_role: str = "viewer"
     kaji_oidc_groups_claim: str = "groups"          # champ de l'ID token qui liste les groupes (ajouter le périmètre `groups` chez le fournisseur)

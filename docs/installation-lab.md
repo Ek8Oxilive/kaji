@@ -219,6 +219,7 @@ Une valeur par ligne, sans guillemets. Après modification : `docker compose up 
 | `KAJI_OIDC_REDIRECT_URI` | vide | Adresse de retour EXACTE, en https, qui se termine par `/api/auth/oidc/callback` ; la même chez le fournisseur. |
 | `KAJI_OIDC_SCOPES` | `openid profile` | Périmètres demandés (`openid` est toujours ajouté). |
 | `KAJI_OIDC_USERNAME_CLAIM` | `preferred_username` | Champ du jeton qui désigne le compte de Kaji (lettres, chiffres, `.`, `_`, `-`, 3 à 64 caractères). |
+| `KAJI_OIDC_USERNAME_DOMAIN` | vide (défaut) | Domaine à retirer du nom : avec `exemple.fr`, `prenom.nom@exemple.fr` désigne le compte `prenom.nom` ; tout autre domaine est refusé. Utile avec Entra ID (`docs/sso-entra-id.md`). |
 | `KAJI_OIDC_AUTO_CREATE` | `false` | `true` : crée un compte neuf à la première connexion SSO ; sinon la personne doit déjà avoir un compte de Kaji. |
 | `KAJI_OIDC_DEFAULT_ROLE` | `viewer` | Rôle d'un compte créé par le SSO : `viewer` ou `operator`, **jamais** administrateur. |
 | `KAJI_OIDC_ALLOW_ADMIN` | `true` | Les administrateurs déjà reliés (ou donnés par le groupe administrateur) peuvent se connecter par le SSO ; un administrateur n'est jamais relié par son nom seul. `false` : mot de passe local seulement. |

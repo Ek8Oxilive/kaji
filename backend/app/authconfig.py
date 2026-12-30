@@ -20,7 +20,7 @@ PROVIDERS = ("ldap", "oidc")
 PLAIN = {
     "ldap": {"url": str, "start_tls": bool, "ca_file": str, "tls_server_name": str, "base_dn": str, "bind_dn": str, "user_filter": str, "username_attr": str, "timeout": int,
              "auto_create": bool, "default_role": str, "allow_admin": bool, "groups_attr": str, "admin_group": str, "operator_group": str, "label": str},
-    "oidc": {"issuer": str, "client_id": str, "redirect_uri": str, "scopes": str, "username_claim": str, "auto_create": bool, "default_role": str, "allow_admin": bool, "groups_claim": str, "admin_group": str, "operator_group": str, "label": str},
+    "oidc": {"issuer": str, "client_id": str, "redirect_uri": str, "scopes": str, "username_claim": str, "username_domain": str, "auto_create": bool, "default_role": str, "allow_admin": bool, "groups_claim": str, "admin_group": str, "operator_group": str, "label": str},
 }
 SECRETS = {"ldap": ("bind_password",), "oidc": ("client_secret",)}
 MAX_LEN = 512
@@ -62,6 +62,8 @@ def clean_value(provider: str, name: str, value):
         raise SettingError("default_role : operator ou viewer (jamais admin)")
     if name == "tls_server_name" and value and not ldaplogin.TLS_NAME.fullmatch(value):
         raise SettingError("tls_server_name : nom DNS attendu (lettres, chiffres, points et tirets ; pas de joker)")
+    if name == "username_domain" and value and not oidc.DOMAIN.fullmatch(value):
+        raise SettingError("username_domain : un seul nom de domaine attendu, sans « @ » (exemple.fr)")
     if name == "url" and value and urlsplit(value).scheme not in ("ldap", "ldaps"):
         raise SettingError("url : ldaps:// (ou ldap:// avec STARTTLS) attendu")
     return value

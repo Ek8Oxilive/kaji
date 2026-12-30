@@ -542,6 +542,7 @@ Trouver où est quelque chose : `grep -i mot docs/CARTE.md`. Règles : un test p
 - `docs/sbom.md` — Liste des composants (SBOM) et suivi des vulnérabilités
 - `docs/securite.md` — Revue de sécurité de Kaji (2026-11-12, complétée le 2026-11-13, en vue de la V1)
 - `docs/signature.md` — Versions signées
+- `docs/sso-entra-id.md` — SSO avec Microsoft Entra ID
 - `docs/statut-fonctions.md` — Statut des fonctions de Kaji (pour la V1)
 - `docs/support.md` — Politique de support (jalon J4, ticket #460)
 - `docs/themes.md` — Thèmes de l'interface

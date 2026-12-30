@@ -95,7 +95,7 @@ def idp(client, monkeypatch):
     f = FakeIdp()
     for k, v in {"KAJI_OIDC_ISSUER": ISSUER, "KAJI_OIDC_CLIENT_ID": CLIENT_ID, "KAJI_OIDC_CLIENT_SECRET": CLIENT_SECRET, "KAJI_OIDC_REDIRECT_URI": REDIRECT}.items():
         monkeypatch.setenv(k, v)
-    for k in ("KAJI_OIDC_AUTO_CREATE", "KAJI_OIDC_DEFAULT_ROLE", "KAJI_OIDC_ALLOW_ADMIN", "KAJI_OIDC_ADMIN_GROUP", "KAJI_OIDC_OPERATOR_GROUP", "KAJI_OIDC_GROUPS_CLAIM", "KAJI_OIDC_USERNAME_CLAIM", "KAJI_OIDC_SCOPES", "KAJI_OIDC_LABEL"):
+    for k in ("KAJI_OIDC_AUTO_CREATE", "KAJI_OIDC_DEFAULT_ROLE", "KAJI_OIDC_ALLOW_ADMIN", "KAJI_OIDC_ADMIN_GROUP", "KAJI_OIDC_OPERATOR_GROUP", "KAJI_OIDC_GROUPS_CLAIM", "KAJI_OIDC_USERNAME_CLAIM", "KAJI_OIDC_USERNAME_DOMAIN", "KAJI_OIDC_SCOPES", "KAJI_OIDC_LABEL"):
         monkeypatch.delenv(k, raising=False)
     get_settings.cache_clear()
     oidc.reset_cache()
@@ -143,6 +143,7 @@ def test_status_when_enabled_has_a_bounded_label_and_no_secret(idp):
     ({"KAJI_OIDC_CLIENT_ID": " "}, "CLIENT_ID"), ({"KAJI_OIDC_REDIRECT_URI": "http://kaji.test/api/auth/oidc/callback"}, "REDIRECT_URI"),
     ({"KAJI_OIDC_REDIRECT_URI": "https://kaji.test/autre"}, "REDIRECT_URI"), ({"KAJI_OIDC_REDIRECT_URI": "https://kaji.test/api/auth/oidc/callback?x=1"}, "REDIRECT_URI"),
     ({"KAJI_OIDC_DEFAULT_ROLE": "admin"}, "DEFAULT_ROLE"), ({"KAJI_OIDC_DEFAULT_ROLE": "root"}, "DEFAULT_ROLE"), ({"KAJI_OIDC_USERNAME_CLAIM": "a b"}, "USERNAME_CLAIM"),
+    *[({"KAJI_OIDC_USERNAME_DOMAIN": d}, "USERNAME_DOMAIN") for d in ("@exemple.fr", "exemple", "exemple.fr,autre.fr", "*.exemple.fr", ".exemple.fr", "exemple.fr.", "a@exemple.fr", "exemple..fr", "-a.fr", "exémple.fr")],
 ])
 def test_invalid_configurations_are_refused(idp, env, word):
     for k, v in env.items():
@@ -329,7 +330,7 @@ def test_a_name_taken_over_by_someone_else_gives_no_access(idp):
     idp.claims = {"sub": "sub-intrus", "preferred_username": "alice"}
     back, b, _q = go(idp)
     assert back.headers["location"] == "/?sso=erreur" and b.get("/api/auth/me").status_code == 401 and "kaji_session" not in back.headers.get("set-cookie", "")
-    assert rows()[-1].status == "error" and "aucun compte" in rows()[-1].detail
+    assert rows()[-1].status == "error" and rows()[-1].detail == "ce nom de compte est déjà relié à une autre identité"
 
 
 def test_an_unknown_person_without_auto_create_is_refused_and_nothing_is_created(idp):
@@ -385,6 +386,103 @@ def test_the_local_password_login_stays_as_the_fallback(idp):
     assert TestClient(app).post("/api/auth/login", json={"username": "alice", "password": PWD}).status_code == 200
     idp.down = True
     assert TestClient(app).post("/api/auth/login", json={"username": "admin", "password": PWD}).status_code == 200            # le fournisseur en panne ne bloque pas le compte local
+
+
+# ---------------------------------------------------------------- façon Entra ID : UPN, rôles d'application, domaine à retirer
+TENANT = "https://idp.test/11111111-2222-3333-4444-555555555555/v2.0"
+SUB = "AAAAAAAAAAAAAAAAAAAAAIkzqFVrSaSaFHy782bbtaQ"
+
+
+@pytest.fixture
+def entra(idp):
+    """Émetteur v2.0 d'un locataire, `preferred_username` = UPN, rôles d'application dans `roles` (absent sans affectation), pas de `groups`."""
+    inner = idp.handler
+    idp.issuer_in_doc = TENANT
+    idp.handler = lambda req: httpx.Response(200, json=idp.doc()) if req.url.path == urlsplit(TENANT).path + "/.well-known/openid-configuration" else inner(req)
+    for k, v in {"ISSUER": TENANT, "USERNAME_DOMAIN": "exemple.fr", "GROUPS_CLAIM": "roles", "ADMIN_GROUP": "Kaji.Admin", "OPERATOR_GROUP": "Kaji.Operateur", "AUTO_CREATE": "true", "ALLOW_ADMIN": "true"}.items():
+        idp.setenv(f"KAJI_OIDC_{k}", v)
+    get_settings.cache_clear()
+    oidc.reset_cache()
+
+    def sign_in(upn, sub=SUB, roles=None, **over):
+        idp.claims = {"iss": TENANT, "sub": sub, "oid": "0000-oid", "tid": "1111-tid", "ver": "2.0", "name": "Prénom Nom", **({"preferred_username": upn} if upn is not None else {}), **({"roles": roles} if roles else {})}
+        back, b, _q = go(idp, **over)
+        return back.headers["location"], b
+    idp.sign_in = sign_in
+    return idp
+
+
+def _names():
+    with Session(get_engine()) as db:
+        return sorted(db.scalars(select(AdminUser.username)).all())
+
+
+@pytest.mark.parametrize("roles,expected", [(["Kaji.Admin"], "admin"), (["Kaji.Operateur"], "operator"), (None, "viewer"), (["Kaji.Admin.Lecture"], "viewer")])
+def test_an_entra_user_gets_an_account_without_the_domain_and_the_role_of_the_app_role(entra, roles, expected):
+    where, b = entra.sign_in("Prenom.Nom@Exemple.FR", roles=roles)
+    assert where == "/" and b.get("/api/auth/me").json() == {"username": "prenom.nom", "role": expected, "restricted": False}
+    assert rows()[-1].username == "prenom.nom" and rows()[-1].status == "started"
+
+
+@pytest.mark.parametrize("upn,reason", [
+    ("intrus@autre.fr", "domaine"), ("intrus@sous.exemple.fr", "domaine"), ("intrus@exemple.fr.evil.test", "domaine"), ("intrus@evilexemple.fr", "domaine"), ("intrus@exemple.f", "domaine"), ("intrus@", "domaine"),
+    ("intrus", "domaine"), ("intrus@evil.test@exemple.fr", "domaine"), ("intrus@exemple.fr@evil.test", "domaine"), ("intrus@exemple.fr ", "domaine"), ("intrus@exemple.fr\n", "domaine"), ("intrus@exempl\u0435.fr", "domaine"),
+    ("intrus_gmail.com#EXT#@exemple.fr", "invité"), ("intrus_gmail.com#EXT#@locataire.onmicrosoft.com", "domaine"), ("@exemple.fr", "invité"), ("ab@exemple.fr", "invité"), ("int rus@exemple.fr", "invité"),
+    ("intr\u00fcs@exemple.fr", "invité"), ("../intrus@exemple.fr", "invité"), ("intrus%s@exemple.fr" % ("x" * 64), "invité"), (None, "absent"), ("", "absent"), (["intrus@exemple.fr"], "absent"),
+])
+def test_other_domains_guests_and_lookalikes_are_refused_with_a_reason_that_quotes_nothing(entra, upn, reason):
+    before = _names()
+    where, b = entra.sign_in(upn, roles=["Kaji.Admin"])
+    detail = rows()[-1].detail
+    assert where == "/?sso=erreur" and b.get("/api/auth/me").status_code == 401 and _names() == before
+    assert reason in detail and not any(x in detail for x in ("intrus", "exemple", "evil", SUB)) and rows()[-1].username == "sso" and len(detail) < 150
+    with Session(get_engine()) as db:
+        assert db.scalars(select(UserIdentity)).all() == []
+
+
+def test_a_unicode_lookalike_of_the_domain_is_refused_even_when_lowercasing_would_hide_it(entra):
+    entra.setenv("KAJI_OIDC_USERNAME_DOMAIN", "kaji.fr")
+    get_settings.cache_clear()
+    assert "\u212aaji.fr".lower() == "kaji.fr"                                                        # le signe kelvin : `lower()` en fait un « k »
+    assert entra.sign_in("alice@\u212aaji.fr")[0] == "/?sso=erreur" and "domaine" in rows()[-1].detail
+
+
+def test_without_the_setting_a_upn_is_still_refused_and_the_audit_says_what_to_set(entra):
+    entra.setenv("KAJI_OIDC_USERNAME_DOMAIN", "")
+    get_settings.cache_clear()
+    assert entra.sign_in("alice@exemple.fr")[0] == "/?sso=erreur" and "domaine à retirer" in rows()[-1].detail and "alice" not in rows()[-1].detail
+
+
+def test_an_entra_name_never_takes_an_administrator_account_whatever_its_case(entra):
+    for upn in ("admin@exemple.fr", "ADMIN@exemple.fr"):
+        assert entra.sign_in(upn, roles=["Kaji.Admin"])[0] == "/?sso=erreur" and "administrateur existant" in rows()[-1].detail
+    assert _names() == ["admin", "alice"]
+
+
+def test_an_existing_account_is_linked_ignoring_case_then_belongs_to_that_person_only(entra):
+    with Session(get_engine()) as db:
+        db.scalar(select(AdminUser).where(AdminUser.username == "alice")).username = "Alice"
+        db.commit()
+    where, b = entra.sign_in("alice@exemple.fr", roles=["Kaji.Operateur"])
+    assert where == "/" and b.get("/api/auth/me").json()["username"] == "Alice" and _names() == ["Alice", "admin"]
+    assert entra.sign_in("alice@exemple.fr", sub="un-autre-sub")[0] == "/?sso=erreur" and "autre identité" in rows()[-1].detail
+    assert entra.sign_in("nom.marie@autre.fr", roles=["Kaji.Operateur"])[0] == "/"                    # déjà reliée : le lien (émetteur, sub) fait foi, même si l'UPN change
+
+
+def test_two_accounts_that_differ_only_by_case_are_a_refusal_not_a_guess(entra):
+    with Session(get_engine()) as db:
+        db.add(AdminUser(username="ALICE", password_hash="x", role="viewer"))
+        db.commit()
+    assert entra.sign_in("alice@exemple.fr")[0] == "/?sso=erreur" and "casse" in rows()[-1].detail
+
+
+def test_a_token_of_another_tenant_is_refused(entra):
+    assert entra.sign_in("alice@exemple.fr", iss=TENANT.replace("1111", "9999"))[0] == "/?sso=erreur" and "refusé" in rows()[-1].detail
+
+
+def test_removing_the_app_role_takes_the_administrator_role_away_at_the_next_login(entra):
+    assert entra.sign_in("ines.b@exemple.fr", roles=["Kaji.Admin"])[0] == "/" and _role("ines.b") == "admin"
+    assert entra.sign_in("ines.b@exemple.fr")[0] == "/" and _role("ines.b") == "viewer"
 
 
 # ---------------------------------------------------------------- l'état, le cookie, le rejeu
